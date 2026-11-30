@@ -1,45 +1,31 @@
-# Know
+# Project notes
 
-> ⚠️ **Note:** The application in this repository is our **first experimental project**, collaboratively developed for learning purposes, technology exploration, and testing team workflows.
+DamnEditor is collaboratively developed by:
 
-## 👥 Collaborators
+- **MazBayID**
+- **Zero**
 
-This project is built and maintained by:
-* **MazBayID** – [GitHub Profile](https://github.com/MazBayID)
-* **Zero** – [GitHub Profile](https://github.com/limitedcorporated-oss) *(update username if different)*
+## Architecture
 
-## 📖 About the Project
+The application is split into two layers:
 
-*(Write a brief description here about what this application does, e.g., "A simple web application for managing daily tasks..." or "An automation bot for...")*
+1. **Android host (Kotlin):** owns the Android activity, WebView lifecycle, and local asset loading.
+2. **Editor workspace (HTML, CSS, JavaScript):** renders the editing interface and the isolated webpage preview.
 
-As this is our very first collaborative project, some parts of the codebase are still experimental and subject to frequent updates as we continue to learn and improve.
+The WebView loads packaged assets through AndroidX WebKit's `WebViewAssetLoader`. The preview is rendered in a sandboxed iframe and does not receive a JavaScript bridge to the Android host.
 
-## 🛠️ Tech Stack
+## Current development stages
 
-* Programming Language: *Kotlin, Javascript*
-* Framework / Library: *CSS*
-* Tools: *Git & GitHub*
+1. Establish the native Android project and a working editor/preview shell.
+2. Integrate CodeMirror 6 for proper syntax-aware editing.
+3. Add local project and file management.
+4. Add import/export workflows.
+5. Polish the interface, test on Android devices, and prepare release APKs.
 
-## 🚀 Getting Started (Local Setup)
+## Build validation
 
-1. **Clone this repository:**
-   ```bash
-   git clone https://github.com/limitedcorporated-oss/DamnEditor
-   ```
-2. **Navigate to the project directory:**
-   ```bash
-   cd DamnEditor
-   ```
-3. **Install dependencies & run the application:**
-   *(Adjust the commands below according to your project setup)*
-   ```bash
-   npm install
-   npm start
-   ```
+The GitHub Actions workflow in `.github/workflows/android.yml` assembles a debug APK using the pinned Android and Gradle toolchain. The APK is uploaded as a workflow artifact after a successful build.
 
-## 📝 Notes & Contributions
+## Contribution workflow
 
-Currently, this repository serves primarily as an internal learning space for **MazBayID** and **Zero**. However, feedback and suggestions are always welcome via the *Issues* tab.
-
----
-*Built with curiosity and collaboration by MazBayID & Zero.*
+Development happens in the `MazBayID/DamnEditor-fork` repository. Completed changes can be proposed to the original repository through a pull request targeting `limitedcorporated-oss/DamnEditor:main`.
