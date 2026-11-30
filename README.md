@@ -1,51 +1,85 @@
-## DamnEditor
+# DamnEditor
 
-A mobile-first Android code editor for HTML, CSS, and JavaScript with a real-time preview.
+DamnEditor is a mobile-first Android code editor for **HTML, CSS, and JavaScript**, with a live preview in the same workspace.
 
-DamnEditor is an Android application designed to make web development more convenient on mobile devices. It brings code editing and live webpage preview into a single workspace, allowing developers to write, test, and refine web projects without constantly switching between applications.
+## Project status
 
-Project Status
+<details>
+<summary>Current implementation — foundation stage</summary>
 
-### 🚧 Under Development
+- [x] Native Android application shell written in Kotlin.
+- [x] Android WebView with local asset loading through AndroidX WebKit.
+- [x] Initial HTML, CSS, and JavaScript workspace.
+- [x] Live preview with a manual Run action and debounced updates.
+- [x] Resizable editor and preview panels.
+- [ ] Replace the temporary textareas with CodeMirror 6.
+- [ ] Local project and file management.
+- [ ] Import and export project files.
+- [ ] Automated build and release workflow.
 
-This repository is currently in its initial stage. The features described below represent the project's development goals and are not necessarily implemented yet.
+</details>
 
-### Planned Features
+## Planned features
 
-- HTML, CSS, and JavaScript Editing — Dedicated editing support for the core technologies of web development.
-- Real-Time Preview — Display webpage changes as code is edited.
-- Split Workspace — Edit source code and view the rendered page on one screen.
-- Adjustable Layout — Resize the editor and preview panels.
-- Syntax Highlighting — Improve code readability with language-aware highlighting.
-- Local Projects — Create and manage projects directly on the device.
-- File Export — Export project files for use elsewhere.
+- Dedicated HTML, CSS, and JavaScript editing.
+- Syntax highlighting, indentation, and editor navigation.
+- Real-time webpage preview.
+- Split workspace with an adjustable layout.
+- Local projects and file management.
+- Export project files and build installable APK releases.
 
-### Technology Stack
+## Technology
 
-#### The planned architecture includes:
+| Component | Technology |
+| --- | --- |
+| Android application | Kotlin |
+| Android build plugin | Android Gradle Plugin 9.6.0 |
+| Build system | Gradle 9.8.2 |
+| Kotlin Gradle plugin | 2.4.21 |
+| Android platform | API 37 (compile and target) |
+| Minimum Android version | API 26 |
+| Web rendering | Android WebView |
+| WebView support APIs | AndroidX WebKit 1.18.0 |
+| Code editor (next integration) | CodeMirror 6 |
 
-| Technology | Purpose |
-| :--- | ---: |
-| Kotlin | Native Android application development |
-| Android SDK | Android platform integration |
-| Gradle | Build system |
-| Android WebView |  HTML rendering and JavaScript execution |
-| CodeMirror 6 | Code editing and syntax highlighting |
+The project uses Android Gradle Plugin's built-in Kotlin support. Toolchain versions are pinned rather than using dynamic version selectors.
 
-Compatible stable versions of the Android build tools and dependencies will be selected during implementation.
+## Project structure
 
-### Design Principles
+```text
+.
+├── app/
+│   └── src/main/
+│       ├── assets/
+│       │   ├── app.js
+│       │   ├── index.html
+│       │   └── styles.css
+│       ├── java/com/mazbayid/damneditor/
+│       │   └── MainActivity.kt
+│       └── AndroidManifest.xml
+├── docs/
+└── settings.gradle.kts
+```
 
-- Mobile-first: Designed around the constraints and usability of Android devices.
-- Fast feedback: Keep code editing and preview updates responsive.
-- Local by default: Projects should be manageable locally on the device.
-- Maintainable architecture: Keep the native Android layer, editor, and preview responsibilities clearly separated.
-- Compatibility over version chasing: Prioritize stable and compatible dependencies.
+## Build environment
 
-### Development
+- JDK 17
+- Android SDK Platform 37
+- Android SDK Build-Tools 37.0.0
+- Gradle 9.8.2
+- Android Gradle Plugin 9.6.0
 
-Development and build instructions will be added once the initial Android project structure is established.
+Open the repository as a Gradle project in Android Studio after installing the required Android SDK components. The Gradle wrapper setup will be added with the project build automation.
 
-### License
+## Design principles
+
+- **Mobile-first:** Designed around the constraints and usability of Android devices.
+- **Fast feedback:** Keep code editing and preview updates responsive.
+- **Local by default:** Project files should remain on-device unless the user chooses to export or share them.
+- **Safer preview isolation:** User code runs in a sandboxed preview frame, separate from the native Android layer.
+- **Maintainable architecture:** Keep the native Android layer, editor, and preview responsibilities clearly separated.
+- **Compatibility over version chasing:** Prefer verified, compatible toolchain versions.
+
+## License
 
 No open-source license has been specified yet. All rights are reserved by the project owner unless a license is added.
