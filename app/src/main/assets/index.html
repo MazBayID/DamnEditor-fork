@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <title>DamnEditor</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="brand-mark">D</span><span>DamnEditor</span></div>
+    <div class="project-name">Untitled project</div>
+    <button id="run-button" class="run-button" type="button" aria-label="Run preview">▶ Run</button>
+  </header>
+
+  <main class="workspace" id="workspace">
+    <section class="editor-panel" aria-label="Code editor">
+      <div class="panel-heading">
+        <span>EDITOR</span>
+        <span class="file-label" id="file-label">index.html</span>
+      </div>
+      <nav class="tabs" aria-label="Code files">
+        <button class="tab active" data-language="html" type="button">HTML</button>
+        <button class="tab" data-language="css" type="button">CSS</button>
+        <button class="tab" data-language="javascript" type="button">JS</button>
+      </nav>
+      <div class="code-area">
+        <textarea id="html-code" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="HTML source"><main class="card">
+  <p class="eyebrow">YOUR WORKSPACE</p>
+  <h1>Hello, web.</h1>
+  <p>Edit the code and see your changes here.</p>
+  <button id="hello">Test interaction</button>
+  <p id="message"></p>
+</main></textarea>
+        <textarea id="css-code" class="hidden" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="CSS source">:root {
+  font-family: system-ui, sans-serif;
+  color: #f4f6fb;
+  background: #111827;
+}
+
+body {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  margin: 0;
+}
+
+.card {
+  width: min(82%, 420px);
+  padding: 28px;
+  border: 1px solid #334155;
+  border-radius: 18px;
+  background: #1e293b;
+}
+
+.eyebrow { color: #38bdf8; letter-spacing: .16em; font-size: 12px; }
+button { padding: 10px 14px; border: 0; border-radius: 9px; background: #38bdf8; color: #082f49; }</textarea>
+        <textarea id="javascript-code" class="hidden" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="JavaScript source">document.querySelector("#hello").addEventListener("click", () => {
+  document.querySelector("#message").textContent = "JavaScript is running!";
+});</textarea>
+      </div>
+      <div class="editor-footer"><span id="cursor-status">Ready</span><span>UTF-8</span></div>
+    </section>
+
+    <div class="resize-handle" id="resize-handle" role="separator" aria-label="Resize editor and preview" aria-orientation="horizontal" tabindex="0"></div>
+
+    <section class="preview-panel" aria-label="Live preview">
+      <div class="panel-heading"><span>PREVIEW</span><span class="preview-status"><i></i> LOCAL</span></div>
+      <iframe id="preview" title="Live webpage preview" sandbox="allow-scripts"></iframe>
+    </section>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>
