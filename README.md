@@ -24,12 +24,13 @@ This repository is currently in its initial stage. The features described below 
 
 #### The planned architecture includes:
 
-Technology| Purpose
-Kotlin| Native Android application development
-Android SDK| Android platform integration
-Gradle| Build system
-Android WebView| HTML rendering and JavaScript execution
-CodeMirror 6| Code editing and syntax highlighting
+| Technology | Purpose |
+| :--- | ---: |
+| Kotlin | Native Android application development |
+| Android SDK | Android platform integration |
+| Gradle | Build system |
+| Android WebView |  HTML rendering and JavaScript execution |
+| CodeMirror 6 | Code editing and syntax highlighting |
 
 Compatible stable versions of the Android build tools and dependencies will be selected during implementation.
 
