@@ -346,6 +346,13 @@ function renderFileTree() {
   function render(nodes, parent) {
     nodes.forEach(node => {
       if (query && !matchingPaths.has(node.path)) return;
+      if (node.notice) {
+        const note = document.createElement("div");
+        note.className = "explorer-empty";
+        note.textContent = node.name;
+        parent.append(note);
+        return;
+      }
       const row = document.createElement("div");
       row.className = "tree-row" + (node.path === selectedExplorerPath ? " selected" : "");
       row.dataset.path = node.path;
@@ -594,8 +601,22 @@ function refreshProjectSelect() {
     option.textContent = projectId;
     select.append(option);
   });
+  if (!projects.length) {
+    const option = document.createElement("option");
+    option.value = "";
+    option.textContent = "No projects yet — create one";
+    option.disabled = true;
+    option.selected = true;
+    select.append(option);
+  }
   select.value = activeProjectId;
-  if (document.querySelector("#files-dialog")?.open) refreshFileTree();
+  const hasActiveProject = !!activeProjectId && projects.includes(activeProjectId);
+  document.querySelector("#open-project").disabled = projects.length === 0;
+  ["duplicate-project", "move-project", "delete-project", "export-project"].forEach(id => {
+    document.querySelector("#" + id).disabled = !hasActiveProject;
+  });
+  document.querySelector("#create-project").disabled = !storageReady;
+  document.querySelector("#import-project").disabled = !storageReady;
   document.querySelector("#storage-location").textContent = storageReady
     ? "Connected folder · " + (document.querySelector("#storage-location").dataset.folder || "DamnEditor")
     : "Choose a folder in shared Android storage to keep real project files.";
@@ -666,6 +687,7 @@ async function loadProject(projectId) {
     });
     updateProjectTitle();
     refreshProjectSelect();
+    if (document.querySelector("#files-dialog")?.open) refreshFileTree();
     renderPreview();
     if (document.querySelector("#projects-dialog").open) document.querySelector("#projects-dialog").close();
     setSaveStatus("Opened " + projectId);
@@ -1358,7 +1380,6 @@ document.querySelectorAll("[data-file-action]").forEach(button => button.addEven
 }));
 document.querySelector("#close-projects").addEventListener("click", () => document.querySelector("#projects-dialog").close());
 document.querySelector("#close-projects-bottom").addEventListener("click", () => document.querySelector("#projects-dialog").close());
-document.querySelector("#project-select").addEventListener("change", event => loadProject(event.target.value));
 document.querySelector("#open-project").addEventListener("click", () => loadProject(document.querySelector("#project-select").value));
 document.querySelector("#duplicate-project").addEventListener("click", duplicateProject);
 document.querySelector("#move-project").addEventListener("click", moveProject);
