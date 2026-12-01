@@ -15,3 +15,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "DamnEditor"
+include(":app")
