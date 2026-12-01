@@ -161,6 +161,38 @@ function setSaveStatus(message, isError = false) {
 function updateProjectTitle() {
   document.querySelector("#project-name").textContent = activeProjectId || "No project open";
 }
+let selectedExplorerPath = "";
+async function refreshFileTree() {
+  const host=document.querySelector("#file-tree");if(!host)return;
+  host.innerHTML="";
+  if(!storageReady||!activeProjectId){host.innerHTML='<p class="explorer-empty">Select a storage folder and project.</p>';return;}
+  try{
+    const result=await nativeRequest("list-tree",{projectId:activeProjectId});
+    document.querySelector("#file-explorer").hidden=false;
+    function render(nodes,parent){
+      nodes.forEach(node=>{
+        const row=document.createElement("div");row.className="tree-row";
+        const entry=document.createElement("button");entry.type="button";entry.className="tree-item";entry.textContent=(node.directory?"▸ ":"▤ ")+node.name;entry.title=node.path;
+        entry.addEventListener("click",()=>{selectedExplorerPath=node.path;document.querySelectorAll(".tree-item").forEach(x=>x.classList.toggle("selected",x===entry));});
+        row.append(entry);
+        const actions=document.createElement("div");actions.className="tree-actions";
+        [["Rename","rename-entry"],["Copy","copy-entry"],["Delete","delete-entry"]].forEach(([label,op])=>{
+          const b=document.createElement("button");b.type="button";b.textContent=label;
+          b.addEventListener("click",async()=>{
+            try{
+              if(op==="rename-entry"){const name=prompt("Nama baru:",node.name);if(!name||name===node.name)return;await nativeRequest(op,{projectId:activeProjectId,path:node.path,newName:name});}
+              else if(op==="copy-entry"){const name=prompt("Nama salinan:",node.name+" copy");if(!name)return;const parent=node.path.includes("/")?node.path.slice(0,node.path.lastIndexOf("/")):"";await nativeRequest(op,{projectId:activeProjectId,path:node.path,targetPath:parent,targetName:name});}
+              else{if(!confirm("Hapus "+node.path+"?"))return;await nativeRequest(op,{projectId:activeProjectId,path:node.path});}
+              await refreshFileTree();
+            }catch(error){alert(error.message);}
+          });actions.append(b);
+        });row.append(actions);parent.append(row);
+        if(node.directory&&node.children?.length){const sub=document.createElement("div");sub.className="tree-children";render(node.children,sub);parent.append(sub);}
+      });
+    }
+    render(result.tree||[],host);if(!host.children.length)host.innerHTML='<p class="explorer-empty">Folder proyek kosong.</p>';
+  }catch(error){host.innerHTML='<p class="explorer-empty"></p>';host.firstChild.textContent=error.message;}
+}
 function refreshProjectSelect() {
   const select = document.querySelector("#project-select");
   select.innerHTML = "";
@@ -170,7 +202,7 @@ function refreshProjectSelect() {
     option.textContent = projectId;
     select.append(option);
   });
-  select.value = activeProjectId;
+  select.value = activeProjectId;\n  refreshFileTree();
   document.querySelector("#storage-location").textContent = storageReady
     ? "Connected folder · " + (document.querySelector("#storage-location").dataset.folder || "DamnEditor")
     : "Choose a folder in shared Android storage to keep real project files.";
@@ -837,6 +869,8 @@ document.querySelector("#delete-project").addEventListener("click", deleteProjec
 document.querySelector("#choose-storage-folder").addEventListener("click", chooseStorageFolder);
 document.querySelector("#export-project").addEventListener("click", exportProject);
 document.querySelector("#import-project").addEventListener("click", () => document.querySelector("#project-file").click());
+document.querySelector("#new-folder").addEventListener("click",async()=>{const name=prompt("Nama folder:");if(!name)return;const parent=selectedExplorerPath&&confirm("Buat di folder terpilih?")?selectedExplorerPath:"";try{await nativeRequest("create-entry",{projectId:activeProjectId,parentPath:parent,name,directory:true});refreshFileTree();}catch(e){alert(e.message);}});
+document.querySelector("#new-file").addEventListener("click",async()=>{const name=prompt("Nama file (contoh app.js):");if(!name)return;const parent=selectedExplorerPath&&confirm("Buat di folder terpilih?")?selectedExplorerPath:"";try{await nativeRequest("create-entry",{projectId:activeProjectId,parentPath:parent,name,directory:false});refreshFileTree();}catch(e){alert(e.message);}});
 document.querySelector("#project-file").addEventListener("change", event => {
   importProject(event.target.files[0]);
   event.target.value = "";
