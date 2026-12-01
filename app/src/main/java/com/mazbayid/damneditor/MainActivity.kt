@@ -277,28 +277,53 @@ class MainActivity : Activity() {
         } catch(_:Exception) { null }
     }
 
-    private fun listTree(
-        folder: DocumentFile,
-        prefix: String = "",
-        depth: Int = 0,
-        counter: IntArray = intArrayOf(0)
-    ): JSONArray {
-        require(depth <= 32) { "Struktur folder terlalu dalam (maksimum 32 tingkat)." }
+    private fun listDirectory(folder: DocumentFile, prefix: String = ""): JSONArray {
         val result = JSONArray()
         folder.listFiles()
             .sortedWith(compareBy<DocumentFile>({ !it.isDirectory }, { (it.name ?: "").lowercase() }))
             .forEach { entry ->
-                counter[0]++
-                require(counter[0] <= 5000) { "Proyek memiliki terlalu banyak item untuk ditampilkan sekaligus." }
                 val name = entry.name ?: return@forEach
+                val isDirectory = entry.isDirectory
                 val path = if (prefix.isEmpty()) name else "$prefix/$name"
-                val node = JSONObject().put("name", name).put("path", path).put("directory", entry.isDirectory)
-                if (entry.isDirectory) {
-                    node.put("children", listTree(entry, path, depth + 1, counter))
+                val node = JSONObject().put("name", name).put("path", path).put("directory", isDirectory)
+                if (isDirectory) {
+                    node.put("loaded", false).put("children", JSONArray())
                 } else {
                     node.put("size", entry.length()).put("mime", entry.type ?: "application/octet-stream")
                 }
                 result.put(node)
+            }
+        return result
+    }
+
+    private fun searchDirectory(
+        folder: DocumentFile,
+        prefix: String,
+        query: String,
+        depth: Int = 0,
+        visited: IntArray = intArrayOf(0)
+    ): JSONArray {
+        require(depth <= 24) { "Struktur folder terlalu dalam untuk pencarian." }
+        val result = JSONArray()
+        folder.listFiles()
+            .sortedWith(compareBy<DocumentFile>({ !it.isDirectory }, { (it.name ?: "").lowercase() }))
+            .forEach { entry ->
+                visited[0]++
+                require(visited[0] <= 3000) { "Pencarian dibatasi 3.000 item. Persempit folder proyek lalu coba lagi." }
+                val name = entry.name ?: return@forEach
+                val isDirectory = entry.isDirectory
+                val path = if (prefix.isEmpty()) name else "$prefix/$name"
+                val matches = name.contains(query, ignoreCase = true) || path.contains(query, ignoreCase = true)
+                if (isDirectory) {
+                    val children = searchDirectory(entry, path, query, depth + 1, visited)
+                    if (matches || children.length() > 0) {
+                        result.put(JSONObject().put("name", name).put("path", path)
+                            .put("directory", true).put("loaded", true).put("children", children))
+                    }
+                } else if (matches) {
+                    result.put(JSONObject().put("name", name).put("path", path).put("directory", false)
+                        .put("size", entry.length()).put("mime", entry.type ?: "application/octet-stream"))
+                }
             }
         return result
     }
@@ -427,7 +452,20 @@ class MainActivity : Activity() {
                 }
                 "list-tree" -> {
                     val project = requireProject(root, request.optString("projectId"))
-                    replyProject(reply, id, true, JSONObject().put("tree", listTree(project)))
+                    replyProject(reply, id, true, JSONObject().put("tree", listDirectory(project)))
+                }
+                "list-directory" -> {
+                    val project = requireProject(root, request.optString("projectId"))
+                    val path = request.optString("path")
+                    val folder = if (path.isBlank()) project else resolveEntry(project, path)
+                    require(folder.isDirectory) { "Path bukan folder." }
+                    replyProject(reply, id, true, JSONObject().put("tree", listDirectory(folder, path)))
+                }
+                "search-tree" -> {
+                    val project = requireProject(root, request.optString("projectId"))
+                    val query = request.optString("query").trim()
+                    require(query.length in 1..80) { "Kata pencarian harus 1–80 karakter." }
+                    replyProject(reply, id, true, JSONObject().put("tree", searchDirectory(project, "", query)))
                 }
                 "read-file" -> {
                     val project = requireProject(root, request.optString("projectId"))
