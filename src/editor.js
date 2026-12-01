@@ -449,7 +449,7 @@ function schedulePreview() { clearTimeout(previewTimer); previewTimer = setTimeo
 document.querySelectorAll(".tab").forEach(tab => tab.addEventListener("click", async () => {
   await saveDraft();
   activeFilePath = "";
-  activeLanguage = tab.dataset.language;
+  activeLanguage = tab.dataset.language;\n  const cached = coreFiles[activeLanguage] ?? "";\n  if (editorViews[activeLanguage].state.doc.toString() !== cached) editorViews[activeLanguage].dispatch({ changes: { from: 0, to: editorViews[activeLanguage].state.doc.length, insert: cached } });
   Object.entries(editorViews).forEach(([language, view]) => {
     view.dom.parentElement.classList.toggle("hidden", language !== activeLanguage);
   });
