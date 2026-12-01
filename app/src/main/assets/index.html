@@ -40,7 +40,16 @@
     <div class="splitter" id="splitter" role="separator" aria-label="Resize editor and preview" aria-orientation="horizontal" tabindex="0"></div>
     <section class="pane preview-pane" aria-label="Live preview">
       <div class="pane-heading"><span>Preview</span><div class="preview-tools"><button class="console-toggle" id="console-toggle" type="button" aria-expanded="false" aria-controls="preview-console">Console <span id="console-count">0</span></button><span class="live-label"><span></span>Live</span></div></div>
-      <iframe id="preview" title="Live HTML preview" sandbox="allow-scripts allow-same-origin allow-forms allow-modals"></iframe>
+      <div class="preview-viewport-tools" role="toolbar" aria-label="Preview viewport">
+        <button type="button" data-viewport-width="fit" aria-pressed="true">Fit</button>
+        <button type="button" data-viewport-width="375" aria-pressed="false">Mobile</button>
+        <button type="button" data-viewport-width="768" aria-pressed="false">Tablet</button>
+        <button type="button" data-viewport-width="1024" aria-pressed="false">Desktop</button>
+        <button type="button" id="preview-refresh" aria-label="Refresh preview" title="Refresh preview">↻</button>
+      </div>
+      <div class="preview-stage" id="preview-stage">
+        <iframe id="preview" title="Live HTML preview" sandbox="allow-scripts allow-same-origin allow-forms allow-modals"></iframe>
+      </div>
       <section class="preview-console" id="preview-console" aria-label="JavaScript console" hidden>
         <div class="console-heading"><strong>Console</strong><div><button id="console-clear" type="button">Clear</button><button id="console-close" type="button" aria-label="Tutup console">×</button></div></div>
         <div class="console-output" id="console-output" role="log" aria-live="polite" aria-relevant="additions text"></div>
