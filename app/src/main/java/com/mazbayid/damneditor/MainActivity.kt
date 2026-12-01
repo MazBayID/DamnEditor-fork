@@ -230,9 +230,21 @@ class MainActivity : Activity() {
         return String(output.toByteArray(), Charsets.UTF_8)
     }
 
+    private fun mimeTypeForFileName(name: String): String {
+        return when (name.substringAfterLast('.', "").lowercase()) {
+            "html", "htm" -> "text/html"
+            "css" -> "text/css"
+            "js", "mjs" -> "text/javascript"
+            "json" -> "application/json"
+            "svg" -> "image/svg+xml"
+            "txt" -> "text/plain"
+            else -> "application/octet-stream"
+        }
+    }
+
     private fun writeText(folder: DocumentFile, name: String, value: String) {
         require(value.length <= 5_000_000) { "File terlalu besar." }
-        val file = folder.findFile(name) ?: folder.createFile("text/plain", name)
+        val file = folder.findFile(name) ?: folder.createFile(mimeTypeForFileName(name), name)
             ?: throw IllegalStateException("Tidak dapat membuat $name")
         contentResolver.openOutputStream(file.uri, "wt")?.bufferedWriter(Charsets.UTF_8)?.use { it.write(value) }
             ?: throw IllegalStateException("Tidak dapat menulis $name")
@@ -592,7 +604,7 @@ class MainActivity : Activity() {
                     val name = request.optString("name")
                     validateEntryName(name)
                     require(parent.findFile(name) == null) { "Nama sudah digunakan." }
-                    val item = if (request.optBoolean("directory")) parent.createDirectory(name) else parent.createFile("text/plain", name)
+                    val item = if (request.optBoolean("directory")) parent.createDirectory(name) else parent.createFile(mimeTypeForFileName(name), name)
                     if (item == null) throw IllegalStateException("Gagal membuat item.")
                     replyProject(reply, id, true, JSONObject().put("path", if (parentPath.isBlank()) name else "$parentPath/$name"))
                 }
