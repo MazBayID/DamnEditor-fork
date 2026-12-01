@@ -17,7 +17,7 @@ const [html, css, editor, controller, controllerTests, activity, manifest, gradl
 
 const ids = html.split('id="').slice(1).map(part => part.split('"')[0]);
 assert.equal(ids.length, new Set(ids).size, "HTML IDs must be unique");
-for (const id of ["editor-host", "preview", "splitter", "save-state", "preview-error", "dictionary-toggle", "dictionary-panel", "dictionary-tabs", "dictionary-search", "dictionary-list", "dictionary-detail", "dictionary-color-picker", "dictionary-color-format", "dictionary-color-opacity"]) {
+for (const id of ["editor-host", "preview", "splitter", "save-state", "preview-error", "dictionary-toggle", "dictionary-panel", "dictionary-tabs", "dictionary-search", "dictionary-list", "dictionary-detail", "dictionary-color-picker", "dictionary-color-format", "dictionary-color-opacity", "console-toggle", "console-count", "preview-console", "console-output", "console-clear", "console-close"]) {
   assert.ok(ids.includes(id), `Missing required element #${id}`);
 }
 assert.ok(html.includes('src="editor.bundle.js"'), "HTML must load the CodeMirror bundle");
@@ -45,6 +45,9 @@ assert.ok(activity.includes("if (!isMainFrame) return;"), "The native bridge mus
 assert.ok(!activity.includes("addJavascriptInterface"), "The privileged bridge must not be exposed to user preview frames");
 assert.ok(html.includes('sandbox="allow-scripts'), "User preview must remain sandboxed");
 assert.ok(editor.includes("damneditor:recovery:index.html"), "Failed writes must have a recovery draft");
+assert.ok(editor.includes("damneditor-console") && editor.includes("console[level]") && editor.includes("consoleEntries.length > 200"), "Preview console must capture and bound runtime messages");
+assert.ok(editor.includes("event.source !== preview.contentWindow") && editor.includes("text.textContent = entry.message"), "Preview console must validate source and render messages as text");
+assert.ok(css.includes(".preview-console") && css.includes(".console-entry.warn") && css.includes(".console-entry.error"), "Console panel must be styled by diagnostic severity");
 assert.ok(css.includes("flex-direction:column"), "Phone workspace must stack editor and preview");
 assert.ok(css.includes("orientation:landscape"), "Wide landscape workspace must support side-by-side panes");
 assert.ok(activity.includes("setAllowFileAccess(false)"), "WebView file access must stay disabled");
