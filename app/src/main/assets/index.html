@@ -11,6 +11,7 @@
   <header class="topbar">
     <div class="brand"><span class="brand-mark">D</span><span>DamnEditor</span></div>
     <div class="document-meta"><span class="project-name">My first project</span><span class="separator">/</span><strong>index.html</strong></div>
+    <button class="dictionary-toggle" id="dictionary-toggle" type="button" aria-expanded="false" aria-controls="dictionary-panel">Dictionary</button>
     <div class="save-state" id="save-state" role="status" aria-live="polite"><span class="state-dot"></span><span id="save-label">Saved</span></div>
   </header>
 
@@ -26,6 +27,42 @@
       <div class="preview-error" id="preview-error" hidden></div>
     </section>
   </main>
+  <section class="dictionary-panel" id="dictionary-panel" role="dialog" aria-modal="false" aria-label="HTML CSS JavaScript dictionary" hidden>
+    <div class="dictionary-header">
+      <div><strong>Developer Dictionary</strong><span>Referensi HTML · CSS · JavaScript · Colors</span></div>
+      <button id="dictionary-close" class="dictionary-close" type="button" aria-label="Tutup dictionary">×</button>
+    </div>
+    <div class="dictionary-tabs" id="dictionary-tabs" role="tablist" aria-label="Kategori dictionary">
+      <button type="button" role="tab" data-category="HTML" aria-selected="true" class="active">HTML</button>
+      <button type="button" role="tab" data-category="CSS" aria-selected="false">CSS</button>
+      <button type="button" role="tab" data-category="JavaScript" aria-selected="false">JavaScript</button>
+      <button type="button" role="tab" data-category="Colors" aria-selected="false">Colors</button>
+    </div>
+    <label class="dictionary-search-wrap">
+      <span aria-hidden="true">⌕</span>
+      <input id="dictionary-search" type="search" placeholder="Cari properti, tag, fungsi, atau warna..." autocomplete="off">
+    </label>
+    <div class="dictionary-color-tools" id="dictionary-color-tools" hidden>
+      <label class="dictionary-picker-label" for="dictionary-color-picker">Pilih warna</label>
+      <input id="dictionary-color-picker" type="color" value="#6495ed">
+      <div class="dictionary-color-input-wrap">
+        <span id="dictionary-color-preview"></span>
+        <input id="dictionary-color-value" type="text" value="#6495ed" readonly aria-label="Nilai warna terpilih">
+      </div>
+      <select id="dictionary-color-format" aria-label="Format warna untuk disisipkan">
+        <option value="hex">HEX</option>
+        <option value="rgb">RGB</option>
+        <option value="rgba">RGBA</option>
+        <option value="hsl">HSL</option>
+        <option value="hsla">HSLA</option>
+      </select>
+    </div>
+    <div class="dictionary-content">
+      <div class="dictionary-list" id="dictionary-list" aria-label="Daftar referensi"></div>
+      <article class="dictionary-detail" id="dictionary-detail" aria-live="polite"></article>
+    </div>
+    <div class="dictionary-toast" id="dictionary-toast" role="status" aria-live="polite" hidden></div>
+  </section>
   <script src="editor.bundle.js"></script>
 </body>
 </html>
