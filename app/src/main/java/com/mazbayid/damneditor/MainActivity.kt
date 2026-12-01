@@ -166,6 +166,24 @@ class MainActivity : Activity() {
         return contentResolver.openInputStream(file.uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
     }
 
+    private fun readTextLimited(file: DocumentFile, maxBytes: Int): String {
+        val input = contentResolver.openInputStream(file.uri)
+            ?: throw IllegalStateException("File tidak dapat dibaca.")
+        val output = ByteArrayOutputStream()
+        input.use { stream ->
+            val buffer = ByteArray(8192)
+            var total = 0
+            while (true) {
+                val count = stream.read(buffer)
+                if (count < 0) break
+                total += count
+                require(total <= maxBytes) { "File lebih besar dari 2 MB. Untuk menjaga performa, file ini tidak dibuka di editor." }
+                output.write(buffer, 0, count)
+            }
+        }
+        return String(output.toByteArray(), Charsets.UTF_8)
+    }
+
     private fun writeText(folder: DocumentFile, name: String, value: String) {
         require(value.length <= 5_000_000) { "File terlalu besar." }
         val file = folder.findFile(name) ?: folder.createFile("text/plain", name)
@@ -372,7 +390,7 @@ class MainActivity : Activity() {
                     val project = requireProject(root, request.optString("projectId"))
                     val file = resolveEntry(project, request.optString("path"))
                     require(!file.isDirectory) { "Path adalah folder." }
-                    val content = contentResolver.openInputStream(file.uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
+                    val content = readTextLimited(file, 2 * 1024 * 1024)
                     replyProject(reply, id, true, JSONObject().put("content", content).put("name", file.name))
                 }
                 "write-file" -> {
