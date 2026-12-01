@@ -157,6 +157,8 @@ function renderOpenFileTabs() {
     item.append(open, close); host.append(item);
   });
 }
+renderOpenFileTabs();
+
 async function activateOpenFile(path) {
   const requestedProjectId = activeProjectId;
   flushActiveFile();
