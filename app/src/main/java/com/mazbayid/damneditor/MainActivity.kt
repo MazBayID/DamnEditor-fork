@@ -175,19 +175,26 @@ class MainActivity : Activity() {
     }
 
     private fun copyDirectory(source: DocumentFile, destination: DocumentFile) {
-        source.listFiles().forEach { child ->
-            if (child.isDirectory) {
-                val target = destination.createDirectory(child.name ?: "assets")
-                    ?: throw IllegalStateException("Gagal menyalin folder.")
-                copyDirectory(child, target)
-            } else {
-                val name = child.name ?: return@forEach
-                val target = destination.createFile(child.type ?: "application/octet-stream", name)
-                    ?: throw IllegalStateException("Gagal menyalin file.")
-                contentResolver.openInputStream(child.uri)?.use { input ->
-                    contentResolver.openOutputStream(target.uri, "wt")?.use { output -> input.copyTo(output) }
+        try {
+            source.listFiles().forEach { child ->
+                if (child.isDirectory) {
+                    val target = destination.createDirectory(child.name ?: "assets")
+                        ?: throw IllegalStateException("Gagal menyalin folder.")
+                    copyDirectory(child, target)
+                } else {
+                    val name = child.name ?: return@forEach
+                    val target = destination.createFile(child.type ?: "application/octet-stream", name)
+                        ?: throw IllegalStateException("Gagal menyalin file.")
+                    val input = contentResolver.openInputStream(child.uri)
+                        ?: throw IllegalStateException("Gagal membaca file sumber.")
+                    val output = contentResolver.openOutputStream(target.uri, "wt")
+                        ?: throw IllegalStateException("Gagal menulis file salinan.")
+                    input.use { sourceStream -> output.use { targetStream -> sourceStream.copyTo(targetStream) } }
                 }
             }
+        } catch (error: Exception) {
+            destination.listFiles().forEach { it.delete() }
+            throw error
         }
     }
 
@@ -405,7 +412,7 @@ class MainActivity : Activity() {
                 }
                 "delete-entry" -> {
                     val project = requireProject(root, request.optString("projectId"))
-                    val path = request.optString("path")
+                    val path = safeRelativePath(request.optString("path")).joinToString("/")
                     require(!isCoreProjectFile(path)) { "File utama editor dilindungi dari penghapusan." }
                     val entry = resolveEntry(project, path)
                     if (!entry.delete()) throw IllegalStateException("Gagal menghapus.")
@@ -455,9 +462,14 @@ class MainActivity : Activity() {
                     require(validProjectId(projectId)) { "Slot proyek tidak valid." }
                     require(root.findFile(projectId) == null) { "Slot proyek sudah digunakan." }
                     val folder = root.createDirectory(projectId) ?: throw IllegalStateException("Gagal membuat folder proyek.")
-                    writeText(folder, "index.html", request.optString("html"))
-                    writeText(folder, "style.css", request.optString("css"))
-                    writeText(folder, "script.js", request.optString("javascript"))
+                    try {
+                        writeText(folder, "index.html", request.optString("html"))
+                        writeText(folder, "style.css", request.optString("css"))
+                        writeText(folder, "script.js", request.optString("javascript"))
+                    } catch (error: Exception) {
+                        folder.delete()
+                        throw error
+                    }
                     replyProject(reply, id, true, JSONObject().put("projectId", projectId))
                 }
                 "read-project" -> {
@@ -477,7 +489,9 @@ class MainActivity : Activity() {
                     replyProject(reply, id, true)
                 }
                 "delete-project" -> {
-                    requireProject(root, request.optString("projectId")).delete()
+                    if (!requireProject(root, request.optString("projectId")).delete()) {
+                        throw IllegalStateException("Gagal menghapus proyek.")
+                    }
                     replyProject(reply, id, true)
                 }
                 "rename-project", "move-project" -> {
@@ -495,7 +509,12 @@ class MainActivity : Activity() {
                     require(validProjectId(targetId)) { "Tujuan proyek tidak valid." }
                     require(root.findFile(targetId) == null) { "Folder tujuan sudah digunakan." }
                     val target = root.createDirectory(targetId) ?: throw IllegalStateException("Gagal membuat salinan proyek.")
-                    copyDirectory(source, target)
+                    try {
+                        copyDirectory(source, target)
+                    } catch (error: Exception) {
+                        target.delete()
+                        throw error
+                    }
                     replyProject(reply, id, true, JSONObject().put("projectId", targetId))
                 }
                 else -> throw IllegalArgumentException("Perintah penyimpanan tidak dikenal.")
