@@ -10,38 +10,62 @@
 <body>
   <header class="topbar">
     <div class="brand"><span class="brand-mark">D</span><span>DamnEditor</span></div>
-    <div class="project-name" id="project-name">Untitled project</div>
+    <div class="project-name" id="project-name">No project open</div>
     <button class="toolbar-button" id="new-project" type="button">+ New</button>
-    <button class="toolbar-button" id="projects-button" type="button">Project manager</button>
-    <input id="project-file" type="file" accept=".json,.damnproject.json,application/json" hidden />
-    <dialog id="projects-dialog" class="project-dialog">
-      <h2>Projects</h2>
-      <select id="project-select" aria-label="Select project"></select>
-      <div class="project-actions">
-        <button id="rename-project" type="button">Rename</button>
-        <button id="delete-project" type="button">Delete</button>
-      </div>
-      <div class="project-actions">
-        <button id="export-project" type="button">Export JSON</button>
-        <button id="import-project" type="button">Import JSON</button>
-      </div>
-      <button id="close-projects" class="dialog-close" type="button">Close</button>
-    </dialog>
+    <button class="toolbar-button" id="projects-button" type="button">Storage</button>
     <button id="dictionary-button" class="toolbar-button dictionary-button" type="button">Dictionary</button>
-    <dialog id="dictionary-dialog" class="dictionary-dialog">
-      <div class="dictionary-header">
-        <div><h2>Code Dictionary</h2><p>HTML, CSS &amp; JavaScript reference</p></div>
-        <button id="close-dictionary" class="dialog-close-icon" type="button" aria-label="Close dictionary">×</button>
-      </div>
-      <nav class="dictionary-tabs" aria-label="Dictionary language">
-        <button class="dictionary-tab active" data-dictionary="html" type="button">HTML</button>
-        <button class="dictionary-tab" data-dictionary="css" type="button">CSS</button>
-        <button class="dictionary-tab" data-dictionary="javascript" type="button">JavaScript</button>
-      </nav>
-      <input id="dictionary-search" class="dictionary-search" type="search" placeholder="Search syntax or description..." />
-      <div id="dictionary-list" class="dictionary-list"></div>
-    </dialog>
   </header>
+
+  <dialog id="projects-dialog" class="project-dialog storage-dialog">
+    <div class="dialog-title-row"><h2>Storage Manager</h2><button id="close-projects" class="dialog-close-icon" type="button" aria-label="Close">×</button></div>
+    <p class="storage-location" id="storage-location">Storage folder is not connected.</p>
+    <button id="choose-storage-folder" class="storage-primary" type="button">Choose storage folder</button>
+    <label class="storage-label" for="project-select">Projects</label>
+    <select id="project-select" aria-label="Select project"></select>
+    <div class="project-actions">
+      <button id="open-project" type="button">Open</button>
+      <button id="duplicate-project" type="button">Duplicate</button>
+    </div>
+    <div class="project-actions">
+      <button id="move-project" type="button">Move / Rename</button>
+      <button id="delete-project" type="button">Delete</button>
+    </div>
+    <div class="project-actions">
+      <button id="export-project" type="button">Backup JSON</button>
+      <button id="import-project" type="button">Import backup</button>
+    </div>
+    <input id="project-file" type="file" accept=".json,.damnproject.json,application/json" hidden />
+    <button id="close-projects-bottom" class="dialog-close" type="button">Close</button>
+  </dialog>
+
+  <dialog id="dictionary-dialog" class="dictionary-dialog">
+    <div class="dictionary-header">
+      <div><h2>Code Dictionary</h2><p>HTML, CSS, JavaScript &amp; Colors</p></div>
+      <button id="close-dictionary" class="dialog-close-icon" type="button" aria-label="Close dictionary">×</button>
+    </div>
+    <nav class="dictionary-tabs" aria-label="Dictionary category">
+      <button class="dictionary-tab active" data-dictionary="html" type="button">HTML</button>
+      <button class="dictionary-tab" data-dictionary="css" type="button">CSS</button>
+      <button class="dictionary-tab" data-dictionary="javascript" type="button">JS</button>
+      <button class="dictionary-tab" data-dictionary="colors" type="button">Colors</button>
+    </nav>
+    <input id="dictionary-search" class="dictionary-search" type="search" placeholder="Search syntax, color or description..." />
+    <section id="color-tools" class="color-tools" hidden>
+      <div class="color-picker-row">
+        <label for="color-picker">Color picker</label>
+        <input id="color-picker" type="color" value="#38bdf8" />
+        <span id="color-preview" class="color-preview"></span>
+      </div>
+      <div class="color-values">
+        <div><small>HEX</small><code id="color-hex">#38BDF8</code></div>
+        <div><small>RGB</small><code id="color-rgb">rgb(56, 189, 248)</code></div>
+        <div><small>HSL</small><code id="color-hsl">hsl(198, 93%, 60%)</code></div>
+      </div>
+      <button id="insert-color" class="insert-color-button" type="button">Insert HEX into CSS</button>
+      <p class="color-hint">Tap a swatch to copy its HEX value. Select a color above to convert formats.</p>
+    </section>
+    <div id="dictionary-list" class="dictionary-list"></div>
+  </dialog>
 
   <main class="workspace" id="workspace">
     <section class="editor-panel" aria-label="Code editor">
