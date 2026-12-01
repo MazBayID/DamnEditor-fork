@@ -1,7 +1,9 @@
 import { basicSetup } from "codemirror";
-import { EditorState } from "@codemirror/state";
+import { Compartment, EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { html } from "@codemirror/lang-html";
+import { css } from "@codemirror/lang-css";
+import { javascript } from "@codemirror/lang-javascript";
 import { createSaveController } from "./save-controller.mjs";
 import { mountDictionary } from "./dictionary.js";
 
@@ -43,6 +45,7 @@ const pendingRequests = new Map();
 let requestSequence = 0;
 let previewTimer = 0;
 let editor;
+const languageCompartment = new Compartment();
 
 window.DamnEditorNative.addEventListener("message", event => {
   try {
@@ -87,6 +90,13 @@ function recoveryStorageKey(path) {
   return "damneditor:recovery:" + encodeURIComponent(path);
 }
 
+function languageExtensionForPath(path) {
+  const extension = path.split(".").pop().toLowerCase();
+  if (extension === "css") return css();
+  if (extension === "js" || extension === "mjs") return javascript();
+  return html();
+}
+
 const saveController = createSaveController({
   write: (content, revision) => nativeRequest("save-file", {
     path: entryPath,
@@ -105,6 +115,12 @@ const saveController = createSaveController({
 });
 
 function renderPreview() {
+  if (!entryPath.toLowerCase().endsWith(".html")) {
+    previewError.hidden = true;
+    clearConsole();
+    preview.srcdoc = "<!doctype html><html><body style='font:14px system-ui;padding:24px;color:#444'><h3>HTML preview</h3><p>Live preview hanya tersedia saat membuka file HTML. File CSS dan JavaScript dapat diedit di sini; pengaitan relative asset akan ditambahkan pada tahap berikutnya.</p></body></html>";
+    return;
+  }
   const source = getDocument();
   const diagnostics = `<script>
     (function() {
@@ -302,7 +318,10 @@ async function openProjectFile(path) {
     entryPath = path;
     currentFileName.textContent = path;
     suppressEditorChange = true;
-    editor.dispatch({ changes: { from: 0, to: editor.state.doc.length, insert: content } });
+    editor.dispatch({
+      changes: { from: 0, to: editor.state.doc.length, insert: content },
+      effects: languageCompartment.reconfigure(languageExtensionForPath(path))
+    });
     suppressEditorChange = false;
     renderPreview();
     if (draft && draft !== savedContent) saveController.markDirty();
@@ -389,7 +408,7 @@ async function initializeEditor() {
       doc: initial,
       extensions: [
         basicSetup,
-        html(),
+        languageCompartment.of(languageExtensionForPath(entryPath)),
         EditorView.lineWrapping,
         EditorView.updateListener.of(update => {
           if (!update.docChanged || suppressEditorChange) return;
