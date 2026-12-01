@@ -115,11 +115,11 @@ window.addEventListener("pagehide", saveDraft);
 function renderPreview() {
   const htmlCode = activeCode("html");
   const cssCode = activeCode("css");
-    const jsCode = activeCode("javascript").replaceAll("</script", "<\\\\/script");
+      const jsCode = activeCode("javascript").replace(/<\/script/gi, "<\\/script");
   const source = `<!doctype html>
 <html>
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>${cssCode}</style></head>
-<body>${htmlCode}<script>${jsCode}<\\/script></body>
+<body>${htmlCode}<script>${jsCode}</script></body>
 </html>`;
   document.querySelector("#preview").srcdoc = source;
 }
