@@ -88,6 +88,7 @@ export function mountDictionary({ getEditor }) {
   let category = "HTML";
   let selectedEntry = null;
   let selectedColor = "cornflowerblue";
+  let customColor = false;
   let toastTimer = 0;
 
   function notify(message) {
@@ -173,6 +174,7 @@ export function mountDictionary({ getEditor }) {
 
   function renderColorDetail(name) {
     selectedColor = name;
+    customColor = false;
     const hex = namedColors[name];
     picker.value = hex;
     colorValue.value = hex;
@@ -228,6 +230,7 @@ export function mountDictionary({ getEditor }) {
         button.append(swatch, element("span", "dictionary-list-name", name), element("code", "dictionary-list-meta", hex));
         button.addEventListener("click", () => {
           selectedEntry = null;
+          customColor = false;
           renderColorDetail(name);
           renderList();
           renderColorTools();
@@ -264,7 +267,10 @@ export function mountDictionary({ getEditor }) {
   function render() {
     renderList();
     renderColorTools();
-    if (category === "Colors") renderColorDetail(selectedColor);
+    if (category === "Colors") {
+      if (customColor) renderCustomColorDetail(picker.value);
+      else renderColorDetail(selectedColor);
+    }
     else {
       const first = dictionaryEntries.find(entry => entry.category === category);
       selectedEntry = first || null;
@@ -287,19 +293,16 @@ export function mountDictionary({ getEditor }) {
     search.value = "";
     render();
   });
-  picker.addEventListener("input", () => {
-    const formats = colorFormats(picker.value);
-    colorValue.value = formats[formatSelect.value];
-    colorPreview.style.backgroundColor = picker.value;
-    selectedColor = "custom";
+  function renderCustomColorDetail(hex) {
+    const formats = colorFormats(hex);
     detail.replaceChildren(
       element("div", "dictionary-detail-category", "CSS · Custom color"),
       element("h3", "dictionary-detail-title", "Warna pilihan"),
       element("p", "dictionary-description", "Warna dari color picker. Pilih format untuk menyalin atau menyisipkan nilainya.")
     );
     const swatch = element("div", "dictionary-large-swatch");
-    swatch.style.backgroundColor = picker.value;
-    swatch.append(element("span", "", picker.value.toUpperCase()));
+    swatch.style.backgroundColor = hex;
+    swatch.append(element("span", "", hex.toUpperCase()));
     detail.append(swatch, element("h4", "dictionary-section-label", "Representasi warna"));
     const values = element("div", "dictionary-color-values");
     for (const [key, value] of Object.entries(formats)) {
@@ -312,6 +315,14 @@ export function mountDictionary({ getEditor }) {
     selected.append(element("span", "", "Format untuk disisipkan"), element("code", "", formats[formatSelect.value]));
     selected.append(actionButton("Sisipkan", insert, formats[formatSelect.value], "primary"));
     detail.append(selected);
+  }
+
+  picker.addEventListener("input", () => {
+    customColor = true;
+    selectedColor = "custom";
+    colorValue.value = colorFormats(picker.value)[formatSelect.value];
+    colorPreview.style.backgroundColor = picker.value;
+    renderCustomColorDetail(picker.value);
     renderList();
   });
   formatSelect.addEventListener("change", () => {
