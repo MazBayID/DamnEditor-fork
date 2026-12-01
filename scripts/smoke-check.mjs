@@ -14,7 +14,7 @@ assert.equal(ids.length, new Set(ids).size, "HTML must not contain duplicate IDs
 
 const requiredIds = [
   "project-structure", "preview-toggle", "open-file-tabs",
-  "editor-html", "editor-css", "editor-javascript",
+  "editor-host",
   "files-dialog", "file-tree", "files-search", "preview",
   "projects-dialog", "dictionary-dialog", "save-status"
 ];
@@ -23,6 +23,9 @@ for (const id of requiredIds) assert.ok(ids.includes(id), `Missing required UI e
 assert.ok(html.includes('src="editor.bundle.js"'), "HTML must load the bundled editor");
 assert.ok(css.includes(".workspace.preview-mode"), "Preview mode layout must be defined");
 assert.ok(css.includes("@media (max-width: 759px)"), "Mobile-first layout rules must exist");
+assert.ok(editor.includes("new Compartment()"), "Editor language must be switched through one shared editor instance");
+assert.ok(editor.includes("const editorView = new EditorView"), "The app must mount one CodeMirror editor");
+assert.equal(editor.split("new EditorView(").length - 1, 1, "Only one CodeMirror editor instance may be created");
 assert.ok(editor.includes("projectLoadToken"), "Project loading must be race guarded");
 assert.ok(editor.includes("if (await saveDraft() === false) return;"), "Failed saves must block tab switching");
 assert.ok(activity.includes("onRenderProcessGone"), "WebView renderer termination must be handled");
