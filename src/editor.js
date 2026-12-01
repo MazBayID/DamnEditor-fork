@@ -201,7 +201,8 @@ function updateProjectTitle() {
   document.querySelector("#project-name").textContent = activeProjectId || "No project open";
 }
 let selectedExplorerPath = "";
-let collapsedTreeFolders = new Set();\nasync function refreshFileTree() {
+let collapsedTreeFolders = new Set();
+async function refreshFileTree() {
   const host=document.querySelector("#file-tree");if(!host)return;
   host.innerHTML="";
   if(!storageReady||!activeProjectId){host.innerHTML='<p class="explorer-empty">Select a storage folder and project.</p>';return;}
