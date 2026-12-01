@@ -208,6 +208,7 @@ let selectedExplorerPath = "";
 let explorerBrowsePath = null;
 let collapsedTreeFolders = new Set();
 let explorerTree = [];
+let explorerRefreshToken = 0;
 let contextExplorerNode = null;
 
 function currentEditorFilePath() { return activeFilePath || corePaths[activeLanguage]; }
@@ -350,7 +351,9 @@ function renderFileTree() {
 async function refreshFileTree() {
   const host = document.querySelector("#file-tree");
   if (!host) return;
-  if (!storageReady || !activeProjectId) {
+  const refreshToken = ++explorerRefreshToken;
+  const projectId = activeProjectId;
+  if (!storageReady || !projectId) {
     explorerTree = [];
     document.querySelector("#file-explorer").hidden = true;
     host.textContent = "Connect storage and open a project.";
@@ -358,13 +361,16 @@ async function refreshFileTree() {
     return;
   }
   try {
-    const result = await nativeRequest("list-tree", { projectId: activeProjectId });
+    const result = await nativeRequest("list-tree", { projectId });
+    if (refreshToken !== explorerRefreshToken || projectId !== activeProjectId) return;
     explorerTree = Array.isArray(result.tree) ? result.tree : [];
     document.querySelector("#file-explorer").hidden = false;
     document.querySelector("#files-project-title").textContent = activeProjectId;
     renderFileTree();
   } catch (error) {
+    if (refreshToken !== explorerRefreshToken || projectId !== activeProjectId) return;
     explorerTree = [];
+    document.querySelector("#file-explorer").hidden = false;
     host.textContent = error.message;
   }
 }
@@ -439,7 +445,9 @@ async function openProjectFile(path, size=0, mime="text/plain"){
   const existing = openFileTabs.find(item => item.path === path);
   if (existing) { await activateOpenFile(path); return; }
   await saveDraft();
-  const data=await nativeRequest("read-file",{projectId:activeProjectId,path});
+  const projectId = activeProjectId;
+  const data=await nativeRequest("read-file",{projectId,path});
+  if (projectId !== activeProjectId) return;
   const language=languageForPath(path);
   openFileTabs.push({path,language,content:data.content||""});
   activeLanguage=language;activeFilePath=path;
