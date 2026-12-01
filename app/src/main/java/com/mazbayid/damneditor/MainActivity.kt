@@ -310,6 +310,7 @@ class MainActivity : Activity() {
     ): JSONArray {
         require(depth <= 24) { "Struktur folder terlalu dalam untuk pencarian." }
         val result = JSONArray()
+        if (visited[0] >= 3000) return result
         folder.listFiles()
             .forEach { entry ->
                 if (visited[0] >= 3000) return@forEach
