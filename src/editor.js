@@ -118,9 +118,9 @@ const saveController = createSaveController({
 
 let previewRenderToken = 0;
 
-function projectPreviewUrl(path, version) {
+function projectPreviewUrl(path, version, mode = "project") {
   const encoded = path.split("/").map(encodeURIComponent).join("/");
-  return "https://damneditor-preview.local/project/" + encoded + "?v=" + version;
+  return "https://damneditor-preview.local/" + mode + "/" + encoded + "?v=" + version;
 }
 
 async function renderPreview() {
@@ -140,25 +140,10 @@ async function renderPreview() {
     updatePreviewError("Preview tidak dapat diperbarui: " + (error.message || "Save failed"));
     return;
   }
-
-  const url = projectPreviewUrl(entryPath, token);
   const extension = entryPath.split(".").pop().toLowerCase();
-  if (extension === "html" || extension === "htm") {
-    preview.src = url;
-    return;
-  }
-
-  const directory = entryPath.includes("/") ? entryPath.slice(0, entryPath.lastIndexOf("/") + 1) : "";
-  const baseUrl = projectPreviewUrl(directory + "index.html", token).replace(/index\\.html\\?v=.*$/, "");
-  let documentHtml = "<!doctype html><html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><base href='" + baseUrl + "'>";
-  if (extension === "css") {
-    documentHtml += "<link rel='stylesheet' href='" + url + "'></head><body><main style='font:14px system-ui;padding:20px'><h2>CSS preview</h2><p>Style diterapkan pada halaman demonstrasi.</p><button>Button</button></main></body></html>";
-  } else if (extension === "js" || extension === "mjs") {
-    documentHtml += "</head><body><main style='font:14px system-ui;padding:20px'><h2>JavaScript preview</h2><p>Script berjalan pada halaman demonstrasi.</p><button id='demo-button'>Button</button></main><script src='" + url + "'></script></body></html>";
-  } else {
-    documentHtml += "</head><body><p>Preview belum tersedia untuk jenis file ini.</p></body></html>";
-  }
-  if (token === previewRenderToken) preview.srcdoc = documentHtml;
+  const mode = extension === "html" || extension === "htm" ? "project" : "preview";
+  const url = projectPreviewUrl(entryPath, token, mode);
+  if (token === previewRenderToken) preview.src = url;
 }
 
 function schedulePreview() {
@@ -303,9 +288,10 @@ async function openProjectFile(path) {
     }
     const result = await nativeRequest("read-file", { path });
     const savedContent = result.content || "";
-    let draft = "";
-    try { draft = localStorage.getItem(recoveryStorageKey(path)) || ""; } catch (_) {}
-    const content = draft && draft !== savedContent ? draft : savedContent;
+    let draft = null;
+    try { draft = localStorage.getItem(recoveryStorageKey(path)); } catch (_) {}
+    const hasDraft = draft !== null;
+    const content = hasDraft && draft !== savedContent ? draft : savedContent;
     entryPath = path;
     currentFileName.textContent = path;
     activeEditorFile.textContent = path;
@@ -318,12 +304,14 @@ async function openProjectFile(path) {
       effects: languageCompartment.reconfigure(languageExtensionForPath(path))
     });
     suppressEditorChange = false;
-    renderPreview();
-    if (draft && draft !== savedContent) saveController.markDirty();
+    if (hasDraft && draft !== savedContent) saveController.markDirty();
     else {
-      try { localStorage.removeItem(recoveryStorageKey(path)); } catch (_) {}
+      if (hasDraft) {
+        try { localStorage.removeItem(recoveryStorageKey(path)); } catch (_) {}
+      }
       setSaveStatus("saved", "Saved");
     }
+    renderPreview();
     setFilesOpen(false);
     renderFileListFromCurrent();
   } catch (error) {
@@ -420,13 +408,13 @@ async function initializeEditor() {
     parent: document.querySelector("#editor-host")
   });
 
-  renderPreview();
   mountDictionary({ getEditor: () => editor });
   if (hasRecovery && recoveryContent !== savedContent) {
     saveController.markDirty();
   } else if (hasRecovery) {
     try { localStorage.removeItem(recoveryStorageKey(entryPath)); } catch (_) {}
   }
+  renderPreview();
 }
 
 const workspace = document.querySelector("#workspace");
