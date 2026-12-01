@@ -346,7 +346,7 @@ function renderFileTree() {
   if (query) explorerTree.forEach(markMatches);
   function render(nodes, parent) {
     nodes.forEach(node => {
-      if (query && !matchingPaths.has(node.path)) return;
+      if (query && !node.notice && !matchingPaths.has(node.path)) return;
       if (node.notice) {
         const note = document.createElement("div");
         note.className = "explorer-empty";
