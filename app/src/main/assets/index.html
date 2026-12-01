@@ -19,6 +19,22 @@
   <main class="workspace" id="workspace">
     <section class="pane editor-pane" aria-label="HTML editor">
       <div class="pane-heading"><span id="active-editor-file">index.html</span><span class="language-label" id="active-language">HTML</span></div>
+      <div class="code-tools" id="code-tools" role="toolbar" aria-label="Coding shortcuts">
+        <button type="button" data-code-insert="{}" data-cursor-offset="-1" aria-label="Insert braces">{ }</button>
+        <button type="button" data-code-insert="()" data-cursor-offset="-1" aria-label="Insert parentheses">( )</button>
+        <button type="button" data-code-insert="[]" data-cursor-offset="-1" aria-label="Insert brackets">[ ]</button>
+        <button type="button" data-code-insert="&lt;&gt;" data-cursor-offset="-1" aria-label="Insert angle brackets">&lt; &gt;</button>
+        <button type="button" data-code-insert="&quot;&quot;" data-cursor-offset="-1" aria-label="Insert quotes">" "</button>
+        <button type="button" data-code-insert="' '" data-cursor-offset="-1" aria-label="Insert single quotes">' '</button>
+        <button type="button" data-code-insert=";" data-cursor-offset="0" aria-label="Insert semicolon">;</button>
+        <button type="button" data-code-insert=":" data-cursor-offset="0" aria-label="Insert colon">:</button>
+        <button type="button" data-code-insert="=" data-cursor-offset="0" aria-label="Insert equals">=</button>
+        <button type="button" data-code-insert="/" data-cursor-offset="0" aria-label="Insert slash">/</button>
+        <span class="code-tools-divider"></span>
+        <button type="button" id="code-undo" aria-label="Undo" title="Undo">↶</button>
+        <button type="button" id="code-redo" aria-label="Redo" title="Redo">↷</button>
+        <button type="button" id="code-find" aria-label="Find in code" title="Find">⌕</button>
+      </div>
       <div id="editor-host" class="editor-host"></div>
     </section>
     <div class="splitter" id="splitter" role="separator" aria-label="Resize editor and preview" aria-orientation="horizontal" tabindex="0"></div>
