@@ -93,10 +93,14 @@ class MainActivity : Activity() {
                             count++; require(count<=1500) { "ZIP berisi terlalu banyak item." }
                             val raw=item.name.replace('\\','/')
                             require(!raw.startsWith("/") && raw.split('/').none { it==".." || it.isBlank() && !raw.endsWith("/") }) { "ZIP memiliki path tidak aman." }
-                            if(item.isDirectory) ensureDirectoryPath(target,raw.trimEnd('/'))
-                            else {
+                            if(item.isDirectory) {
+                                val directoryParts = raw.trimEnd('/').split('/')
+                                directoryParts.forEach { validateEntryName(it) }
+                                ensureDirectoryPath(target,raw.trimEnd('/'))
+                            } else {
                                 val parts=raw.split('/')
                                 require(parts.none { it.isBlank() || it=="." || it==".." }) { "Nama file ZIP tidak valid." }
+                                parts.forEach { validateEntryName(it) }
                                 val parentPath=parts.dropLast(1).joinToString("/")
                                 val parent=if(parentPath.isBlank()) target else ensureDirectoryPath(target,parentPath)
                                 val file=parent.createFile("application/octet-stream",parts.last()) ?: throw IllegalStateException("Gagal membuat file di ZIP.")
@@ -410,12 +414,13 @@ class MainActivity : Activity() {
                 "copy-entry" -> {
                     val project = requireProject(root, request.optString("projectId"))
                     val source = resolveEntry(project, request.optString("path"))
-                    val destPath = request.optString("targetPath")
+                    val rawDestPath = request.optString("targetPath")
+                    val destPath = if (rawDestPath.isBlank()) "" else safeRelativePath(rawDestPath).joinToString("/")
                     val parent = if (destPath.isBlank()) project else resolveEntry(project, destPath)
                     require(parent.isDirectory) { "Tujuan bukan folder." }
                     val targetName = request.optString("targetName", source.name ?: "copy")
                     validateEntryName(targetName)
-                    val sourcePath = request.optString("path")
+                    val sourcePath = safeRelativePath(request.optString("path")).joinToString("/")
                     require(!source.isDirectory || (destPath != sourcePath && !destPath.startsWith(sourcePath + "/"))) { "Tidak dapat menyalin folder ke dalam dirinya." }
                     copyEntry(source, parent, targetName)
                     replyProject(reply, id, true)
@@ -425,14 +430,18 @@ class MainActivity : Activity() {
                     val sourcePath = request.optString("path")
                     require(!isCoreProjectFile(sourcePath)) { "File utama editor tidak dapat dipindahkan." }
                     val source = resolveEntry(project, sourcePath)
-                    val destPath = request.optString("targetPath")
+                    val rawDestPath = request.optString("targetPath")
+                    val destPath = if (rawDestPath.isBlank()) "" else safeRelativePath(rawDestPath).joinToString("/")
                     val parent = if (destPath.isBlank()) project else resolveEntry(project, destPath)
                     require(parent.isDirectory) { "Tujuan bukan folder." }
                     require(!source.isDirectory || (destPath != sourcePath && !destPath.startsWith(sourcePath + "/"))) { "Tidak dapat memindahkan folder ke dalam dirinya." }
                     val name = request.optString("targetName", source.name ?: "item")
                     validateEntryName(name)
                     copyEntry(source, parent, name)
-                    if (!source.delete()) throw IllegalStateException("Salinan dibuat tetapi sumber gagal dihapus.")
+                    if (!source.delete()) {
+                        parent.findFile(name)?.delete()
+                        throw IllegalStateException("Salinan dibuat tetapi sumber gagal dihapus.")
+                    }
                     replyProject(reply, id, true)
                 }
                 "list-projects" -> {
