@@ -422,7 +422,9 @@ function schedulePreview() { clearTimeout(previewTimer); previewTimer = setTimeo
 document.querySelectorAll(".tab").forEach(tab => tab.addEventListener("click", async () => {
   await saveDraft();
   activeFilePath = "";
-  activeLanguage = tab.dataset.language;\n  const cached = coreFiles[activeLanguage] ?? "";\n  if (editorViews[activeLanguage].state.doc.toString() !== cached) editorViews[activeLanguage].dispatch({ changes: { from: 0, to: editorViews[activeLanguage].state.doc.length, insert: cached } });
+  activeLanguage = tab.dataset.language;
+  const cached = coreFiles[activeLanguage] ?? "";
+  if (editorViews[activeLanguage].state.doc.toString() !== cached) editorViews[activeLanguage].dispatch({ changes: { from: 0, to: editorViews[activeLanguage].state.doc.length, insert: cached } });
   Object.entries(editorViews).forEach(([language, view]) => {
     view.dom.parentElement.classList.toggle("hidden", language !== activeLanguage);
   });
@@ -878,7 +880,9 @@ document.querySelector("#move-project").addEventListener("click", moveProject);
 document.querySelector("#delete-project").addEventListener("click", deleteProject);
 document.querySelector("#choose-storage-folder").addEventListener("click", chooseStorageFolder);
 document.querySelector("#export-project").addEventListener("click", exportProject);
-document.querySelector("#import-project").addEventListener("click", async () => {\n  try { const result=await nativeRequest("import-zip"); if(result.projectId){await listProjects();await loadProject(result.projectId);setSaveStatus("Imported "+result.projectId);} } catch(error){if(error.message!=="Import dibatalkan.")alert(error.message);} \n});
+document.querySelector("#import-project").addEventListener("click", async () => {
+  try { const result=await nativeRequest("import-zip"); if(result.projectId){await listProjects();await loadProject(result.projectId);setSaveStatus("Imported "+result.projectId);} } catch(error){if(error.message!=="Import dibatalkan.")alert(error.message);} 
+});
 document.querySelector("#new-folder").addEventListener("click",async()=>{const name=prompt("Nama folder:");if(!name)return;const parent=selectedExplorerPath&&confirm("Buat di folder terpilih?")?selectedExplorerPath:"";try{await nativeRequest("create-entry",{projectId:activeProjectId,parentPath:parent,name,directory:true});refreshFileTree();}catch(e){alert(e.message);}});
 document.querySelector("#new-file").addEventListener("click",async()=>{const name=prompt("Nama file (contoh app.js):");if(!name)return;const parent=selectedExplorerPath&&confirm("Buat di folder terpilih?")?selectedExplorerPath:"";try{await nativeRequest("create-entry",{projectId:activeProjectId,parentPath:parent,name,directory:false});refreshFileTree();}catch(e){alert(e.message);}});
 
