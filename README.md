@@ -10,9 +10,9 @@ The first clean application milestone establishes:
 - An always-visible preview that refreshes automatically while typing.
 - Automatic saving to the app's private project directory, independent of preview rendering.
 - A draggable divider (stacked on phones, side-by-side on wide landscape screens).
-- The existing Android application ID and launcher icon.
+- The existing Android application ID and launcher icon.\n- A searchable Indonesian learning dictionary for HTML, CSS, JavaScript, and CSS colors.\n- CSS color reference with 148 named colors, HEX/RGB/RGBA/HSL/HSLA output, opacity control, preview, copy, and direct insertion into the editor.
 
-The current storage adapter is intentionally an internal prototype. SAF-backed external projects, project/file navigation, relative asset loading, CSS/JavaScript separation, the legacy DamnEditor dictionary, durable queued-save recovery, and the full Acode-derived feature adaptation remain later milestones. They are not marked complete.
+The current storage adapter is intentionally an internal prototype. SAF-backed external projects, project/file navigation, relative asset loading, CSS/JavaScript separation, SAF-backed external projects, relative asset loading, durable queued-save recovery, and the full Acode-derived feature adaptation remain later milestones. They are not marked complete. The dictionary is a learning/reference feature and is not an autocomplete replacement.
 
 ## Build
 
@@ -27,6 +27,6 @@ gradle --no-daemon :app:assembleDebug
 
 The APK output is `app/build/outputs/apk/debug/app-debug.apk`.
 
-## Licensing
+## Dictionary references\n\nThe reference content follows the HTML element and CSS reference structure documented by [MDN HTML elements](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements) and [MDN CSS reference](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference). CSS color syntax and the color picker behavior are based on [MDN CSS color values](https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Colors/Color_values) and [MDN input type=color](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/input/color).\n\n## Licensing
 
 See [KNOW.md](KNOW.md) and [LICENSES/ACODE-MIT-LICENSE.txt](LICENSES/ACODE-MIT-LICENSE.txt). The current editor uses CodeMirror packages; their license notices and the complete dependency inventory must be included before distribution.
