@@ -303,6 +303,30 @@ function renderExplorerBreadcrumb() {
     host.append(crumb);
   });
 }
+async function loadExplorerDirectory(node) {
+  if (!node?.directory || node.loaded || node.loading) return;
+  const projectId = activeProjectId;
+  const refreshToken = explorerRefreshToken;
+  node.loading = true;
+  node.loadError = "";
+  renderFileTree();
+  try {
+    const result = await nativeRequest("list-directory", { projectId, path: node.path });
+    if (projectId !== activeProjectId || refreshToken !== explorerRefreshToken) return;
+    node.children = Array.isArray(result.tree) ? result.tree : [];
+    node.loaded = true;
+    node.loading = false;
+    node.children.forEach(child => {
+      if (child.directory && !child.loaded) collapsedTreeFolders.add(child.path);
+    });
+    renderFileTree();
+  } catch (error) {
+    if (projectId !== activeProjectId || refreshToken !== explorerRefreshToken) return;
+    node.loading = false;
+    node.loadError = error.message || "Folder tidak dapat dibuka.";
+    renderFileTree();
+  }
+}
 function renderFileTree() {
   const host = document.querySelector("#file-tree");
   if (!host) return;
@@ -337,9 +361,14 @@ function renderFileTree() {
         selectedExplorerPath = node.path;
         explorerBrowsePath = node.path;
         if (node.directory) {
-          if (collapsedTreeFolders.has(node.path)) collapsedTreeFolders.delete(node.path);
-          else collapsedTreeFolders.add(node.path);
-          renderFileTree();
+          if (collapsedTreeFolders.has(node.path)) {
+            collapsedTreeFolders.delete(node.path);
+            renderFileTree();
+            if (!node.loaded) await loadExplorerDirectory(node);
+          } else {
+            collapsedTreeFolders.add(node.path);
+            renderFileTree();
+          }
         } else {
           try {
             await openProjectFile(node.path, node.size || 0, node.mime || "");
@@ -370,11 +399,30 @@ function renderFileTree() {
       });
       row.append(entry, menu);
       parent.append(row);
-      if (node.directory && node.children?.length && expanded) {
+      if (node.directory && expanded) {
         const sub = document.createElement("div");
         sub.className = "tree-children";
-        render(node.children, sub);
-        parent.append(sub);
+        if (node.loading) {
+          const loading = document.createElement("div");
+          loading.className = "explorer-empty";
+          loading.textContent = "Loading folder…";
+          sub.append(loading);
+        } else if (node.loadError) {
+          const retry = document.createElement("button");
+          retry.type = "button";
+          retry.className = "explorer-retry";
+          retry.textContent = "Retry · " + node.loadError;
+          retry.addEventListener("click", () => { node.loaded = false; loadExplorerDirectory(node); });
+          sub.append(retry);
+        } else if (node.loaded && node.children?.length) {
+          render(node.children, sub);
+        } else if (node.loaded) {
+          const empty = document.createElement("div");
+          empty.className = "explorer-empty";
+          empty.textContent = "Empty folder";
+          sub.append(empty);
+        }
+        if (sub.childNodes.length) parent.append(sub);
       }
     });
   }
@@ -387,7 +435,7 @@ function renderFileTree() {
   }
   renderExplorerBreadcrumb();
 }
-async function refreshFileTree() {
+async function refreshFileTree(revealPath = "") {
   const host = document.querySelector("#file-tree");
   if (!host) return;
   const refreshToken = ++explorerRefreshToken;
@@ -400,11 +448,41 @@ async function refreshFileTree() {
     return;
   }
   try {
-    const result = await nativeRequest("list-tree", { projectId });
+    const query = (document.querySelector("#files-search")?.value || "").trim();
+    const action = query ? "search-tree" : "list-tree";
+    const payload = query ? { projectId, query } : { projectId };
+    const result = await nativeRequest(action, payload);
     if (refreshToken !== explorerRefreshToken || projectId !== activeProjectId) return;
     explorerTree = Array.isArray(result.tree) ? result.tree : [];
     document.querySelector("#file-explorer").hidden = false;
     document.querySelector("#files-project-title").textContent = activeProjectId;
+    if (!query) {
+      explorerTree.forEach(node => {
+        if (node.directory) {
+          collapsedTreeFolders.add(node.path);
+          node.loaded = false;
+        }
+      });
+      if (revealPath) {
+        const parts = revealPath.split("/").filter(Boolean);
+        let nodes = explorerTree;
+        let parentPath = "";
+        for (const part of parts) {
+          const node = nodes.find(item => item.name === part);
+          if (!node) break;
+          selectedExplorerPath = node.path;
+          if (node.directory) {
+            collapsedTreeFolders.delete(node.path);
+            if (!node.loaded) await loadExplorerDirectory(node);
+            nodes = node.children || [];
+          } else {
+            break;
+          }
+          parentPath = node.path;
+        }
+        if (revealPath && !parts.length) selectedExplorerPath = "";
+      }
+    }
     renderFileTree();
   } catch (error) {
     if (refreshToken !== explorerRefreshToken || projectId !== activeProjectId) return;
@@ -453,12 +531,14 @@ async function runExplorerAction(action) {
   try {
     const saved = await saveDraft();
     if (saved === false) throw new Error("File belum tersimpan. Periksa izin penyimpanan lalu coba lagi.");
+    let revealPath = node.path.includes("/") ? node.path.slice(0, node.path.lastIndexOf("/")) : "";
     if (action === "rename-entry") {
       const name = prompt("Nama baru:", node.name);
       if (!name || name === node.name) return;
       await nativeRequest(action, { projectId: activeProjectId, path: node.path, newName: name });
       const parent = node.path.includes("/") ? node.path.slice(0, node.path.lastIndexOf("/")) : "";
       remapOpenFilePaths(node.path, parent ? parent + "/" + name : name);
+      revealPath = parent;
     } else if (action === "copy-entry" || action === "move-entry") {
       const name = prompt(action === "move-entry" ? "Nama item tujuan:" : "Nama salinan:", action === "move-entry" ? node.name : node.name + " copy");
       if (!name) return;
@@ -467,13 +547,14 @@ async function runExplorerAction(action) {
       if (targetPath === null) return;
       await nativeRequest(action, { projectId: activeProjectId, path: node.path, targetPath, targetName: name });
       if (action === "move-entry") remapOpenFilePaths(node.path, targetPath ? targetPath + "/" + name : name);
+      revealPath = targetPath;
     } else if (action === "delete-entry") {
       if (!confirm("Hapus " + node.path + "?")) return;
       await nativeRequest(action, { projectId: activeProjectId, path: node.path });
       removeOpenFilePaths(node.path);
     }
     contextExplorerNode = null;
-    await refreshFileTree();
+    await refreshFileTree(revealPath);
   } catch (error) { alert(error.message); }
 }
 async function openProjectFile(path, size=0, mime="text/plain"){
@@ -514,7 +595,7 @@ function refreshProjectSelect() {
     select.append(option);
   });
   select.value = activeProjectId;
-  refreshFileTree();
+  if (document.querySelector("#files-dialog")?.open) refreshFileTree();
   document.querySelector("#storage-location").textContent = storageReady
     ? "Connected folder · " + (document.querySelector("#storage-location").dataset.folder || "DamnEditor")
     : "Choose a folder in shared Android storage to keep real project files.";
@@ -1261,10 +1342,14 @@ document.querySelector("#files-locate").addEventListener("click", async () => {
   explorerBrowsePath = currentPath;
   selectedExplorerPath = currentPath;
   expandExplorerAncestors(currentPath);
-  await refreshFileTree();
+  await refreshFileTree(currentPath);
   [...document.querySelectorAll(".tree-row")].find(row => row.dataset.path === currentPath)?.scrollIntoView({ block: "center", behavior: "smooth" });
 });
-document.querySelector("#files-search").addEventListener("input", renderFileTree);
+let explorerSearchTimer = null;
+document.querySelector("#files-search").addEventListener("input", () => {
+  clearTimeout(explorerSearchTimer);
+  explorerSearchTimer = setTimeout(() => refreshFileTree(), 280);
+});
 document.querySelector("#context-close").addEventListener("click", () => document.querySelector("#file-context-dialog").close());
 document.querySelectorAll("[data-file-action]").forEach(button => button.addEventListener("click", async () => {
   const action = button.dataset.fileAction;
@@ -1296,7 +1381,7 @@ async function createExplorerEntry(directory) {
   try {
     await nativeRequest("create-entry", { projectId: activeProjectId, parentPath: parent, name, directory });
     if (parent) { explorerBrowsePath = parent; selectedExplorerPath = parent; expandExplorerAncestors(parent, true); }
-    await refreshFileTree();
+    await refreshFileTree(parent);
   } catch (error) { alert(error.message); }
 }
 function findExplorerNode(path, nodes) {
