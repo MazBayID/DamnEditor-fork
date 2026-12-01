@@ -330,7 +330,7 @@ export function mountDictionary({ getEditor }) {
     customColor = true;
     selectedColor = "custom";
     colorValue.value = getFormats(picker.value)[formatSelect.value];
-    colorPreview.style.backgroundColor = picker.value;
+    colorPreview.style.backgroundColor = getFormats(picker.value).rgba;
     renderCustomColorDetail(picker.value);
     renderList();
   });
