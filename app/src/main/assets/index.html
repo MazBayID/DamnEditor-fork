@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <title>DamnEditor</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="brand-mark">D</span><span>DamnEditor</span></div>
+    <div class="document-meta"><span class="project-name">My first project</span><span class="separator">/</span><strong>index.html</strong></div>
+    <div class="save-state" id="save-state" role="status" aria-live="polite"><span class="state-dot"></span><span id="save-label">Saved</span></div>
+  </header>
+
+  <main class="workspace" id="workspace">
+    <section class="pane editor-pane" aria-label="HTML editor">
+      <div class="pane-heading"><span>index.html</span><span class="language-label">HTML</span></div>
+      <div id="editor-host" class="editor-host"></div>
+    </section>
+    <div class="splitter" id="splitter" role="separator" aria-label="Resize editor and preview" aria-orientation="horizontal" tabindex="0"></div>
+    <section class="pane preview-pane" aria-label="Live preview">
+      <div class="pane-heading"><span>Preview</span><span class="live-label"><span></span>Live</span></div>
+      <iframe id="preview" title="Live HTML preview" sandbox="allow-scripts allow-forms allow-modals allow-popups"></iframe>
+      <div class="preview-error" id="preview-error" hidden></div>
+    </section>
+  </main>
+  <script src="editor.bundle.js"></script>
+</body>
+</html>
