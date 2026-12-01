@@ -73,3 +73,8 @@ assert.ok(css.includes(".project-dialog.storage-dialog"), "Project manager respo
 const manifestPackage = JSON.parse(pkg);
 assert.equal(manifestPackage.scripts.test, "node scripts/smoke-check.mjs");
 console.log("DamnEditor source smoke checks passed.");
+
+assert.match(styles, /\.files-view-header[^\{]*\{[^}]*display:\s*flex/);
+assert.match(styles, /Mobile IDE: editor and live WebView remain visible/);
+assert.doesNotMatch(styles, /workspace > \.preview-panel, \.workspace > \.resize-handle \{ display: none/);
+assert.match(mainActivity, /mimeTypeForFileName\(name\)/);
