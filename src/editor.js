@@ -3,6 +3,7 @@ import { EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { html } from "@codemirror/lang-html";
 import { createSaveController } from "./save-controller.mjs";
+import { mountDictionary } from "./dictionary.js";
 
 const entryPath = "index.html";
 const starter = `<!doctype html>
@@ -161,6 +162,7 @@ async function initializeEditor() {
   });
 
   renderPreview();
+  mountDictionary({ getEditor: () => editor });
   if (recoveryContent && recoveryContent !== savedContent) {
     saveController.markDirty();
   } else if (recoveryContent) {
