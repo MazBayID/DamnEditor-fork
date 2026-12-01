@@ -56,7 +56,18 @@ assert.ok(editor.includes('localStorage.getItem(activeProjectKey) || ""'), "Star
 assert.ok(editor.includes("if (!projectsLoaded) await listProjects();"), "Opening Project Manager must reuse cached project metadata");
 assert.ok(editor.includes('document.querySelector("#refresh-projects").addEventListener'), "Project Manager must expose explicit refresh");
 assert.ok(!editor.includes('addEventListener("change", event => loadProject(event.target.value))'), "Project selection must not trigger duplicate automatic loads");
-assert.ok(activity.includes("allEntries.take(250)"), "Explorer must cap rendered directory entries");
+assert.ok(activity.includes("private fun queryStorageEntries(folderUri: Uri, limit: Int)"), "SAF child enumeration must be bounded at the provider cursor");
+assert.ok(activity.includes("queryStorageEntries(folderUri, 251)"), "Explorer must request only 250 visible entries plus a sentinel row");
+assert.ok(activity.includes("queryStorageEntries(folderUri, remaining + 1)"), "Search must stop reading once its traversal budget is reached");
+const listStart = activity.indexOf("private fun listDirectory(folderUri: Uri");
+const searchStart = activity.indexOf("private fun searchDirectory(");
+const validationStart = activity.indexOf("private fun validateEntryName", searchStart);
+assert.ok(listStart >= 0 && searchStart > listStart && validationStart > searchStart, "Bounded SAF listing functions must remain present");
+assert.ok(!activity.slice(listStart, searchStart).includes("folder.listFiles()"), "Explorer listing must not materialize every child through DocumentFile");
+assert.ok(!activity.slice(searchStart, validationStart).includes("folder.listFiles()"), "Project search must not materialize every directory before applying its limit");
+assert.ok(editor.includes("document.documentElement.style.colorScheme=theme;"), "Native browser controls must follow the selected theme");
+assert.ok(editor.includes('colorSchemeMeta.content=theme;'), "The document color-scheme hint must follow the selected theme");
+assert.ok(css.includes("body[data-theme=\"light\"] .files-icon-button"), "File navigation controls must remain readable in light theme");
 assert.ok(css.includes(".project-dialog.storage-dialog"), "Project manager responsive sizing must remain defined");
 
 const manifestPackage = JSON.parse(pkg);
