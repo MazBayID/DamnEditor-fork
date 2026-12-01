@@ -17,7 +17,7 @@ const [html, css, editor, controller, controllerTests, activity, manifest, gradl
 
 const ids = html.split('id="').slice(1).map(part => part.split('"')[0]);
 assert.equal(ids.length, new Set(ids).size, "HTML IDs must be unique");
-for (const id of ["editor-host", "preview", "splitter", "save-state", "preview-error", "dictionary-toggle", "dictionary-panel", "dictionary-tabs", "dictionary-search", "dictionary-list", "dictionary-detail", "dictionary-color-picker", "dictionary-color-format", "dictionary-color-opacity", "console-toggle", "console-count", "preview-console", "console-output", "console-clear", "console-close"]) {
+for (const id of ["editor-host", "preview", "splitter", "save-state", "preview-error", "dictionary-toggle", "dictionary-panel", "dictionary-tabs", "dictionary-search", "dictionary-list", "dictionary-detail", "dictionary-color-picker", "dictionary-color-format", "dictionary-color-opacity", "console-toggle", "console-count", "preview-console", "console-output", "console-clear", "console-close", "files-toggle", "files-panel", "files-close", "new-file-form", "new-file-name", "files-list", "files-footer", "current-file-name"]) {
   assert.ok(ids.includes(id), `Missing required element #${id}`);
 }
 assert.ok(html.includes('src="editor.bundle.js"'), "HTML must load the CodeMirror bundle");
@@ -38,13 +38,17 @@ assert.ok(editor.includes("event.source !== preview.contentWindow"), "Preview me
 assert.ok(controller.includes("revision !== targetRevision"), "Newer edits must not be lost when an older save fails");
 assert.ok(controller.includes("Math.min(retryMaxMs"), "Failed saves must use bounded automatic backoff retries");
 assert.ok(controller.includes("savedRevision === revision"), "Recovery must clear only when the latest revision is saved");
-assert.ok(controllerTests.includes("testRevisionOrdering") && controllerTests.includes("testAutomaticRetry"), "Save controller behavior tests must cover ordering and retry");
+assert.ok(controllerTests.includes("testRevisionOrdering") && controllerTests.includes("testAutomaticRetry") && controllerTests.includes("testFlushWaitsForInFlightWrite"), "Save controller behavior tests must cover ordering and retry");
 assert.ok(packageJson.includes("save-controller-test.mjs"), "CI must execute save controller tests");
+assert.ok(css.includes(".files-panel") && css.includes(".project-file"), "Project file explorer must have responsive styling");
 assert.ok(activity.includes("WebViewCompat.addWebMessageListener"), "The native bridge must use the origin-restricted message API");
 assert.ok(activity.includes("if (!isMainFrame) return;"), "The native bridge must reject iframe messages");
 assert.ok(!activity.includes("addJavascriptInterface"), "The privileged bridge must not be exposed to user preview frames");
 assert.ok(html.includes('sandbox="allow-scripts'), "User preview must remain sandboxed");
-assert.ok(editor.includes("damneditor:recovery:index.html"), "Failed writes must have a recovery draft");
+assert.ok(editor.includes("recoveryStorageKey(entryPath)") && editor.includes("recoveryStorageKey(path)"), "Each project file must have its own recovery draft");
+assert.ok(editor.includes('nativeRequest("list-files")') && editor.includes('nativeRequest("create-file"') && editor.includes('nativeRequest("read-file"'), "File explorer must list, create, and open project files");
+assert.ok(editor.includes("await saveController.flushNow()") && editor.includes("snapshot.savedRevision !== snapshot.revision"), "Opening another file must wait for the active document to save");
+assert.ok(editor.includes("suppressEditorChange") && editor.includes("renderPreview()"), "Opening a file must not mark it dirty and must refresh the preview");
 assert.ok(editor.includes("damneditor-console") && editor.includes("console[level]") && editor.includes("consoleEntries.length > 200") && editor.includes("consoleOutput.firstElementChild?.remove()"), "Preview console must capture and bound runtime messages");
 assert.ok(editor.includes("event.source !== preview.contentWindow") && editor.includes("text.textContent = entry.message"), "Preview console must validate source and render messages as text");
 assert.ok(css.includes(".preview-console") && css.includes(".console-entry.warn") && css.includes(".console-entry.error"), "Console panel must be styled by diagnostic severity");
@@ -54,6 +58,9 @@ assert.ok(activity.includes("setAllowFileAccess(false)"), "WebView file access m
 assert.ok(activity.includes("setAllowContentAccess(false)"), "WebView content access must stay disabled");
 assert.ok(activity.includes("WebViewAssetLoader"), "Local app assets must use WebViewAssetLoader");
 assert.ok(activity.includes("getCanonicalFile()"), "Native file paths must be canonicalized");
+assert.ok(activity.includes('"list-files".equals(action)') && activity.includes('"create-file".equals(action)'), "Native storage must support safe project listing and creation");
+assert.ok(activity.includes("Files.isSymbolicLink") && activity.includes("visitedDirectories") && activity.includes("result.length() >= 300"), "File listing must skip symlinks and bound traversal");
+assert.ok(activity.includes("relativePath.length() > 240") && activity.includes("Symbolic links are not allowed"), "Project paths must be bounded and reject symlinks");
 assert.ok(manifest.includes('android:name=".MainActivity"'), "Manifest must point to the new native shell");
 assert.ok(gradle.includes('applicationId = "com.mazbayid.damneditor"'), "Existing application ID must be preserved");
 assert.ok(gradle.includes("app_logo.webp"), "Existing launcher icon asset must be retained");
