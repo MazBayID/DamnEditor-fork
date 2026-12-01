@@ -1,0 +1,40 @@
+import { readFile } from "node:fs/promises";
+import assert from "node:assert/strict";
+
+const [html, css, editor, activity, pkg] = await Promise.all([
+  readFile("app/src/main/assets/index.html", "utf8"),
+  readFile("app/src/main/assets/styles.css", "utf8"),
+  readFile("src/editor.js", "utf8"),
+  readFile("app/src/main/java/com/mazbayid/damneditor/MainActivity.kt", "utf8"),
+  readFile("package.json", "utf8")
+]);
+
+const ids = html.split('id="').slice(1).map(part => part.split('"')[0]);
+assert.equal(ids.length, new Set(ids).size, "HTML must not contain duplicate IDs");
+
+const requiredIds = [
+  "project-structure", "preview-toggle", "open-file-tabs",
+  "editor-host",
+  "files-dialog", "file-tree", "files-search", "preview",
+  "projects-dialog", "dictionary-dialog", "save-status"
+];
+for (const id of requiredIds) assert.ok(ids.includes(id), `Missing required UI element: #${id}`);
+
+assert.ok(html.includes('src="editor.bundle.js"'), "HTML must load the bundled editor");
+assert.ok(css.includes(".workspace.preview-mode"), "Preview mode layout must be defined");
+assert.ok(css.includes("@media (max-width: 759px)"), "Mobile-first layout rules must exist");
+assert.ok(editor.includes("new Compartment()"), "Editor language must be switched through one shared editor instance");
+assert.ok(editor.includes("const editorView = new EditorView"), "The app must mount one CodeMirror editor");
+assert.equal(editor.split("new EditorView(").length - 1, 1, "Only one CodeMirror editor instance may be created");
+assert.ok(editor.includes("projectLoadToken"), "Project loading must be race guarded");
+assert.ok(editor.includes("if (await saveDraft() === false) return false;"), "Failed saves must block tab switching");
+assert.ok(activity.includes("onRenderProcessGone"), "WebView renderer termination must be handled");
+assert.ok(activity.includes("readTextLimited(it, 2 * 1024 * 1024)"), "Core project reads must be bounded");
+assert.ok(activity.includes("allowFileAccess = false"), "WebView file access must remain disabled");
+assert.ok(activity.includes("Executors.newSingleThreadExecutor()"), "Storage I/O must use a background executor");
+assert.ok(activity.includes("storageExecutor.execute { handleStorageMessage(request, replyProxy) }"), "Native storage requests must not block the UI thread");
+assert.ok(activity.includes("storageExecutor.shutdown()"), "Storage executor must be closed with the Activity");
+
+const manifestPackage = JSON.parse(pkg);
+assert.equal(manifestPackage.scripts.test, "node scripts/smoke-check.mjs");
+console.log("DamnEditor source smoke checks passed.");

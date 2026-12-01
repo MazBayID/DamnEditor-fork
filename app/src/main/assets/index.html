@@ -11,7 +11,7 @@
   <header class="topbar">
     <div class="brand"><span class="brand-mark">D</span><span>DamnEditor</span></div>
     <div class="project-name" id="project-name">No project open</div>
-    <button class="toolbar-button structure-button" id="project-structure" type="button" aria-label="Open project structure" title="Project structure"><span aria-hidden="true">☰</span></button><button class="toolbar-button" id="theme-toggle" type="button">Light</button>
+    <button class="toolbar-button structure-button" id="project-structure" type="button" aria-label="Open project files" title="Project files"><span aria-hidden="true">☰</span></button><button class="toolbar-button preview-toggle" id="preview-toggle" type="button" aria-pressed="false">Preview</button><button class="toolbar-button" id="theme-toggle" type="button">Light</button>
     <button id="dictionary-button" class="toolbar-button dictionary-button" type="button">Dictionary</button>
   </header>
 
@@ -100,14 +100,12 @@
       </div>
       <nav id="open-file-tabs" class="open-file-tabs" aria-label="Opened project files"></nav>
       <nav class="tabs" aria-label="Code files">
-        <button class="tab active" data-language="html" type="button">HTML</button>
-        <button class="tab" data-language="css" type="button">CSS</button>
-        <button class="tab" data-language="javascript" type="button">JS</button>
+        <button class="tab active" data-language="html" type="button">index.html</button>
+        <button class="tab" data-language="css" type="button">style.css</button>
+        <button class="tab" data-language="javascript" type="button">script.js</button>
       </nav>
       <div class="code-area">
-        <div id="editor-html" class="code-editor"></div>
-        <div id="editor-css" class="code-editor hidden"></div>
-        <div id="editor-javascript" class="code-editor hidden"></div>
+        <div id="editor-host" class="code-editor"></div>
       </div>
       <div class="editor-footer"><span id="save-status">Ready</span><span>UTF-8</span></div>
     </section>

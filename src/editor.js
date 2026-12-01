@@ -1,5 +1,5 @@
 import { basicSetup } from "codemirror";
-import { EditorState } from "@codemirror/state";
+import { Compartment, EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { html } from "@codemirror/lang-html";
 import { css } from "@codemirror/lang-css";
@@ -87,6 +87,7 @@ try {
 } catch (_) {}
 let projects = [];
 let activeProjectId = "";
+let projectLoadToken = 0;
 let storageReady = false;
 let restored = legacyFiles;
 
@@ -102,18 +103,33 @@ const editorTheme = EditorView.theme({
   "&.cm-focused .cm-selectionBackground": { backgroundColor: "#26486b !important" }
 }, { dark: true });
 
-const editorViews = {};
-for (const language of Object.keys(initialCode)) {
-  const host = document.querySelector(`#editor-${language}`);
-  editorViews[language] = new EditorView({
-    state: EditorState.create({
-      doc: restored[language],
-      extensions: [basicSetup, langExtensions[language], editorTheme, EditorView.updateListener.of(update => {
-        if (update.docChanged) { const text = update.state.doc.toString(); if (!activeFilePath || activeFilePath === corePaths[language]) coreFiles[language] = text; else { const opened = openFileTabs.find(item => item.path === activeFilePath); if (opened) opened.content = text; } schedulePreview(); scheduleSave(); }
-      })]
-    }),
-    parent: host
-  });
+const languageCompartment = new Compartment();
+const editorView = new EditorView({
+  state: EditorState.create({
+    doc: restored.html,
+    extensions: [
+      basicSetup,
+      languageCompartment.of(langExtensions.html),
+      editorTheme,
+      EditorView.updateListener.of(update => {
+        if (!update.docChanged) return;
+        const text = update.state.doc.toString();
+        if (activeFilePath && activeFilePath !== corePaths[activeLanguage]) {
+          const opened = openFileTabs.find(item => item.path === activeFilePath);
+          if (opened) opened.content = text;
+        } else {
+          coreFiles[activeLanguage] = text;
+        }
+        schedulePreview();
+        scheduleSave();
+      })
+    ]
+  }),
+  parent: document.querySelector("#editor-host")
+});
+function setEditorLanguage(language) {
+  const extension = langExtensions[language] || langExtensions.html;
+  editorView.dispatch({ effects: languageCompartment.reconfigure(extension) });
 }
 
 const fileNames = { html: "index.html", css: "style.css", javascript: "script.js" };
@@ -132,29 +148,46 @@ function renderOpenFileTabs() {
   const host = document.querySelector("#open-file-tabs");
   if (!host) return;
   host.innerHTML = "";
+  Object.entries(corePaths).forEach(([language, path]) => {
+    const item = document.createElement("div");
+    item.className = "open-file-tab" + (!activeFilePath && activeLanguage === language ? " active" : "");
+    const open = document.createElement("button");
+    open.type = "button";
+    open.className = "open-file-tab-name";
+    open.textContent = path;
+    open.title = path;
+    open.addEventListener("click", () => document.querySelector('[data-language="' + language + '"]').click());
+    item.append(open);
+    host.append(item);
+  });
   openFileTabs.forEach(tab => {
     const item = document.createElement("div");
     item.className = "open-file-tab" + (tab.path === activeFilePath ? " active" : "");
     const open = document.createElement("button");
     open.type = "button"; open.className = "open-file-tab-name"; open.textContent = tab.path.split("/").pop(); open.title = tab.path;
-    open.addEventListener("click", () => activateOpenFile(tab.path));
+    open.addEventListener("click", async () => { try { await activateOpenFile(tab.path); } catch (error) { alert(error.message); } });
     const close = document.createElement("button");
     close.type = "button"; close.className = "open-file-tab-close"; close.textContent = "×"; close.title = "Close tab";
-    close.addEventListener("click", async event => { event.stopPropagation(); if (await saveDraft() === false) { alert("File belum tersimpan. Tab tidak ditutup."); return; } flushActiveFile(); openFileTabs = openFileTabs.filter(x => x.path !== tab.path); if (activeFilePath === tab.path) { activeFilePath = ""; const language = activeLanguage; explorerBrowsePath = corePaths[language]; selectedExplorerPath = corePaths[language]; editorViews[language].dispatch({changes:{from:0,to:editorViews[language].state.doc.length,insert:coreFiles[language]||""}}); document.querySelector("#file-label").textContent=corePaths[language]; document.querySelector("#file-label").title=corePaths[language]; } renderOpenFileTabs(); renderFileTree(); });
+    close.addEventListener("click", async event => { event.stopPropagation(); if (await saveDraft() === false) { alert("File belum tersimpan. Tab tidak ditutup."); return; } flushActiveFile(); openFileTabs = openFileTabs.filter(x => x.path !== tab.path); if (activeFilePath === tab.path) { activeFilePath = ""; const language = activeLanguage; setEditorLanguage(language); explorerBrowsePath = corePaths[language]; selectedExplorerPath = corePaths[language]; editorView.dispatch({changes:{from:0,to:editorView.state.doc.length,insert:coreFiles[language]||""}}); document.querySelector("#file-label").textContent=corePaths[language]; document.querySelector("#file-label").title=corePaths[language]; } renderOpenFileTabs(); renderFileTree(); });
     item.append(open, close); host.append(item);
   });
 }
+renderOpenFileTabs();
+
 async function activateOpenFile(path) {
+  const requestedProjectId = activeProjectId;
   flushActiveFile();
+  if (await saveDraft() === false) throw new Error("File sebelumnya belum tersimpan. Periksa izin penyimpanan lalu coba lagi.");
+  if (requestedProjectId !== activeProjectId) return;
   const tab = openFileTabs.find(item => item.path === path);
   if (!tab) return;
   activeLanguage = tab.language; activeFilePath = tab.path;
   explorerBrowsePath = tab.path; selectedExplorerPath = tab.path; expandExplorerAncestors(tab.path);
-  editorViews[activeLanguage].dispatch({changes:{from:0,to:editorViews[activeLanguage].state.doc.length,insert:tab.content}});
-  Object.entries(editorViews).forEach(([language,view])=>view.dom.parentElement.classList.toggle("hidden",language!==activeLanguage));
+  setEditorLanguage(activeLanguage);
+  editorView.dispatch({changes:{from:0,to:editorView.state.doc.length,insert:tab.content}});
   document.querySelectorAll(".tab").forEach(item=>item.classList.toggle("active",item.dataset.language===activeLanguage));
   document.querySelector("#file-label").textContent=tab.path;document.querySelector("#file-label").title=tab.path;
-  renderOpenFileTabs(); renderFileTree(); editorViews[activeLanguage].focus();
+  renderOpenFileTabs(); renderFileTree(); editorView.focus();
 }
 function languageForPath(path) { const ext=(path.split(".").pop()||"").toLowerCase(); return ext==="css"?"css":(["js","mjs","cjs","ts","jsx","tsx"].includes(ext)?"javascript":"html"); }
 let previewTimer;
@@ -187,11 +220,17 @@ function nativeRequest(action, payload = {}) {
       reject(new Error("Storage request timed out."));
     }, timeoutMs);
     nativePending.set(id, { resolve, reject, timeout });
-    window.DamnEditorNative.postMessage(JSON.stringify({ type: "storage", id, action, ...payload }));
+    try {
+      window.DamnEditorNative.postMessage(JSON.stringify({ type: "storage", id, action, ...payload }));
+    } catch (error) {
+      clearTimeout(timeout);
+      nativePending.delete(id);
+      reject(error);
+    }
   });
 }
 
-function activeCode(language) { return editorViews[language].state.doc.toString(); }
+function activeCode(language) { return editorView.state.doc.toString(); }
 function currentFiles() { return { ...coreFiles }; }
 function syncActiveCode() {
   if (!activeFilePath || activeFilePath === corePaths[activeLanguage]) coreFiles[activeLanguage] = activeCode(activeLanguage);
@@ -393,8 +432,8 @@ function removeOpenFilePaths(path) {
   if (removedActive) {
     activeFilePath = "";
     activeLanguage = "html";
-    editorViews.html.dispatch({ changes: { from: 0, to: editorViews.html.state.doc.length, insert: coreFiles.html || "" } });
-    Object.entries(editorViews).forEach(([language, view]) => view.dom.parentElement.classList.toggle("hidden", language !== "html"));
+    setEditorLanguage("html");
+    editorView.dispatch({ changes: { from: 0, to: editorView.state.doc.length, insert: coreFiles.html || "" } });
     document.querySelectorAll(".tab").forEach(tab => tab.classList.toggle("active", tab.dataset.language === "html"));
     document.querySelector("#file-label").textContent = corePaths.html;
     document.querySelector("#file-label").title = corePaths.html;
@@ -455,12 +494,12 @@ async function openProjectFile(path, size=0, mime="text/plain"){
   openFileTabs.push({path,language,content:data.content||""});
   activeLanguage=language;activeFilePath=path;
   explorerBrowsePath=path;selectedExplorerPath=path;expandExplorerAncestors(path);
-  editorViews[language].dispatch({changes:{from:0,to:editorViews[language].state.doc.length,insert:data.content||""}});
-  document.querySelectorAll(".code-editor").forEach((el,i)=>el.classList.toggle("hidden",["html","css","javascript"][i]!==language));
+  setEditorLanguage(language);
+  editorView.dispatch({changes:{from:0,to:editorView.state.doc.length,insert:data.content||""}});
   document.querySelectorAll(".tab").forEach(tab=>tab.classList.toggle("active",tab.dataset.language===language));
   document.querySelector("#file-label").textContent=path;
   document.querySelector("#file-label").title=path;
-  editorViews[language].focus();
+  editorView.focus();
   renderOpenFileTabs();
   renderFileTree();
   setSaveStatus("Opened "+path);
@@ -492,7 +531,7 @@ async function saveDraft() {
     try { localStorage.setItem("damneditor:recovery-draft:v1", JSON.stringify({ files: currentFiles() })); } catch (_) {}
     return;
   }
-  if (!storageReady) return;
+  if (!storageReady) return false;
   const projectId = activeProjectId;
   flushActiveFile();
   const files = currentFiles();
@@ -510,6 +549,7 @@ async function saveDraft() {
 }
 async function loadProject(projectId) {
   if (!storageReady || !projects.includes(projectId)) return;
+  const loadToken = ++projectLoadToken;
   if (activeProjectId) {
     const saved = await saveDraft();
     if (saved === false) {
@@ -519,6 +559,7 @@ async function loadProject(projectId) {
   }
   try {
     const result = await nativeRequest("read-project", { projectId });
+    if (loadToken !== projectLoadToken) return;
     const files = result.files;
     if (!validFiles(files)) throw new Error("Project files are incomplete.");
     activeProjectId = projectId;
@@ -531,15 +572,16 @@ async function loadProject(projectId) {
     explorerTree = [];
     contextExplorerNode = null;
     document.querySelector("#files-search").value = "";
-    Object.entries(editorViews).forEach(([language, view]) => view.dom.parentElement.classList.toggle("hidden", language !== "html"));
+    setEditorLanguage("html");
     document.querySelectorAll(".tab").forEach(tab => tab.classList.toggle("active", tab.dataset.language === "html"));
     document.querySelector("#file-label").textContent = corePaths.html;
     document.querySelector("#file-label").title = corePaths.html;
+    coreFiles = { ...files };
     renderOpenFileTabs();
-    Object.keys(files).forEach(language => {
-      editorViews[language].dispatch({
-        changes: { from: 0, to: editorViews[language].state.doc.length, insert: files[language] }
-      });
+    if (workspace?.classList.contains("preview-mode")) setPreviewMode(false);
+    setEditorLanguage("html");
+    editorView.dispatch({
+      changes: { from: 0, to: editorView.state.doc.length, insert: files.html }
     });
     updateProjectTitle();
     refreshProjectSelect();
@@ -547,7 +589,10 @@ async function loadProject(projectId) {
     if (document.querySelector("#projects-dialog").open) document.querySelector("#projects-dialog").close();
     setSaveStatus("Opened " + projectId);
   } catch (error) {
-    setSaveStatus(error.message, true);
+    if (loadToken === projectLoadToken) {
+      document.querySelector("#project-select").value = activeProjectId;
+      setSaveStatus(error.message, true);
+    }
   }
 }
 function nextProjectId() {
@@ -647,6 +692,14 @@ function scheduleSave() {
   clearTimeout(saveTimer);
   saveTimer = setTimeout(saveDraft, 450);
 }
+window.addEventListener("error", event => {
+  const message = event.message || "Unexpected editor error";
+  setSaveStatus("Editor error: " + message.slice(0, 100), true);
+});
+window.addEventListener("unhandledrejection", event => {
+  const message = event.reason?.message || String(event.reason || "Unexpected async error");
+  setSaveStatus("Editor error: " + message.slice(0, 100), true);
+});
 window.addEventListener("pagehide", () => {
   if (activeProjectId && storageReady) {
     flushActiveFile();
@@ -723,24 +776,28 @@ function renderPreview() {
 }
 function schedulePreview() { clearTimeout(previewTimer); previewTimer = setTimeout(renderPreview, 250); }
 
-document.querySelectorAll(".tab").forEach(tab => tab.addEventListener("click", async () => {
+async function activateCoreFile(language) {
+  if (!corePaths[language]) return false;
   flushActiveFile();
-  await saveDraft();
+  if (await saveDraft() === false) return false;
   activeFilePath = "";
-  activeLanguage = tab.dataset.language;
-  explorerBrowsePath = corePaths[activeLanguage];
-  selectedExplorerPath = corePaths[activeLanguage];
-  const cached = coreFiles[activeLanguage] ?? "";
-  if (editorViews[activeLanguage].state.doc.toString() !== cached) editorViews[activeLanguage].dispatch({ changes: { from: 0, to: editorViews[activeLanguage].state.doc.length, insert: cached } });
-  Object.entries(editorViews).forEach(([language, view]) => {
-    view.dom.parentElement.classList.toggle("hidden", language !== activeLanguage);
-  });
-  document.querySelectorAll(".tab").forEach(item => item.classList.toggle("active", item === tab));
-  document.querySelector("#file-label").textContent = fileNames[activeLanguage];
-  document.querySelector("#file-label").title = fileNames[activeLanguage];
+  activeLanguage = language;
+  setEditorLanguage(language);
+  explorerBrowsePath = corePaths[language];
+  selectedExplorerPath = corePaths[language];
+  const cached = coreFiles[language] ?? "";
+  if (editorView.state.doc.toString() !== cached) {
+    editorView.dispatch({ changes: { from: 0, to: editorView.state.doc.length, insert: cached } });
+  }
+  document.querySelectorAll(".tab").forEach(item => item.classList.toggle("active", item.dataset.language === language));
+  document.querySelector("#file-label").textContent = fileNames[language];
+  document.querySelector("#file-label").title = fileNames[language];
+  renderOpenFileTabs();
   renderFileTree();
-  editorViews[activeLanguage].focus();
-}));
+  editorView.focus();
+  return true;
+}
+document.querySelectorAll(".tab").forEach(tab => tab.addEventListener("click", () => activateCoreFile(tab.dataset.language)));
 
 const dictionary = {
   html: [
@@ -1160,13 +1217,18 @@ document.querySelectorAll(".dictionary-tab").forEach(tab=>tab.addEventListener("
 }));
 document.querySelector("#dictionary-search").addEventListener("input",renderDictionary);
 document.querySelector("#copy-hex").addEventListener("click",()=>copyColor(document.querySelector("#hex-input").value.toUpperCase()));
-document.querySelector("#insert-color").addEventListener("click",()=>{
-  const value=document.querySelector("#hex-input").value.toUpperCase();
-  const view=editorViews.css;
-  const range=view.state.selection.main;
-  view.dispatch({changes:{from:range.from,to:range.to,insert:value},selection:{anchor:range.from+value.length}});
-  document.querySelector('[data-language="css"]').click();
-  scheduleSave(); schedulePreview(); dictionaryDialog.close();
+document.querySelector("#insert-color").addEventListener("click", async () => {
+  const activated = await activateCoreFile("css");
+  if (!activated) return;
+  const value = document.querySelector("#hex-input").value.toUpperCase();
+  const range = editorView.state.selection.main;
+  editorView.dispatch({
+    changes: { from: range.from, to: range.to, insert: value },
+    selection: { anchor: range.from + value.length }
+  });
+  scheduleSave();
+  schedulePreview();
+  dictionaryDialog.close();
 });
 setPickerFromHex("#38BDF8");
 const themeToggle=document.querySelector("#theme-toggle");
@@ -1253,6 +1315,17 @@ document.querySelector("#new-file").addEventListener("click", () => createExplor
 
 const workspace = document.querySelector("#workspace");
 const resizeHandle = document.querySelector("#resize-handle");
+const previewToggle = document.querySelector("#preview-toggle");
+function setPreviewMode(enabled) {
+  workspace.classList.toggle("preview-mode", enabled);
+  previewToggle.setAttribute("aria-pressed", String(enabled));
+  previewToggle.textContent = enabled ? "Editor" : "Preview";
+  if (enabled) renderPreview();
+  else editorView.focus();
+}
+previewToggle.addEventListener("click", () => {
+  setPreviewMode(!workspace.classList.contains("preview-mode"));
+});
 let dragging = false;
 resizeHandle.addEventListener("pointerdown", event => {
   dragging = true;

@@ -1,73 +1,74 @@
 # DamnEditor
 
-DamnEditor is an Android-first HTML, CSS, and JavaScript editor with a live preview and file-based project storage.
+DamnEditor is an Android-first web IDE for building HTML, CSS, and JavaScript projects. Its priority is a dependable editing workflow on phones, with SPCK-inspired project navigation rather than a desktop IDE squeezed onto a small screen.
 
-## Features
+## Core workflow
 
-- CodeMirror 6 editors for HTML, CSS, and JavaScript, bundled locally.
-- Syntax highlighting, indentation, editor commands, and autocomplete.
-- Automatic live preview with a debounced update.
-- Resizable editor and preview panels with portrait and landscape layouts.
-- Storage Manager backed by Android Storage Access Framework (SAF).
-- Real project folders named `project-01` through `project-99`.
-- Each project stores editable source files separately:
-  - `index.html`
-  - `style.css`
-  - `script.js`
-  - Additional folders and files are preserved when a project is duplicated.
-- Create, open, duplicate, move/rename, and delete project folders.
-- Autosave source files to the selected shared-storage folder.
-- Optional JSON backup export/import; JSON is not the primary project format.
-- Dictionary for HTML, CSS, JavaScript, and CSS colors.
-- Color picker with HEX, RGB, and HSL conversion, named-color swatches, copy, and insert-to-CSS.
-- GitHub Actions debug APK build workflow.
+- One CodeMirror 6 editor instance, with HTML, CSS, and JavaScript language support switched through a language compartment.
+- A single file-tab strip for the three starter files and any additional project files.
+- Mobile-first editor workspace; open Preview when needed instead of permanently sacrificing half the phone display.
+- Desktop split editor/preview layout with a draggable divider.
+- Live HTML preview with project-relative assets.
+- SPCK-inspired Files sidebar with a nested tree, breadcrumb navigation, Locate, search, and per-file actions.
+- Project manager backed by Android Storage Access Framework (SAF).
+- Create, open, duplicate, rename, move, and delete project folders.
+- Create, read, rename, copy, move, and delete project files and folders.
+- ZIP project import/export. ZIP is the project backup format.
+- HTML/CSS/JavaScript syntax dictionary and a CSS color picker.
+- Dark and light editor themes.
 
-## Storage setup
+## Project layout
 
-On first launch, open **Storage** and choose a folder named `DamnEditor` in shared storage. If it does not exist, create it from the Android folder picker. Android 11 and newer do not allow apps to select the storage volume root directly, so select the `DamnEditor` subfolder instead.
+Choose or create a DamnEditor folder using the Android folder picker. Each project is stored as a real directory:
 
-The resulting layout is:
+    DamnEditor/
+    ├── project-01/
+    │   ├── index.html
+    │   ├── style.css
+    │   ├── script.js
+    │   └── assets/
+    └── project-02/
+        ├── index.html
+        ├── style.css
+        └── script.js
 
-```
-DamnEditor/
-├── project-01/
-│   ├── index.html
-│   ├── style.css
-│   └── script.js
-├── project-02/
-│   ├── index.html
-│   ├── style.css
-│   └── script.js
-└── ...
-```
+The three starter files are protected from destructive file-tree operations because they are the project's default entry points. Additional project files and folders remain editable.
 
-On Android, this is commonly `/storage/emulated/0/DamnEditor/`; in Termux it is normally reachable through `~/storage/shared/DamnEditor/`.
+DamnEditor remembers the selected folder permission using SAF. On Android 11 and newer, choose a subfolder such as DamnEditor rather than the shared-storage root.
 
-DamnEditor remembers the selected folder permission using SAF. The user can inspect and edit project files with other file manager or code editor apps. If an older DamnEditor version has a localStorage project, the active project is copied into `project-01` when the first empty storage folder is selected.
+## Stability and safety
 
-## Android storage implementation
+- The editor uses one CodeMirror instance instead of keeping three editor instances alive.
+- Project switches and file changes are guarded against stale asynchronous responses.
+- File changes are not switched away from when a required save fails.
+- Core file reads, ZIP output, and file-tree traversal have explicit size/depth limits.
+- The WebView does not enable broad file or content access.
+- Preview content runs in a sandboxed iframe.
+- The Android host recreates the WebView if its renderer process is terminated.
 
-The native layer uses `ACTION_OPEN_DOCUMENT_TREE`, persisted URI permissions, `DocumentFile`, and an origin-restricted AndroidX WebKit message listener. It does not enable broad file access or expose a JavaScript interface. The preview remains sandboxed in an iframe.
+## Build and checks
 
-## Toolchain
+The CI workflow uses JDK 17, Android SDK 36, Node.js 22, and Gradle 9.5.0.
 
-| Component | Version |
-|---|---|
-| Android Gradle Plugin | 9.3.0 |
-| Gradle | 9.5.0 |
-| JDK | 17 |
-| Android SDK | API 36 |
-| Build Tools | 36.0.0 |
-| Minimum Android | API 26 |
-| AndroidX WebKit | 1.18.0 |
-| AndroidX DocumentFile | 1.0.1 |
-| CodeMirror | 6 |
+    npm install
+    npm run build
+    npm test
+    gradle --no-daemon :app:assembleDebug
 
-AGP built-in Kotlin support is used. CodeMirror is bundled with esbuild and npm during CI.
+CI runs the source smoke checks before assembling the debug APK. These checks validate source/UI contracts; they do not replace testing on a physical Android device.
 
-## Build
+## Device verification checklist
 
-CI uses JDK 17, Android SDK 36, Node.js 22, and Gradle 9.5.0. It bundles CodeMirror and builds a debug APK artifact.
+- Select a SAF storage folder, create a project, close the app, and reopen it.
+- Edit each starter file and verify the correct file remains selected when switching tabs.
+- Open a nested file, edit it, close/reopen its tab, and confirm the saved content.
+- Create, rename, copy, move, and delete files and folders.
+- Import and export a ZIP containing nested folders, images, CSS, and JavaScript.
+- Verify project-relative images, stylesheets, and scripts in Preview.
+- Rotate the device, show/hide the Android keyboard, and open/close the Files sidebar and Preview.
+- Test on a lower-memory Android device and confirm the editor recovers if Android kills the WebView renderer.
+
+The UI is inspired by common mobile IDE workflows, including SPCK Editor's file navigation and tabs. It does not reuse SPCK's proprietary source code or assets.
 
 ## License
 
