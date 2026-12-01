@@ -268,7 +268,10 @@ function renderFileTree() {
   const matchingPaths = new Set();
   function markMatches(node) {
     const ownMatch = node.name.toLowerCase().includes(query) || node.path.toLowerCase().includes(query);
-    const childMatch = node.directory && (node.children || []).some(markMatches);
+    let childMatch = false;
+    if (node.directory) {
+      (node.children || []).forEach(child => { if (markMatches(child)) childMatch = true; });
+    }
     if (ownMatch || childMatch) matchingPaths.add(node.path);
     return ownMatch || childMatch;
   }
@@ -387,8 +390,13 @@ function removeOpenFilePaths(path) {
     document.querySelector("#file-label").textContent = corePaths.html;
     document.querySelector("#file-label").title = corePaths.html;
   }
-  if (selectedExplorerPath === path || selectedExplorerPath.startsWith(path + "/")) selectedExplorerPath = "";
-  if (explorerBrowsePath === path || explorerBrowsePath?.startsWith(path + "/")) explorerBrowsePath = path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
+  if (removedActive) {
+    explorerBrowsePath = corePaths.html;
+    selectedExplorerPath = corePaths.html;
+  } else {
+    if (selectedExplorerPath === path || selectedExplorerPath.startsWith(path + "/")) selectedExplorerPath = "";
+    if (explorerBrowsePath === path || explorerBrowsePath?.startsWith(path + "/")) explorerBrowsePath = path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
+  }
   renderOpenFileTabs();
 }
 async function runExplorerAction(action) {
