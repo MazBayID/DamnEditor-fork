@@ -87,6 +87,7 @@ try {
 } catch (_) {}
 let projects = [];
 let activeProjectId = "";
+let projectLoadToken = 0;
 let storageReady = false;
 let restored = legacyFiles;
 
@@ -149,7 +150,7 @@ function renderOpenFileTabs() {
     item.className = "open-file-tab" + (tab.path === activeFilePath ? " active" : "");
     const open = document.createElement("button");
     open.type = "button"; open.className = "open-file-tab-name"; open.textContent = tab.path.split("/").pop(); open.title = tab.path;
-    open.addEventListener("click", () => activateOpenFile(tab.path));
+    open.addEventListener("click", async () => { try { await activateOpenFile(tab.path); } catch (error) { alert(error.message); } });
     const close = document.createElement("button");
     close.type = "button"; close.className = "open-file-tab-close"; close.textContent = "×"; close.title = "Close tab";
     close.addEventListener("click", async event => { event.stopPropagation(); if (await saveDraft() === false) { alert("File belum tersimpan. Tab tidak ditutup."); return; } flushActiveFile(); openFileTabs = openFileTabs.filter(x => x.path !== tab.path); if (activeFilePath === tab.path) { activeFilePath = ""; const language = activeLanguage; explorerBrowsePath = corePaths[language]; selectedExplorerPath = corePaths[language]; editorViews[language].dispatch({changes:{from:0,to:editorViews[language].state.doc.length,insert:coreFiles[language]||""}}); document.querySelector("#file-label").textContent=corePaths[language]; document.querySelector("#file-label").title=corePaths[language]; } renderOpenFileTabs(); renderFileTree(); });
@@ -157,7 +158,10 @@ function renderOpenFileTabs() {
   });
 }
 async function activateOpenFile(path) {
+  const requestedProjectId = activeProjectId;
   flushActiveFile();
+  if (await saveDraft() === false) throw new Error("File sebelumnya belum tersimpan. Periksa izin penyimpanan lalu coba lagi.");
+  if (requestedProjectId !== activeProjectId) return;
   const tab = openFileTabs.find(item => item.path === path);
   if (!tab) return;
   activeLanguage = tab.language; activeFilePath = tab.path;
@@ -199,7 +203,13 @@ function nativeRequest(action, payload = {}) {
       reject(new Error("Storage request timed out."));
     }, timeoutMs);
     nativePending.set(id, { resolve, reject, timeout });
-    window.DamnEditorNative.postMessage(JSON.stringify({ type: "storage", id, action, ...payload }));
+    try {
+      window.DamnEditorNative.postMessage(JSON.stringify({ type: "storage", id, action, ...payload }));
+    } catch (error) {
+      clearTimeout(timeout);
+      nativePending.delete(id);
+      reject(error);
+    }
   });
 }
 
@@ -504,7 +514,7 @@ async function saveDraft() {
     try { localStorage.setItem("damneditor:recovery-draft:v1", JSON.stringify({ files: currentFiles() })); } catch (_) {}
     return;
   }
-  if (!storageReady) return;
+  if (!storageReady) return false;
   const projectId = activeProjectId;
   flushActiveFile();
   const files = currentFiles();
@@ -522,6 +532,7 @@ async function saveDraft() {
 }
 async function loadProject(projectId) {
   if (!storageReady || !projects.includes(projectId)) return;
+  const loadToken = ++projectLoadToken;
   if (activeProjectId) {
     const saved = await saveDraft();
     if (saved === false) {
@@ -531,6 +542,7 @@ async function loadProject(projectId) {
   }
   try {
     const result = await nativeRequest("read-project", { projectId });
+    if (loadToken !== projectLoadToken) return;
     const files = result.files;
     if (!validFiles(files)) throw new Error("Project files are incomplete.");
     activeProjectId = projectId;
@@ -548,6 +560,7 @@ async function loadProject(projectId) {
     document.querySelector("#file-label").textContent = corePaths.html;
     document.querySelector("#file-label").title = corePaths.html;
     renderOpenFileTabs();
+    if (workspace?.classList.contains("preview-mode")) setPreviewMode(false);
     Object.keys(files).forEach(language => {
       editorViews[language].dispatch({
         changes: { from: 0, to: editorViews[language].state.doc.length, insert: files[language] }
@@ -559,7 +572,10 @@ async function loadProject(projectId) {
     if (document.querySelector("#projects-dialog").open) document.querySelector("#projects-dialog").close();
     setSaveStatus("Opened " + projectId);
   } catch (error) {
-    setSaveStatus(error.message, true);
+    if (loadToken === projectLoadToken) {
+      document.querySelector("#project-select").value = activeProjectId;
+      setSaveStatus(error.message, true);
+    }
   }
 }
 function nextProjectId() {
@@ -659,6 +675,14 @@ function scheduleSave() {
   clearTimeout(saveTimer);
   saveTimer = setTimeout(saveDraft, 450);
 }
+window.addEventListener("error", event => {
+  const message = event.message || "Unexpected editor error";
+  setSaveStatus("Editor error: " + message.slice(0, 100), true);
+});
+window.addEventListener("unhandledrejection", event => {
+  const message = event.reason?.message || String(event.reason || "Unexpected async error");
+  setSaveStatus("Editor error: " + message.slice(0, 100), true);
+});
 window.addEventListener("pagehide", () => {
   if (activeProjectId && storageReady) {
     flushActiveFile();
