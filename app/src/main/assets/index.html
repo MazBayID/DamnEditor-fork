@@ -10,7 +10,8 @@
 <body>
   <header class="topbar">
     <div class="brand"><span class="brand-mark">D</span><span>DamnEditor</span></div>
-    <div class="document-meta"><span class="project-name">My first project</span><span class="separator">/</span><strong>index.html</strong></div>
+    <div class="document-meta"><span class="project-name">My first project</span><span class="separator">/</span><strong id="current-file-name">index.html</strong></div>
+    <button class="files-toggle" id="files-toggle" type="button" aria-expanded="false" aria-controls="files-panel">Files</button>
     <button class="dictionary-toggle" id="dictionary-toggle" type="button" aria-expanded="false" aria-controls="dictionary-panel">Dictionary</button>
     <div class="save-state" id="save-state" role="status" aria-live="polite"><span class="state-dot"></span><span id="save-label">Saved</span></div>
   </header>
@@ -31,6 +32,18 @@
       <div class="preview-error" id="preview-error" hidden></div>
     </section>
   </main>
+  <section class="files-panel" id="files-panel" role="dialog" aria-modal="false" aria-label="Project files" hidden>
+    <div class="files-header">
+      <div><strong>Project Files</strong><span>My first project · internal storage</span></div>
+      <button id="files-close" class="files-close" type="button" aria-label="Tutup file explorer">×</button>
+    </div>
+    <form class="new-file-form" id="new-file-form">
+      <input id="new-file-name" type="text" maxlength="80" placeholder="Nama file, contoh: style.css" autocomplete="off" aria-label="Nama file baru" required>
+      <button type="submit">New file</button>
+    </form>
+    <div class="files-list" id="files-list" role="list" aria-label="Daftar file proyek"></div>
+    <div class="files-footer" id="files-footer">Files are stored in DamnEditor private project storage.</div>
+  </section>
   <section class="dictionary-panel" id="dictionary-panel" role="dialog" aria-modal="false" aria-label="HTML CSS JavaScript dictionary" hidden>
     <div class="dictionary-header">
       <div><strong>Developer Dictionary</strong><span>Referensi HTML · CSS · JavaScript · Colors</span></div>
