@@ -929,15 +929,13 @@ function setTheme(theme){
 }
 setTheme(localStorage.getItem("damneditor:theme")==="light"?"light":"dark");
 themeToggle.addEventListener("click",()=>setTheme(document.body.dataset.theme==="light"?"dark":"light"));
-document.querySelector("#projects-button").addEventListener("click", () => document.querySelector("#projects-dialog").showModal());
-document.querySelector("#files-open").addEventListener("click",()=>{refreshFileTree();document.querySelector("#files-dialog").showModal();});
+document.querySelector("#project-structure").addEventListener("click",async()=>{if(!storageReady){await chooseStorageFolder();if(!storageReady)return;}await refreshFileTree();document.querySelector("#files-dialog").showModal();});
 document.querySelector("#files-close").addEventListener("click",()=>document.querySelector("#files-dialog").close());
 document.querySelector("#files-refresh").addEventListener("click",refreshFileTree);
 document.querySelector("#close-projects").addEventListener("click", () => document.querySelector("#projects-dialog").close());
 document.querySelector("#close-projects-bottom").addEventListener("click", () => document.querySelector("#projects-dialog").close());
 document.querySelector("#project-select").addEventListener("change", event => loadProject(event.target.value));
 document.querySelector("#open-project").addEventListener("click", () => loadProject(document.querySelector("#project-select").value));
-document.querySelector("#new-project").addEventListener("click", createProject);
 document.querySelector("#duplicate-project").addEventListener("click", duplicateProject);
 document.querySelector("#move-project").addEventListener("click", moveProject);
 document.querySelector("#delete-project").addEventListener("click", deleteProject);
