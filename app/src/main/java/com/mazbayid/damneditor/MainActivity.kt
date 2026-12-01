@@ -110,7 +110,8 @@ class MainActivity : Activity() {
                 if(reply!=null) replyProject(reply,id,true,JSONObject().put("projectId",targetId))
                 Toast.makeText(this,"Project imported: $targetId",Toast.LENGTH_SHORT).show()
             } catch(error:Exception) {
-                createdProject?.delete()\n                if(reply!=null) replyProject(reply,id,false,error=error.message ?: "Import ZIP gagal.")
+                createdProject?.delete()
+                if(reply!=null) replyProject(reply,id,false,error=error.message ?: "Import ZIP gagal.")
                 Toast.makeText(this,"Import ZIP gagal",Toast.LENGTH_LONG).show()
             }
             return
