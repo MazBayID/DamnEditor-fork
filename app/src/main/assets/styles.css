@@ -461,3 +461,9 @@ body[data-theme="light"] .storage-dialog .project-open-button { background: #dbe
 .storage-dialog .project-actions button { white-space: normal; overflow-wrap: anywhere; line-height: 1.3; }
 .files-title-wrap { flex: 1 1 auto; }
 .files-create-row button { flex: 1 1 0; white-space: normal; line-height: 1.25; }
+
+/* Folder navigation: caret expands/collapses; folder name enters it. */
+.files-explorer .tree-toggle { flex: 0 0 28px; width: 28px; height: 32px; border: 0; border-radius: 5px; background: transparent; color: #91a0b4; font-size: 16px; }
+.files-explorer .tree-toggle:active { background: #303b4a; }
+body[data-theme="light"] .files-explorer .tree-toggle { color: #475569; }
+.open-file-tab-name { max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
