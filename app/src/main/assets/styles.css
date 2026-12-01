@@ -444,3 +444,8 @@ body[data-theme="light"] .storage-dialog .storage-location { background: #fff; b
 body[data-theme="light"] .storage-dialog .project-actions button { background: #f1f5f9; color: #334155; border-color: #cbd5e1; }
 body[data-theme="light"] .storage-dialog .project-actions .project-delete-button { background: #fff1f2; color: #be123c; border-color: #fecdd3; }
 body[data-theme="light"] .storage-dialog .project-open-button { background: #dbeafe; color: #1d4ed8; border-color: #93c5fd; }
+
+.storage-dialog button:disabled, .storage-dialog select:disabled {
+  opacity: .42;
+  cursor: not-allowed;
+}
