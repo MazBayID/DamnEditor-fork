@@ -67,7 +67,7 @@ assert.ok(activity.includes("WebViewAssetLoader"), "Local app assets must use We
 assert.ok(activity.includes('setDomain("damneditor-preview.local")') && activity.includes('addPathHandler("/project/"') && activity.includes('addPathHandler("/preview/"'), "Project resources must be served from the isolated preview origin");
 assert.ok(activity.includes("serveProjectFile") && activity.includes("resolveSafeFile(path)") && activity.includes("mimeTypeFor"), "Preview resource serving must validate paths and use resource MIME types");
 assert.ok(activity.includes("previewDiagnosticsScript") && activity.includes("injectPreviewDiagnostics"), "HTML and standalone previews must forward console and runtime diagnostics");
-assert.ok(editor.includes("damneditor-preview.local/project/") && editor.includes('mode = "project"') && editor.includes('mode = "preview"'), "Preview must use project URLs for HTML and standalone resource wrappers for CSS/JS");
+assert.ok(editor.includes("damneditor-preview.local/") && editor.includes('? "project" : "preview"'), "Preview must use project URLs for HTML and standalone resource wrappers for CSS/JS");
 assert.ok(html.includes('sandbox="allow-scripts allow-same-origin'), "Preview same-origin access must be limited to the separate preview host");
 assert.ok(activity.includes('Collections.singleton("https://appassets.androidplatform.net")'), "Native bridge must remain restricted to the editor app origin");
 assert.ok(activity.includes("getCanonicalFile()"), "Native file paths must be canonicalized");
