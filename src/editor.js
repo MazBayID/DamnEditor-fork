@@ -182,7 +182,7 @@ async function refreshFileTree() {
           b.addEventListener("click",async()=>{
             try{
               if(op==="rename-entry"){const name=prompt("Nama baru:",node.name);if(!name||name===node.name)return;await nativeRequest(op,{projectId:activeProjectId,path:node.path,newName:name});}
-              else if(op==="copy-entry"||op==="move-entry"){const name=prompt(op==="move-entry"?"Nama tujuan:":"Nama salinan:",op==="move-entry"?node.name:node.name+" copy");if(!name)return;const parent=node.path.includes("/")?node.path.slice(0,node.path.lastIndexOf("/")):"";await nativeRequest(op,{projectId:activeProjectId,path:node.path,targetPath:parent,targetName:name});}
+              else if(op==="copy-entry"||op==="move-entry"){const name=prompt(op==="move-entry"?"Nama item tujuan:":"Nama salinan:",op==="move-entry"?node.name:node.name+" copy");if(!name)return;const parentDefault=node.path.includes("/")?node.path.slice(0,node.path.lastIndexOf("/")):"";const targetPath=prompt("Folder tujuan (kosong = root proyek):",parentDefault);if(targetPath===null)return;await nativeRequest(op,{projectId:activeProjectId,path:node.path,targetPath,targetName:name});}
               else{if(!confirm("Hapus "+node.path+"?"))return;await nativeRequest(op,{projectId:activeProjectId,path:node.path});}
               await refreshFileTree();
             }catch(error){alert(error.message);}
