@@ -94,7 +94,7 @@ function renderPreview() {
     window.addEventListener("unhandledrejection", function(event) {
       parent.postMessage({type:"damneditor-preview-error", message:String(event.reason)}, "*");
     });
-  <\\/script>`;
+  </script>`;
   let html = source;
   const headPattern = /<head(?:\s[^>]*)?>/i;
   if (headPattern.test(html)) {
@@ -164,7 +164,6 @@ async function initializeEditor() {
   if (recoveryContent && recoveryContent !== savedContent) {
     saveController.markDirty();
   } else if (recoveryContent) {
-    saveController.getSnapshot();
     try { localStorage.removeItem("damneditor:recovery:index.html"); } catch (_) {}
   }
 }
