@@ -1044,6 +1044,8 @@ document.querySelector("#project-structure").addEventListener("click", async () 
   document.querySelector("#files-dialog").showModal();
 });
 document.querySelector("#files-close").addEventListener("click", () => document.querySelector("#files-dialog").close());
+const filesDialog = document.querySelector("#files-dialog");
+filesDialog.addEventListener("click", event => { if (event.target === filesDialog) filesDialog.close(); });
 document.querySelector("#files-refresh").addEventListener("click", refreshFileTree);
 document.querySelector("#files-locate").addEventListener("click", async () => {
   if (!activeFilePath) return;
