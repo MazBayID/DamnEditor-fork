@@ -47,7 +47,10 @@ public final class MainActivity extends Activity {
         }
         ensureStarterFile();
 
-        WebViewAssetLoader assetLoader = new WebViewAssetLoader.Builder()
+        WebViewAssetLoader appAssetLoader = new WebViewAssetLoader.Builder()
+                .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))
+                .build();
+        WebViewAssetLoader projectAssetLoader = new WebViewAssetLoader.Builder()
                 .setDomain("damneditor-preview.local")
                 .addPathHandler("/project/", path -> serveProjectFile(path))
                 .build();
@@ -67,7 +70,9 @@ public final class MainActivity extends Activity {
             @Override
             public android.webkit.WebResourceResponse shouldInterceptRequest(
                     WebView view, android.webkit.WebResourceRequest request) {
-                return assetLoader.shouldInterceptRequest(request.getUrl());
+                WebResourceResponse projectResponse = projectAssetLoader.shouldInterceptRequest(request.getUrl());
+                if (projectResponse != null) return projectResponse;
+                return appAssetLoader.shouldInterceptRequest(request.getUrl());
             }
         });
 
