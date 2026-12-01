@@ -449,3 +449,6 @@ body[data-theme="light"] .storage-dialog .project-open-button { background: #dbe
   opacity: .42;
   cursor: not-allowed;
 }
+
+.project-manager-header-actions { display: flex; align-items: center; gap: 7px; }
+.storage-dialog .project-manager-header-actions .dialog-close-icon { flex: 0 0 38px; }
