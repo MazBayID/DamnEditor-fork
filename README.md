@@ -36,7 +36,7 @@ DamnEditor is a mobile-first Android code editor for **HTML, CSS, and JavaScript
 | Android build plugin | Android Gradle Plugin 9.6.0 |
 | Build system | Gradle 9.8.2 |
 | Kotlin Gradle plugin | 2.4.21 |
-| Android platform | API 37 (compile and target) |
+| Android platform | API 36 (compile and target) |
 | Minimum Android version | API 26 |
 | Web rendering | Android WebView |
 | WebView support APIs | AndroidX WebKit 1.18.0 |
@@ -64,8 +64,8 @@ The project uses Android Gradle Plugin's built-in Kotlin support. Toolchain vers
 ## Build environment
 
 - JDK 17
-- Android SDK Platform 37
-- Android SDK Build-Tools 37.0.0
+- Android SDK Platform 36
+- Android SDK Build-Tools 36.0.0
 - Gradle 9.8.2
 - Android Gradle Plugin 9.6.0
 
