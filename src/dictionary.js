@@ -37,15 +37,15 @@ function rgbToHsl({ r, g, b }) {
   return { h: Math.round(h), s: Math.round(s * 100), l: Math.round(l * 100) };
 }
 
-function colorFormats(hex) {
+export function colorFormats(hex, alpha = 1) {
   const rgb = hexToRgb(hex);
   const hsl = rgbToHsl(rgb);
   return {
     hex: hex.toLowerCase(),
     rgb: `rgb(${rgb.r}, ${rgb.g}, ${rgb.b})`,
-    rgba: `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 1)`,
+    rgba: `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${alpha})`,
     hsl: `hsl(${hsl.h}, ${hsl.s}%, ${hsl.l}%)`,
-    hsla: `hsla(${hsl.h}, ${hsl.s}%, ${hsl.l}%, 1)`
+    hsla: `hsla(${hsl.h}, ${hsl.s}%, ${hsl.l}%, ${alpha})`
   };
 }
 
@@ -81,6 +81,9 @@ export function mountDictionary({ getEditor }) {
   const picker = $("#dictionary-color-picker");
   const formatSelect = $("#dictionary-color-format");
   const colorValue = $("#dictionary-color-value");
+  const opacityRange = $("#dictionary-color-opacity");
+  const opacityLabel = $("#dictionary-opacity-label");
+  const getFormats = hex => colorFormats(hex, Number(opacityRange.value));
   const colorPreview = $("#dictionary-color-preview");
   const toast = $("#dictionary-toast");
   if (!panel || !toggle || !list || !detail) return;
@@ -179,7 +182,7 @@ export function mountDictionary({ getEditor }) {
     picker.value = hex;
     colorValue.value = hex;
     colorPreview.style.backgroundColor = hex;
-    const formats = colorFormats(hex);
+    const formats = getFormats(hex);
     const format = formatSelect.value;
     detail.replaceChildren();
     detail.append(element("div", "dictionary-detail-category", "CSS · Named color"));
@@ -209,9 +212,9 @@ export function mountDictionary({ getEditor }) {
   function renderColorTools() {
     colorTools.hidden = category !== "Colors";
     if (category !== "Colors") return;
-    const formats = colorFormats(picker.value);
+    const formats = getFormats(picker.value);
     colorValue.value = formats[formatSelect.value];
-    colorPreview.style.backgroundColor = picker.value;
+    colorPreview.style.backgroundColor = getFormats(picker.value).rgba;
   }
 
   function renderList() {
@@ -293,7 +296,7 @@ export function mountDictionary({ getEditor }) {
     render();
   });
   function renderCustomColorDetail(hex) {
-    const formats = colorFormats(hex);
+    const formats = getFormats(hex);
     detail.replaceChildren(
       element("div", "dictionary-detail-category", "CSS · Custom color"),
       element("h3", "dictionary-detail-title", "Warna pilihan"),
@@ -316,16 +319,23 @@ export function mountDictionary({ getEditor }) {
     detail.append(selected);
   }
 
+  opacityRange.addEventListener("input", () => {
+    opacityLabel.textContent = Number(opacityRange.value).toFixed(2);
+    colorValue.value = getFormats(picker.value)[formatSelect.value];
+    colorPreview.style.backgroundColor = getFormats(picker.value).rgba;
+    if (customColor) renderCustomColorDetail(picker.value);
+    else renderColorDetail(selectedColor);
+  });
   picker.addEventListener("input", () => {
     customColor = true;
     selectedColor = "custom";
-    colorValue.value = colorFormats(picker.value)[formatSelect.value];
+    colorValue.value = getFormats(picker.value)[formatSelect.value];
     colorPreview.style.backgroundColor = picker.value;
     renderCustomColorDetail(picker.value);
     renderList();
   });
   formatSelect.addEventListener("change", () => {
-    const value = colorFormats(picker.value)[formatSelect.value];
+    const value = getFormats(picker.value)[formatSelect.value];
     colorValue.value = value;
     const selected = detail.querySelector(".dictionary-selected-format code");
     if (selected) selected.textContent = value;
