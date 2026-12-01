@@ -29,6 +29,7 @@ let saveTimer = 0;
 let previewTimer = 0;
 let revision = 0;
 let savedRevision = 0;
+let savingRevision = -1;
 let saving = false;
 let editor;
 
@@ -66,34 +67,44 @@ function schedulePreview() {
   previewTimer = setTimeout(renderPreview, 180);
 }
 
+function scheduleSave(delay = 400) {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(saveLatest, delay);
+}
+
 function saveLatest() {
   if (saving || savedRevision === revision) return;
   const targetRevision = revision;
   const content = getDocument();
   saving = true;
+  savingRevision = targetRevision;
   setSaveStatus("saving", "Saving");
-  let success = false;
   try {
-    success = !!native && native.saveFile(entryPath, content);
+    if (!native) throw new Error("Native storage bridge unavailable");
+    native.saveFile(entryPath, content, targetRevision);
   } catch (_) {
-    success = false;
-  }
-  saving = false;
-  if (success) {
-    savedRevision = Math.max(savedRevision, targetRevision);
-    localStorage.removeItem("damneditor:recovery:index.html");
-    setSaveStatus("saved", savedRevision === revision ? "Saved" : "Saving");
-    if (savedRevision < revision) scheduleSave(0);
-  } else {
-    setSaveStatus("error", "Save failed");
-    try { localStorage.setItem("damneditor:recovery:index.html", content); } catch (_) {}
+    window.onNativeSaveResult(targetRevision, false);
   }
 }
 
-function scheduleSave(delay = 400) {
-  clearTimeout(saveTimer);
-  saveTimer = setTimeout(saveLatest, delay);
-}
+window.onNativeSaveResult = (targetRevision, success) => {
+  if (targetRevision !== savingRevision) return;
+  saving = false;
+  savingRevision = -1;
+  if (success) {
+    savedRevision = Math.max(savedRevision, targetRevision);
+    if (savedRevision === revision) {
+      try { localStorage.removeItem("damneditor:recovery:index.html"); } catch (_) {}
+      setSaveStatus("saved", "Saved");
+    } else {
+      setSaveStatus("saving", "Saving");
+      scheduleSave(0);
+    }
+  } else {
+    setSaveStatus("error", "Save failed");
+    try { localStorage.setItem("damneditor:recovery:index.html", getDocument()); } catch (_) {}
+  }
+};
 
 function updatePreviewError(message) {
   previewError.textContent = message;
@@ -122,6 +133,7 @@ editor = new EditorView({
         if (!update.docChanged) return;
         revision += 1;
         setSaveStatus("saving", "Unsaved changes");
+        try { localStorage.setItem("damneditor:recovery:index.html", getDocument()); } catch (_) {}
         scheduleSave();
         schedulePreview();
       })
