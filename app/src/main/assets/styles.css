@@ -12,7 +12,7 @@ button { font: inherit; }
 .brand { display: flex; align-items: center; gap: 9px; font-weight: 700; font-size: 14px; white-space: nowrap; }
 .brand-mark { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; background: #38bdf8; color: #082f49; font-weight: 900; }
 .project-name { margin-left: auto; color: #94a3b8; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.run-button { border: 0; border-radius: 8px; background: #38bdf8; color: #082f49; padding: 8px 12px; font-size: 12px; font-weight: 800; white-space: nowrap; }
+
 .workspace { height: calc(100dvh - 54px); display: grid; grid-template-rows: minmax(180px, 1fr) 7px minmax(150px, .8fr); }
 .editor-panel, .preview-panel { min-height: 0; display: flex; flex-direction: column; background: #0d1425; }
 .panel-heading { height: 34px; flex: 0 0 34px; display: flex; align-items: center; justify-content: space-between; padding: 0 13px; color: #94a3b8; font-size: 10px; font-weight: 800; letter-spacing: .14em; }
@@ -49,3 +49,20 @@ iframe { flex: 1; width: 100%; min-height: 0; border: 0; background: white; }
 .project-actions button, .dialog-close { flex: 1; border: 1px solid #334155; background: #172238; color: #cbd5e1; border-radius: 8px; padding: 9px; font-size: 12px; }
 .dialog-close { margin-top: 4px; width: 100%; }
 @media(max-width:420px) { .project-name { display:none; } .toolbar-button { padding: 6px; font-size: 10px; } .run-button { padding: 7px 8px; } }
+.dictionary-button { color: #7dd3fc; border-color: #24516a; }
+.dictionary-dialog { width: min(94vw, 560px); max-height: 82dvh; overflow: hidden; border: 1px solid #334155; border-radius: 14px; background: #10182b; color: #e5eaf5; padding: 16px; }
+.dictionary-dialog::backdrop { background: #020617cc; }
+.dictionary-header { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; }
+.dictionary-header h2 { margin:0; font-size:17px; }
+.dictionary-header p { margin:4px 0 12px; color:#8492aa; font-size:11px; }
+.dialog-close-icon { width:32px; height:32px; border:1px solid #334155; border-radius:8px; background:#172238; color:#cbd5e1; font-size:21px; }
+.dictionary-tabs { display:flex; gap:5px; border-bottom:1px solid #26344d; }
+.dictionary-tab { flex:1; padding:9px 4px; border:0; border-bottom:2px solid transparent; background:transparent; color:#8492aa; font-size:12px; font-weight:700; }
+.dictionary-tab.active { color:#7dd3fc; border-bottom-color:#38bdf8; }
+.dictionary-search { width:100%; margin:12px 0; padding:10px 12px; border:1px solid #334155; border-radius:8px; outline:none; background:#0b1220; color:#e5eaf5; font:inherit; font-size:12px; }
+.dictionary-list { max-height: min(48dvh, 420px); overflow:auto; display:grid; gap:8px; padding-right:2px; }
+.dictionary-entry { padding:11px 12px; border:1px solid #26344d; border-radius:9px; background:#0d1425; }
+.dictionary-entry code { display:block; margin-bottom:5px; color:#7dd3fc; font-size:12px; white-space:pre-wrap; overflow-wrap:anywhere; }
+.dictionary-entry p { margin:0; color:#aab7ca; font-size:11px; line-height:1.5; }
+.dictionary-empty { color:#8492aa; text-align:center; padding:22px 8px; font-size:12px; }
+@media(max-width:420px) { .project-name { display:none; } .toolbar-button { padding:6px; font-size:10px; } .dictionary-button { padding:6px 7px; } }
