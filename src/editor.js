@@ -399,6 +399,12 @@ function renderPreview() {
   const jsCode = coreFiles.javascript || "";
   const parser = new DOMParser();
   const previewDocument = parser.parseFromString(htmlCode, "text/html");
+  if (activeProjectId) {
+    previewDocument.querySelectorAll("base").forEach(base => base.remove());
+    const projectBase=previewDocument.createElement("base");
+    projectBase.href="https://appassets.androidplatform.net/project-assets/"+encodeURIComponent(activeProjectId)+"/";
+    previewDocument.head.prepend(projectBase);
+  }
   if (!previewDocument.head.querySelector('meta[name="viewport"]')) {
     const viewport = previewDocument.createElement("meta");
     viewport.name = "viewport";
