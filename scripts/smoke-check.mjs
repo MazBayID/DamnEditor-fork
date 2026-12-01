@@ -33,7 +33,7 @@ assert.ok(editor.includes("new EditorView("), "One CodeMirror editor must be mou
 assert.ok(html.includes("data-code-insert") && editor.includes("selection: { anchor: selection.from + cursor }"), "Mobile code shortcuts must insert at the current cursor or replace selection");
 assert.ok(editor.includes("openSearchPanel") && editor.includes("undo(editor)") && editor.includes("redo(editor)"), "Editor toolbar must provide find, undo, and redo");
 assert.ok(css.includes(".code-tools") && css.includes("overflow-x:auto"), "Coding shortcut toolbar must remain usable on narrow screens");
-assert.ok(html.includes("data-viewport-width") && editor.includes("setPreviewViewport") && editor.includes('preview.style.width = fit ? "100%" : width + "px"'), "Preview viewport presets must adjust the rendered viewport width");
+assert.ok(html.includes("data-viewport-size") && editor.includes("setPreviewViewport") && editor.includes('preview.style.width = fit ? "100%" : dimensions[0] + "px"') && editor.includes('preview.style.height = fit ? "100%" : dimensions[1] + "px"'), "Preview viewport presets must adjust the rendered viewport dimensions");
 assert.ok(html.includes("preview-stage") && css.includes(".preview-stage") && css.includes("overflow:auto"), "Preview must scroll when the selected viewport exceeds available space");
 assert.ok(editor.includes("languageCompartment.reconfigure") && editor.includes("return css()") && editor.includes("return javascript()"), "Project files must select the correct CodeMirror language mode");
 assert.ok(editor.includes('? "project" : "preview"') && editor.includes("projectPreviewUrl(entryPath, token, mode)"), "CSS and JavaScript files must use dedicated standalone preview routes");
