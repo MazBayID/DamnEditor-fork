@@ -189,7 +189,7 @@ export function mountDictionary({ getEditor }) {
     detail.append(element("h3", "dictionary-detail-title", name));
     detail.append(element("p", "dictionary-description", "Nama warna standar CSS yang dapat digunakan langsung sebagai nilai properti warna."));
     const swatch = element("div", "dictionary-large-swatch");
-    swatch.style.backgroundColor = hex;
+    swatch.style.backgroundColor = formats.rgba;
     swatch.append(element("span", "", hex.toUpperCase()));
     detail.append(swatch);
     detail.append(element("h4", "dictionary-section-label", "Representasi warna"));
@@ -282,7 +282,7 @@ export function mountDictionary({ getEditor }) {
 
   toggle.addEventListener("click", () => panel.hidden ? open() : shut());
   close.addEventListener("click", shut);
-  search.addEventListener("input", renderList);
+  search.addEventListener("input", render);
   tabs.addEventListener("click", event => {
     const button = event.target.closest("[data-category]");
     if (!button) return;
