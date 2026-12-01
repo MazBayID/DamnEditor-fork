@@ -111,11 +111,13 @@ public final class MainActivity extends Activity {
                 if ("read-file".equals(action)) {
                     String path = request.optString("path", "");
                     File file = resolveSafeFile(path);
+                    boolean exists = file.isFile();
                     String content = "";
-                    if (file.isFile()) {
+                    if (exists) {
                         if (file.length() > 2 * 1024 * 1024) throw new IllegalArgumentException("File exceeds the 2 MB editor limit");
                         content = new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
                     }
+                    data.put("exists", exists);
                     data.put("content", content);
                     ok = true;
                 } else if ("list-files".equals(action)) {
