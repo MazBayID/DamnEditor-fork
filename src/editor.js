@@ -1,5 +1,6 @@
 import { basicSetup } from "codemirror";
-import { undo, redo, openSearchPanel } from "@codemirror/commands";
+import { undo, redo } from "@codemirror/commands";
+import { openSearchPanel } from "@codemirror/search";
 import { Compartment, EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { html } from "@codemirror/lang-html";
