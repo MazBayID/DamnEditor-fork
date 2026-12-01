@@ -39,7 +39,8 @@ iframe { flex: 1; width: 100%; min-height: 0; border: 0; background: white; }
   .workspace { grid-template-rows: 1fr; grid-template-columns: minmax(280px, 1fr) 7px minmax(280px, 1fr); }
   .resize-handle { cursor: col-resize; }
 }
-\n.toolbar-button { border: 1px solid #334155; border-radius: 7px; background: #172238; color: #cbd5e1; padding: 6px 8px; font-size: 11px; white-space: nowrap; }
+
+.toolbar-button { border: 1px solid #334155; border-radius: 7px; background: #172238; color: #cbd5e1; padding: 6px 8px; font-size: 11px; white-space: nowrap; }
 .project-dialog { width: min(92vw, 360px); border: 1px solid #334155; border-radius: 14px; background: #10182b; color: #e5eaf5; padding: 18px; }
 .project-dialog::backdrop { background: #020617bb; }
 .project-dialog h2 { font-size: 16px; margin: 0 0 12px; }
