@@ -169,7 +169,7 @@ function renameProject() {
 function deleteProject() {
   if (projects.length <= 1) { alert("Keep at least one project."); return; }
   const project = projects.find(item => item.id === activeProjectId);
-  if (!project || !confirm("Delete project \\"" + project.name + "\\\"?")) return;
+  if (!project || !confirm(`Delete project "${project.name}"?`)) return;
   projects = projects.filter(item => item.id !== activeProjectId);
   loadProject(projects[0].id);
 }
