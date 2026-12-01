@@ -117,7 +117,8 @@ for (const language of Object.keys(initialCode)) {
 }
 
 const fileNames = { html: "index.html", css: "style.css", javascript: "script.js" };
-let activeLanguage = "html";\nlet activeFilePath = "";\nlet coreFiles = { ...restored };\nconst corePaths = { html: "index.html", css: "style.css", javascript: "script.js" };\nfunction languageForPath(path) { const ext=(path.split(".").pop()||"").toLowerCase(); return ext==="css"?"css":(["js","mjs","cjs","ts","jsx","tsx"].includes(ext)?"javascript":"html"); }
+let activeLanguage = "html";
+let activeFilePath = "";\nlet coreFiles = { ...restored };\nconst corePaths = { html: "index.html", css: "style.css", javascript: "script.js" };\nfunction languageForPath(path) { const ext=(path.split(".").pop()||"").toLowerCase(); return ext==="css"?"css":(["js","mjs","cjs","ts","jsx","tsx"].includes(ext)?"javascript":"html"); }
 let previewTimer;
 let saveTimer;
 let saveChain = Promise.resolve();
