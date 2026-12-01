@@ -30,6 +30,23 @@ const starter = `<!doctype html>
 const saveState = document.querySelector("#save-state");
 const saveLabel = document.querySelector("#save-label");
 const preview = document.querySelector("#preview");
+const previewViewportTools = document.querySelector(".preview-viewport-tools");
+const previewRefresh = document.querySelector("#preview-refresh");
+function setPreviewViewport(width) {
+  const fit = width === "fit";
+  preview.style.width = fit ? "100%" : width + "px";
+  preview.style.flex = fit ? "1 1 auto" : "0 0 auto";
+  previewViewportTools.querySelectorAll("[data-viewport-width]").forEach(button => {
+    const active = button.getAttribute("data-viewport-width") === String(width);
+    button.setAttribute("aria-pressed", String(active));
+    button.classList.toggle("active", active);
+  });
+}
+previewViewportTools.addEventListener("click", event => {
+  const button = event.target.closest("[data-viewport-width]");
+  if (button) setPreviewViewport(button.getAttribute("data-viewport-width"));
+});
+previewRefresh.addEventListener("click", () => { void renderPreview(); });
 const previewError = document.querySelector("#preview-error");
 const consoleToggle = document.querySelector("#console-toggle");
 const consolePanel = document.querySelector("#preview-console");
