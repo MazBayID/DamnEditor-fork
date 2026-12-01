@@ -31,7 +31,11 @@ body{display:flex;flex-direction:column}
 .cm-gutters{border:0!important}
 .splitter{height:12px;flex:none;display:grid;place-items:center;cursor:row-resize;touch-action:none}
 .splitter:after{content:"";width:42px;height:3px;border-radius:4px;background:#555e6c}
-#preview{display:block;width:100%;height:100%;flex:1;border:0;background:#fff}
+.preview-viewport-tools{display:flex;align-items:center;gap:4px;flex:none;overflow-x:auto;padding:4px 7px;border-bottom:1px solid var(--border);background:var(--surface-2);scrollbar-width:thin}
+.preview-viewport-tools button{flex:none;border:1px solid var(--border);border-radius:6px;padding:5px 8px;background:var(--surface);color:var(--muted);font:10px system-ui}
+.preview-viewport-tools button.active,.preview-viewport-tools button[aria-pressed="true"]{border-color:var(--accent);background:var(--accent);color:#fff}
+.preview-stage{display:flex;align-items:flex-start;justify-content:center;flex:1;min-width:0;min-height:0;overflow:auto;background:#e4e7eb}
+#preview{display:block;width:100%;height:100%;min-height:100%;flex:1 1 auto;border:0;background:#fff}
 .preview-error{padding:7px 10px;background:#3b2023;color:#ffb4b4;font-size:11px;white-space:pre-wrap}
 @media (orientation:landscape) and (min-width:700px){.workspace{flex-direction:row}.editor-pane{flex:0 0 var(--editor-size)}.splitter{width:12px;height:auto;cursor:col-resize}.splitter:after{width:3px;height:42px}}
 @media(max-width:480px){.topbar{height:48px;padding:0 10px;gap:10px}.brand{font-size:13px}.brand-mark{width:23px;height:23px}.document-meta{font-size:12px}.save-state{font-size:11px}.workspace{padding:7px}}
