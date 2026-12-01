@@ -23,6 +23,8 @@ button { font: inherit; }
 .code-area { position: relative; flex: 1; min-height: 0; }
 textarea { width: 100%; height: 100%; resize: none; border: 0; outline: 0; padding: 14px; background: #0d1425; color: #dbeafe; font: 12px/1.65 "Roboto Mono", "SFMono-Regular", Consolas, monospace; tab-size: 2; white-space: pre; }
 textarea.hidden { display: none; }
+.editor-footer #save-status { color: #64748b; }
+.editor-footer #save-status.error { color: #fb7185; }
 .editor-footer { height: 25px; flex: 0 0 25px; display: flex; justify-content: space-between; padding: 5px 12px; border-top: 1px solid #202a40; color: #64748b; font-size: 10px; }
 .resize-handle { z-index: 2; background: #202a40; touch-action: none; }
 .resize-handle:active { background: #38bdf8; }
