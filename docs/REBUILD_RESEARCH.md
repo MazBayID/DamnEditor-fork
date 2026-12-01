@@ -37,3 +37,10 @@ Research date: 2026-12-01
 
 ## Implementation rule
 Before adopting any library or source code, inspect its repository, license, dependencies, release/test activity and the exact files to be reused. Preserve license notices. Prefer implementing UX behavior independently where source reuse is unnecessary.
+
+## Phase 0 — identity inventory (verified from current main)
+- Android namespace/applicationId: `com.mazbayid.damneditor`.
+- Launcher icon source asset: repository-root `app_logo.webp`; Gradle task copies it to `app/src/main/res/drawable-nodpi/app_logo.webp`.
+- Manifest uses the same `@drawable/app_logo` for both normal and round launcher icon.
+- Rebuild must preserve applicationId and this icon source/copy behavior; do not redesign or replace the icon.
+- Current Android baseline: compile/target SDK 36, min SDK 26, Java 17, versionName 0.1.0. Reassess SDK/compatibility deliberately; identity and icon are explicit preservation requirements.
