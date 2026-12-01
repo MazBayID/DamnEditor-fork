@@ -45,7 +45,7 @@ assert.ok(activity.includes("if (!isMainFrame) return;"), "The native bridge mus
 assert.ok(!activity.includes("addJavascriptInterface"), "The privileged bridge must not be exposed to user preview frames");
 assert.ok(html.includes('sandbox="allow-scripts'), "User preview must remain sandboxed");
 assert.ok(editor.includes("damneditor:recovery:index.html"), "Failed writes must have a recovery draft");
-assert.ok(editor.includes("damneditor-console") && editor.includes("console[level]") && editor.includes("consoleEntries.length > 200"), "Preview console must capture and bound runtime messages");
+assert.ok(editor.includes("damneditor-console") && editor.includes("console[level]") && editor.includes("consoleEntries.length > 200") && editor.includes("consoleOutput.firstElementChild?.remove()"), "Preview console must capture and bound runtime messages");
 assert.ok(editor.includes("event.source !== preview.contentWindow") && editor.includes("text.textContent = entry.message"), "Preview console must validate source and render messages as text");
 assert.ok(css.includes(".preview-console") && css.includes(".console-entry.warn") && css.includes(".console-entry.error"), "Console panel must be styled by diagnostic severity");
 assert.ok(css.includes("flex-direction:column"), "Phone workspace must stack editor and preview");
