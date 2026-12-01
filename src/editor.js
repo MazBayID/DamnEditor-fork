@@ -667,39 +667,97 @@ const colorSyntax = [
   ["currentColor", "Menggunakan nilai properti color elemen saat ini."]
 ];
 function hexToRgb(hex) {
-  const value = hex.replace("#", "");
-  return [parseInt(value.slice(0,2),16), parseInt(value.slice(2,4),16), parseInt(value.slice(4,6),16)];
+  const value=hex.replace("#","");
+  return [parseInt(value.slice(0,2),16),parseInt(value.slice(2,4),16),parseInt(value.slice(4,6),16)];
 }
-function rgbToHsl(r,g,b) {
-  r/=255; g/=255; b/=255;
-  const max=Math.max(r,g,b), min=Math.min(r,g,b), delta=max-min;
-  let h=0, s=0, l=(max+min)/2;
-  if(delta) {
-    s=delta/(1-Math.abs(2*l-1));
-    if(max===r) h=60*(((g-b)/delta)%6);
-    else if(max===g) h=60*((b-r)/delta+2);
-    else h=60*((r-g)/delta+4);
+function rgbToHsv(r,g,b) {
+  r/=255;g/=255;b/=255;
+  const max=Math.max(r,g,b),min=Math.min(r,g,b),d=max-min;
+  let h=0,s=max===0?0:d/max,v=max;
+  if(d) {
+    if(max===r) h=((g-b)/d)%6;
+    else if(max===g) h=(b-r)/d+2;
+    else h=(r-g)/d+4;
+    h*=60;if(h<0)h+=360;
   }
-  return [Math.round((h+360)%360),Math.round(s*100),Math.round(l*100)];
+  return [h,s*100,v*100];
 }
-function updateColorValues() {
-  const hex=document.querySelector("#color-picker").value.toUpperCase();
-  const [r,g,b]=hexToRgb(hex);
-  const [h,s,l]=rgbToHsl(r,g,b);
-  document.querySelector("#color-hex").textContent=hex;
-  document.querySelector("#color-rgb").textContent=`rgb(${r}, ${g}, ${b})`;
-  document.querySelector("#color-hsl").textContent=`hsl(${h}, ${s}%, ${l}%)`;
+function hsvToRgb(h,s,v) {
+  s/=100;v/=100;
+  const c=v*s,x=c*(1-Math.abs((h/60)%2-1)),m=v-c;
+  let r=0,g=0,b=0;
+  if(h<60){r=c;g=x;}else if(h<120){r=x;g=c;}else if(h<180){g=c;b=x;}else if(h<240){g=x;b=c;}else if(h<300){r=x;b=c;}else{r=c;b=x;}
+  return [Math.round((r+m)*255),Math.round((g+m)*255),Math.round((b+m)*255)];
+}
+function rgbToHex(rgb) { return "#"+rgb.map(v=>v.toString(16).padStart(2,"0")).join("").toUpperCase(); }
+let pickerHue=198,pickerSat=80,pickerVal=97;
+const pickerCanvas=document.querySelector("#color-plane");
+const pickerContext=pickerCanvas.getContext("2d");
+function drawColorPlane() {
+  const width=pickerCanvas.width,height=pickerCanvas.height;
+  pickerContext.clearRect(0,0,width,height);
+  pickerContext.fillStyle=`hsl(${pickerHue},100%,50%)`;
+  pickerContext.fillRect(0,0,width,height);
+  const white=pickerContext.createLinearGradient(0,0,width,0);
+  white.addColorStop(0,"#fff");white.addColorStop(1,"rgba(255,255,255,0)");
+  pickerContext.fillStyle=white;pickerContext.fillRect(0,0,width,height);
+  const black=pickerContext.createLinearGradient(0,0,0,height);
+  black.addColorStop(0,"rgba(0,0,0,0)");black.addColorStop(1,"#000");
+  pickerContext.fillStyle=black;pickerContext.fillRect(0,0,width,height);
+  const x=pickerSat/100*width,y=(1-pickerVal/100)*height;
+  pickerContext.beginPath();pickerContext.arc(x,y,7,0,Math.PI*2);
+  pickerContext.strokeStyle="#fff";pickerContext.lineWidth=2;pickerContext.stroke();
+  pickerContext.beginPath();pickerContext.arc(x,y,9,0,Math.PI*2);
+  pickerContext.strokeStyle="#111827";pickerContext.lineWidth=1;pickerContext.stroke();
+}
+function updatePickerUI(updateHex=true) {
+  const hex=rgbToHex(hsvToRgb(pickerHue,pickerSat,pickerVal));
   document.querySelector("#color-preview").style.background=hex;
+  if(updateHex)document.querySelector("#hex-input").value=hex;
+  drawColorPlane();
 }
+function setPickerFromHex(hex) {
+  if(!/^#[0-9a-fA-F]{6}$/.test(hex)) return false;
+  const [r,g,b]=hexToRgb(hex);
+  [pickerHue,pickerSat,pickerVal]=rgbToHsv(r,g,b);
+  document.querySelector("#hue-slider").value=String(Math.round(pickerHue));
+  updatePickerUI(false);
+  document.querySelector("#hex-input").value=hex.toUpperCase();
+  return true;
+}
+function updatePickerPoint(event) {
+  const rect=pickerCanvas.getBoundingClientRect();
+  pickerSat=Math.max(0,Math.min(100,(event.clientX-rect.left)/rect.width*100));
+  pickerVal=Math.max(0,Math.min(100,100-(event.clientY-rect.top)/rect.height*100));
+  updatePickerUI();
+}
+let pickerDragging=false;
+pickerCanvas.addEventListener("pointerdown",event=>{
+  pickerDragging=true;pickerCanvas.setPointerCapture(event.pointerId);updatePickerPoint(event);
+});
+pickerCanvas.addEventListener("pointermove",event=>{if(pickerDragging)updatePickerPoint(event);});
+pickerCanvas.addEventListener("pointerup",()=>pickerDragging=false);
+pickerCanvas.addEventListener("pointercancel",()=>pickerDragging=false);
+document.querySelector("#hue-slider").addEventListener("input",event=>{
+  pickerHue=Number(event.target.value);updatePickerUI();
+});
+document.querySelector("#hex-input").addEventListener("input",event=>{
+  const value=event.target.value.trim();
+  if(/^#[0-9a-fA-F]{6}$/.test(value))setPickerFromHex(value);
+});
+document.querySelector("#hex-input").addEventListener("change",event=>{
+  const value=event.target.value.trim();
+  if(!setPickerFromHex(value))event.target.value=rgbToHex(hsvToRgb(pickerHue,pickerSat,pickerVal));
+});
 async function copyColor(value) {
   try {
     await navigator.clipboard.writeText(value);
-    setSaveStatus("Copied " + value);
+    setSaveStatus("Copied "+value);
   } catch (_) {
     const input=document.createElement("textarea");
-    input.value=value; document.body.append(input); input.select();
-    document.execCommand("copy"); input.remove();
-    setSaveStatus("Copied " + value);
+    input.value=value;document.body.append(input);input.select();
+    document.execCommand("copy");input.remove();
+    setSaveStatus("Copied "+value);
   }
 }
 function renderColorDictionary(query) {
@@ -757,16 +815,16 @@ document.querySelectorAll(".dictionary-tab").forEach(tab=>tab.addEventListener("
   renderDictionary();
 }));
 document.querySelector("#dictionary-search").addEventListener("input",renderDictionary);
-document.querySelector("#color-picker").addEventListener("input",updateColorValues);
+document.querySelector("#copy-hex").addEventListener("click",()=>copyColor(document.querySelector("#hex-input").value.toUpperCase()));
 document.querySelector("#insert-color").addEventListener("click",()=>{
-  const value=document.querySelector("#color-picker").value.toUpperCase();
+  const value=document.querySelector("#hex-input").value.toUpperCase();
   const view=editorViews.css;
   const range=view.state.selection.main;
   view.dispatch({changes:{from:range.from,to:range.to,insert:value},selection:{anchor:range.from+value.length}});
   document.querySelector('[data-language="css"]').click();
   scheduleSave(); schedulePreview(); dictionaryDialog.close();
 });
-updateColorValues();
+setPickerFromHex("#38BDF8");
 document.querySelector("#projects-button").addEventListener("click", () => document.querySelector("#projects-dialog").showModal());
 document.querySelector("#close-projects").addEventListener("click", () => document.querySelector("#projects-dialog").close());
 document.querySelector("#close-projects-bottom").addEventListener("click", () => document.querySelector("#projects-dialog").close());
