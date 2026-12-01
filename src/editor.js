@@ -667,6 +667,7 @@ async function loadProject(projectId) {
     const files = result.files;
     if (!validFiles(files)) throw new Error("Project files are incomplete.");
     activeProjectId = projectId;
+    try { localStorage.setItem(activeProjectKey, projectId); } catch (_) {}
     openFileTabs = [];
     activeFilePath = "";
     activeLanguage = "html";
@@ -780,6 +781,7 @@ async function deleteProject() {
   try {
     await nativeRequest("delete-project", { projectId: deletedId });
     activeProjectId = "";
+    try { localStorage.removeItem(activeProjectKey); } catch (_) {}
     await listProjects();
     if (projects.length) await loadProject(projects[0]);
     else await createProject();
@@ -824,7 +826,9 @@ async function initializeStorage() {
     storageReady = status.configured === true;
     if (storageReady) {
       await listProjects();
-      if (projects.length) await loadProject(projects.includes(activeProjectId) ? activeProjectId : projects[0]);
+      let rememberedProjectId = "";
+      try { rememberedProjectId = localStorage.getItem(activeProjectKey) || ""; } catch (_) {}
+      if (projects.length) await loadProject(projects.includes(rememberedProjectId) ? rememberedProjectId : projects[0]);
       else {
         await nativeRequest("create-project", { projectId: "project-01", ...legacyFiles });
         await listProjects();
