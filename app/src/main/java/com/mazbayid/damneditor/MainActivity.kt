@@ -212,7 +212,20 @@ class MainActivity : Activity() {
             val root=projectRoot() ?: return null
             val file=resolveEntry(requireProject(root,projectId),relative)
             if(file.isDirectory) return null
-            val mime=file.type ?: URLConnection.guessContentTypeFromName(file.name ?: relative) ?: "application/octet-stream"
+            val fileName = file.name ?: relative
+            val extension = fileName.substringAfterLast('.', "").lowercase()
+            val knownMime = mapOf(
+                "html" to "text/html", "htm" to "text/html", "css" to "text/css",
+                "js" to "application/javascript", "mjs" to "application/javascript",
+                "json" to "application/json", "xml" to "application/xml", "svg" to "image/svg+xml",
+                "png" to "image/png", "jpg" to "image/jpeg", "jpeg" to "image/jpeg",
+                "gif" to "image/gif", "webp" to "image/webp", "ico" to "image/x-icon",
+                "txt" to "text/plain", "md" to "text/markdown", "wasm" to "application/wasm",
+                "woff" to "font/woff", "woff2" to "font/woff2", "ttf" to "font/ttf",
+                "otf" to "font/otf"
+            )
+            val mime = knownMime[extension] ?: file.type
+                ?: URLConnection.guessContentTypeFromName(fileName) ?: "application/octet-stream"
             val stream=contentResolver.openInputStream(file.uri) ?: return null
             WebResourceResponse(mime, if(mime.startsWith("text/") || mime.contains("javascript") || mime.contains("json") || mime.contains("xml")) "UTF-8" else null, stream)
         } catch(_:Exception) { null }
@@ -407,7 +420,8 @@ class MainActivity : Activity() {
                     val destPath = request.optString("targetPath")
                     val parent = if (destPath.isBlank()) project else resolveEntry(project, destPath)
                     require(parent.isDirectory) { "Tujuan bukan folder." }
-                    require(!source.isDirectory || !destPath.startsWith(request.optString("path") + "/")) { "Tidak dapat memindahkan folder ke dalam dirinya." }
+                    val sourcePath = request.optString("path")
+                    require(!source.isDirectory || (destPath != sourcePath && !destPath.startsWith(sourcePath + "/"))) { "Tidak dapat memindahkan folder ke dalam dirinya." }
                     val name = request.optString("targetName", source.name ?: "item")
                     validateEntryName(name)
                     copyEntry(source, parent, name)
