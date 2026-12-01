@@ -7,7 +7,7 @@
 }
 * { box-sizing: border-box; }
 body { margin: 0; height: 100dvh; overflow: hidden; }
-button, textarea { font: inherit; }
+button { font: inherit; }
 .topbar { height: 54px; display: flex; align-items: center; gap: 12px; padding: 0 14px; border-bottom: 1px solid #202a40; background: #10182b; }
 .brand { display: flex; align-items: center; gap: 9px; font-weight: 700; font-size: 14px; white-space: nowrap; }
 .brand-mark { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; background: #38bdf8; color: #082f49; font-weight: 900; }
