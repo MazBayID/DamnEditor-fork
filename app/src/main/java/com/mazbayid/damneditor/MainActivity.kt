@@ -108,13 +108,15 @@ class MainActivity : Activity() {
         }
         if (requestCode == exportRequestCode) {
             val content = pendingExportContent
+            val bytes = pendingExportBytes
             pendingExportContent = null
-            if (resultCode != Activity.RESULT_OK || data?.data == null || content == null) return
+            pendingExportBytes = null
+            if (resultCode != Activity.RESULT_OK || data?.data == null || (content == null && bytes == null)) return
             try {
                 contentResolver.openOutputStream(data.data!!)?.use { output ->
-                    if(bytes!=null) output.write(bytes) else output.write(content!!.toByteArray(Charsets.UTF_8))
+                    if (bytes != null) output.write(bytes) else output.write(content!!.toByteArray(Charsets.UTF_8))
                 } ?: throw IllegalStateException("Unable to open destination")
-                Toast.makeText(this, "Project backup exported", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "Project ZIP exported", Toast.LENGTH_SHORT).show()
             } catch (_: Exception) {
                 Toast.makeText(this, "Export failed", Toast.LENGTH_LONG).show()
             }
