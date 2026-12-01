@@ -111,7 +111,7 @@ class MainActivity : Activity() {
                                     parts.forEach { validateEntryName(it) }
                                     val parentPath = parts.dropLast(1).joinToString("/")
                                     val parent = if (parentPath.isBlank()) target else ensureDirectoryPath(target, parentPath)
-                                    val file = parent.createFile("application/octet-stream", parts.last())
+                                    val file = parent.createFile(mimeTypeForFileName(parts.last()), parts.last())
                                         ?: throw IllegalStateException("Gagal membuat file di ZIP.")
                                     contentResolver.openOutputStream(file.uri)?.use { output ->
                                         val buffer = ByteArray(8192)
@@ -162,9 +162,13 @@ class MainActivity : Activity() {
     }
 
     private fun replyProject(reply: JavaScriptReplyProxy, id: String?, ok: Boolean, data: JSONObject = JSONObject(), error: String? = null) {
-        val response = JSONObject().put("id", id ?: "").put("ok", ok).put("data", data)
-        if (error != null) response.put("error", error)
-        reply.postMessage(response.toString())
+        val response = JSONObject().put("id", id ?: "").put("ok", ok).put("data", data).toString()
+        // JavaScriptReplyProxy is UI-thread scoped. Storage work runs on storageExecutor.
+        runOnUiThread {
+            try { reply.postMessage(response) } catch (_: Exception) {
+                // The WebView may have navigated or been recreated while storage was running.
+            }
+        }
     }
 
     private fun projectRoot(): DocumentFile? {
@@ -230,16 +234,27 @@ class MainActivity : Activity() {
         return String(output.toByteArray(), Charsets.UTF_8)
     }
 
-    private fun mimeTypeForFileName(name: String): String {
+    private fun mimeTypeForFileName(name: String, fallback: String? = null): String {
         return when (name.substringAfterLast('.', "").lowercase()) {
             "html", "htm" -> "text/html"
             "css" -> "text/css"
-            "js", "mjs" -> "text/javascript"
+            "js", "mjs" -> "application/javascript"
             "json" -> "application/json"
             "svg" -> "image/svg+xml"
-            "txt" -> "text/plain"
-            else -> "application/octet-stream"
+            "txt", "md", "xml", "csv", "yaml", "yml", "toml", "sql", "sh" -> "text/plain"
+            "png" -> "image/png"
+            "jpg", "jpeg" -> "image/jpeg"
+            "gif" -> "image/gif"
+            "webp" -> "image/webp"
+            else -> fallback ?: "application/octet-stream"
         }
+    }
+
+    private fun readCoreText(folder: DocumentFile, name: String): String {
+        val canonical = folder.findFile(name)?.takeIf { !it.isDirectory }
+        val legacy = folder.findFile("$name.txt")?.takeIf { !it.isDirectory }
+        val source = canonical ?: legacy
+        return source?.let { readTextLimited(it, 2 * 1024 * 1024) } ?: ""
     }
 
     private fun writeText(folder: DocumentFile, name: String, value: String) {
@@ -259,7 +274,7 @@ class MainActivity : Activity() {
                     copyDirectory(child, target)
                 } else {
                     val name = child.name ?: return@forEach
-                    val target = destination.createFile(child.type ?: "application/octet-stream", name)
+                    val target = destination.createFile(mimeTypeForFileName(name, child.type), name)
                         ?: throw IllegalStateException("Gagal menyalin file.")
                     contentResolver.openInputStream(child.uri)?.use { sourceStream ->
                         val output = contentResolver.openOutputStream(target.uri, "wt")
@@ -451,7 +466,7 @@ class MainActivity : Activity() {
         validateEntryName(name)
         require(parent.findFile(name) == null) { "Nama tujuan sudah digunakan." }
         val destination = (if (source.isDirectory) parent.createDirectory(name)
-            else parent.createFile(source.type ?: "application/octet-stream", name))
+            else parent.createFile(mimeTypeForFileName(name, source.type), name))
             ?: throw IllegalStateException("Gagal membuat salinan.")
         try {
             if (source.isDirectory) {
@@ -684,9 +699,9 @@ class MainActivity : Activity() {
                 "read-project" -> {
                     val folder = requireProject(root, request.optString("projectId"))
                     val files = JSONObject()
-                        .put("html", folder.findFile("index.html")?.let { readTextLimited(it, 2 * 1024 * 1024) } ?: "")
-                        .put("css", folder.findFile("style.css")?.let { readTextLimited(it, 2 * 1024 * 1024) } ?: "")
-                        .put("javascript", folder.findFile("script.js")?.let { readTextLimited(it, 2 * 1024 * 1024) } ?: "")
+                        .put("html", readCoreText(folder, "index.html"))
+                        .put("css", readCoreText(folder, "style.css"))
+                        .put("javascript", readCoreText(folder, "script.js"))
                     replyProject(reply, id, true, JSONObject().put("projectId", folder.name).put("files", files))
                 }
                 "write-project" -> {
