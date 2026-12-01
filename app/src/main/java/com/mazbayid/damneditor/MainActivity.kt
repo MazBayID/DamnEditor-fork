@@ -130,6 +130,48 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun safeRelativePath(raw: String): List<String> {
+        val parts = raw.replace('\\', '/').trim('/').split('/')
+        require(parts.isNotEmpty() && parts.none { it.isBlank() || it == "." || it == ".." || it.contains(':') }) { "Path tidak valid." }
+        return parts
+    }
+
+    private fun resolveEntry(project: DocumentFile, relative: String): DocumentFile {
+        val parts = safeRelativePath(relative)
+        var current = project
+        parts.forEachIndexed { index, part ->
+            current = current.findFile(part) ?: throw FileNotFoundException("Tidak ditemukan: $part")
+            if (index < parts.lastIndex) require(current.isDirectory) { "Bukan folder: $part" }
+        }
+        return current
+    }
+
+    private fun listTree(folder: DocumentFile, prefix: String = ""): JSONArray {
+        val result = JSONArray()
+        folder.listFiles().sortedWith(compareBy<DocumentFile>({ !it.isDirectory }, { (it.name ?: "").lowercase() })).forEach { entry ->
+            val name = entry.name ?: return@forEach
+            val path = if (prefix.isEmpty()) name else "$prefix/$name"
+            val node = JSONObject().put("name", name).put("path", path).put("directory", entry.isDirectory)
+            if (entry.isDirectory) node.put("children", listTree(entry, path)) else node.put("size", entry.length())
+            result.put(node)
+        }
+        return result
+    }
+
+    private fun copyEntry(source: DocumentFile, parent: DocumentFile, name: String) {
+        require(parent.findFile(name) == null) { "Nama tujuan sudah digunakan." }
+        if (source.isDirectory) {
+            val dest = parent.createDirectory(name) ?: throw IllegalStateException("Gagal membuat folder salinan.")
+            source.listFiles().forEach { child -> child.name?.let { copyEntry(child, dest, it) } }
+        } else {
+            val dest = parent.createFile(source.type ?: "application/octet-stream", name)
+                ?: throw IllegalStateException("Gagal membuat file salinan.")
+            contentResolver.openInputStream(source.uri)?.use { input ->
+                contentResolver.openOutputStream(dest.uri)?.use { output -> input.copyTo(output) }
+            } ?: throw IllegalStateException("Gagal membaca sumber.")
+        }
+    }
+
     private fun handleStorageMessage(request: JSONObject, reply: JavaScriptReplyProxy) {
         val id = request.optString("id")
         val action = request.optString("action")
@@ -152,6 +194,82 @@ class MainActivity : Activity() {
             }
             val root = projectRoot() ?: throw IllegalStateException("Pilih folder penyimpanan DamnEditor terlebih dahulu.")
             when (action) {
+                "list-tree" -> {
+                    val project = requireProject(root, request.optString("projectId"))
+                    replyProject(reply, id, true, JSONObject().put("tree", listTree(project)))
+                }
+                "read-file" -> {
+                    val project = requireProject(root, request.optString("projectId"))
+                    val file = resolveEntry(project, request.optString("path"))
+                    require(!file.isDirectory) { "Path adalah folder." }
+                    val content = contentResolver.openInputStream(file.uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
+                    replyProject(reply, id, true, JSONObject().put("content", content).put("name", file.name))
+                }
+                "write-file" -> {
+                    val project = requireProject(root, request.optString("projectId"))
+                    val file = resolveEntry(project, request.optString("path"))
+                    require(!file.isDirectory) { "Path adalah folder." }
+                    val content = request.optString("content")
+                    require(content.length <= 5_000_000) { "File terlalu besar." }
+                    contentResolver.openOutputStream(file.uri, "wt")?.bufferedWriter(Charsets.UTF_8)?.use { it.write(content) }
+                        ?: throw IllegalStateException("Gagal menyimpan file.")
+                    replyProject(reply, id, true)
+                }
+                "create-entry" -> {
+                    val project = requireProject(root, request.optString("projectId"))
+                    val parentPath = request.optString("parentPath")
+                    val parent = if (parentPath.isBlank()) project else resolveEntry(project, parentPath)
+                    require(parent.isDirectory) { "Tujuan bukan folder." }
+                    val name = request.optString("name")
+                    require(name.isNotBlank() && name.length <= 128 && !name.contains('/') && name != "." && name != "..") { "Nama tidak valid." }
+                    require(parent.findFile(name) == null) { "Nama sudah digunakan." }
+                    val item = if (request.optBoolean("directory")) parent.createDirectory(name) else parent.createFile("text/plain", name)
+                    if (item == null) throw IllegalStateException("Gagal membuat item.")
+                    replyProject(reply, id, true, JSONObject().put("path", if (parentPath.isBlank()) name else "$parentPath/$name"))
+                }
+                "rename-entry" -> {
+                    val project = requireProject(root, request.optString("projectId"))
+                    val path = request.optString("path")
+                    val entry = resolveEntry(project, path)
+                    val name = request.optString("newName")
+                    require(name.isNotBlank() && !name.contains('/') && name != "." && name != "..") { "Nama tidak valid." }
+                    val parentPath = path.substringBeforeLast('/', "")
+                    val parent = if (parentPath.isBlank()) project else resolveEntry(project, parentPath)
+                    require(parent.findFile(name) == null) { "Nama sudah digunakan." }
+                    if (!entry.renameTo(name)) throw IllegalStateException("Rename gagal.")
+                    replyProject(reply, id, true)
+                }
+                "delete-entry" -> {
+                    val project = requireProject(root, request.optString("projectId"))
+                    val entry = resolveEntry(project, request.optString("path"))
+                    if (!entry.delete()) throw IllegalStateException("Gagal menghapus.")
+                    replyProject(reply, id, true)
+                }
+                "copy-entry" -> {
+                    val project = requireProject(root, request.optString("projectId"))
+                    val source = resolveEntry(project, request.optString("path"))
+                    val destPath = request.optString("targetPath")
+                    val parent = if (destPath.isBlank()) project else resolveEntry(project, destPath)
+                    require(parent.isDirectory) { "Tujuan bukan folder." }
+                    copyEntry(source, parent, request.optString("targetName", source.name ?: "copy"))
+                    replyProject(reply, id, true)
+                }
+                "move-entry" -> {
+                    val project = requireProject(root, request.optString("projectId"))
+                    val source = resolveEntry(project, request.optString("path"))
+                    require(!source.isDirectory) { "Move folder belum didukung secara konsisten oleh SAF; gunakan copy lalu delete." }
+                    val destPath = request.optString("targetPath")
+                    val parent = if (destPath.isBlank()) project else resolveEntry(project, destPath)
+                    require(parent.isDirectory) { "Tujuan bukan folder." }
+                    val name = request.optString("targetName", source.name ?: "item")
+                    require(parent.findFile(name) == null) { "Nama tujuan sudah ada." }
+                    val target = parent.createFile(source.type ?: "application/octet-stream", name) ?: throw IllegalStateException("Gagal membuat target.")
+                    contentResolver.openInputStream(source.uri)?.use { input ->
+                        contentResolver.openOutputStream(target.uri)?.use { output -> input.copyTo(output) }
+                    } ?: throw IllegalStateException("Gagal membaca file.")
+                    if (!source.delete()) throw IllegalStateException("Sumber gagal dihapus.")
+                    replyProject(reply, id, true)
+                }
                 "list-projects" -> {
                     val items = JSONArray()
                     root.listFiles().filter { it.isDirectory && validProjectId(it.name ?: "") }
