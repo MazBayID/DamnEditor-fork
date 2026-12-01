@@ -31,7 +31,7 @@ assert.ok(css.includes(".dictionary-panel") && css.includes("@media(max-width:56
 assert.ok(packageJson.includes("dictionary-test.mjs"), "CI must execute dictionary data tests");
 assert.ok(editor.includes("new EditorView("), "One CodeMirror editor must be mounted");
 assert.ok(editor.includes("languageCompartment.reconfigure") && editor.includes("return css()") && editor.includes("return javascript()"), "Project files must select the correct CodeMirror language mode");
-assert.ok(editor.includes('mode = "preview"') && editor.includes("projectPreviewUrl(entryPath, token, mode)"), "CSS and JavaScript files must use dedicated standalone preview routes");
+assert.ok(editor.includes('? "project" : "preview"') && editor.includes("projectPreviewUrl(entryPath, token, mode)"), "CSS and JavaScript files must use dedicated standalone preview routes");
 assert.equal(editor.split("new EditorView(").length - 1, 1, "Only one editor instance is allowed");
 assert.ok(editor.includes("schedulePreview") && editor.includes("setTimeout(renderPreview, 180)"), "Preview must refresh automatically");
 assert.ok(editor.includes("createSaveController") && editor.includes("saveController.markDirty()"), "Document edits must enter the save controller");
