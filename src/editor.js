@@ -758,7 +758,8 @@ document.querySelector("#color-picker").addEventListener("input",updateColorValu
 document.querySelector("#insert-color").addEventListener("click",()=>{
   const value=document.querySelector("#color-picker").value.toUpperCase();
   const view=editorViews.css;
-  view.dispatch(view.state.changeByRange(range=>({changes:{from:range.from,to:range.to,insert:value},range:EditorState.selection.single(range.from+value.length)})));
+  const range=view.state.selection.main;
+  view.dispatch({changes:{from:range.from,to:range.to,insert:value},selection:{anchor:range.from+value.length}});
   document.querySelector('[data-language="css"]').click();
   scheduleSave(); schedulePreview(); dictionaryDialog.close();
 });
