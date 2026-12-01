@@ -351,40 +351,13 @@ async function deleteProject() {
     else await createProject();
   } catch (error) { alert(error.message); }
 }
-function exportProject() {
+async function exportProject() {
   if (!activeProjectId) return;
-  const content = JSON.stringify({
-    format: "damn-editor-backup",
-    version: 1,
-    projectId: activeProjectId,
-    files: currentFiles()
-  }, null, 2);
-  if (window.DamnEditorNative?.postMessage) {
-    window.DamnEditorNative.postMessage(JSON.stringify({
-      type: "export-project",
-      filename: activeProjectId + "-backup.json",
-      content
-    }));
-    setSaveStatus("Choose where to save backup");
-  }
-}
-function importProject(file) {
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = async () => {
-    try {
-      const data = JSON.parse(reader.result);
-      const files = data.files || data.project?.files;
-      if (!validFiles(files)) throw new Error("Invalid backup");
-      if (!storageReady) throw new Error("Choose a storage folder first.");
-      const projectId = nextProjectId();
-      if (!projectId) throw new Error("All 99 project slots are occupied.");
-      await nativeRequest("create-project", { projectId, ...files });
-      await listProjects();
-      await loadProject(projectId);
-    } catch (error) { alert("Import failed: " + error.message); }
-  };
-  reader.readAsText(file);
+  await saveDraft();
+  try {
+    const result=await nativeRequest("export-zip",{projectId:activeProjectId});
+    setSaveStatus("Preparing ZIP backup ("+result.bytes+" bytes)");
+  } catch(error) { setSaveStatus(error.message,true);alert(error.message); }
 }
 function scheduleSave() {
   setSaveStatus("Unsaved changes");
@@ -905,13 +878,10 @@ document.querySelector("#move-project").addEventListener("click", moveProject);
 document.querySelector("#delete-project").addEventListener("click", deleteProject);
 document.querySelector("#choose-storage-folder").addEventListener("click", chooseStorageFolder);
 document.querySelector("#export-project").addEventListener("click", exportProject);
-document.querySelector("#import-project").addEventListener("click", () => document.querySelector("#project-file").click());
+document.querySelector("#import-project").addEventListener("click", async () => {\n  try { const result=await nativeRequest("import-zip"); if(result.projectId){await listProjects();await loadProject(result.projectId);setSaveStatus("Imported "+result.projectId);} } catch(error){if(error.message!=="Import dibatalkan.")alert(error.message);} \n});
 document.querySelector("#new-folder").addEventListener("click",async()=>{const name=prompt("Nama folder:");if(!name)return;const parent=selectedExplorerPath&&confirm("Buat di folder terpilih?")?selectedExplorerPath:"";try{await nativeRequest("create-entry",{projectId:activeProjectId,parentPath:parent,name,directory:true});refreshFileTree();}catch(e){alert(e.message);}});
 document.querySelector("#new-file").addEventListener("click",async()=>{const name=prompt("Nama file (contoh app.js):");if(!name)return;const parent=selectedExplorerPath&&confirm("Buat di folder terpilih?")?selectedExplorerPath:"";try{await nativeRequest("create-entry",{projectId:activeProjectId,parentPath:parent,name,directory:false});refreshFileTree();}catch(e){alert(e.message);}});
-document.querySelector("#project-file").addEventListener("change", event => {
-  importProject(event.target.files[0]);
-  event.target.value = "";
-});
+
 
 
 
