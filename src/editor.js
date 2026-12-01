@@ -92,7 +92,8 @@ for (const language of Object.keys(initialCode)) {
 
 const fileNames = { html: "index.html", css: "styles.css", javascript: "script.js" };
 let activeLanguage = "html";
-let previewTimer;\nlet saveTimer;
+let previewTimer;
+let saveTimer;
 
 function activeCode(language) { return editorViews[language].state.doc.toString(); }
 
