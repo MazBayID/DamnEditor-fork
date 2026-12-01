@@ -56,6 +56,7 @@ assert.ok(editor.includes("await saveController.flushNow()") && editor.includes(
 assert.ok(editor.includes("suppressEditorChange") && editor.includes("renderPreview()"), "Opening a file must not mark it dirty and must refresh the preview");
 assert.ok(editor.includes("damneditor-console") && editor.includes("console[level]") && editor.includes("consoleEntries.length > 200") && editor.includes("consoleOutput.firstElementChild?.remove()"), "Preview console must capture and bound runtime messages");
 assert.ok(editor.includes("event.source !== preview.contentWindow") && editor.includes("text.textContent = entry.message"), "Preview console must validate source and render messages as text");
+assert.ok(editor.includes('event.origin !== "https://damneditor-preview.local"'), "Preview diagnostics must be accepted only from the isolated preview origin");
 assert.ok(css.includes(".preview-console") && css.includes(".console-entry.warn") && css.includes(".console-entry.error"), "Console panel must be styled by diagnostic severity");
 assert.ok(css.includes("flex-direction:column"), "Phone workspace must stack editor and preview");
 assert.ok(css.includes("orientation:landscape"), "Wide landscape workspace must support side-by-side panes");
