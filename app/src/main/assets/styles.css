@@ -108,3 +108,8 @@ body{display:flex;flex-direction:column}
   .dictionary-color-value{grid-template-columns:34px minmax(0,1fr)}
   .dictionary-color-value .dictionary-action{grid-column:2;justify-self:start}
 }
+
+.dictionary-opacity-control{display:flex;align-items:center;gap:5px;color:#aab1bd;font-size:10px;white-space:nowrap}
+.dictionary-opacity-control input{width:64px;accent-color:var(--accent)}
+.dictionary-opacity-control output{min-width:26px;color:#e8eaf0;font:10px ui-monospace,monospace}
+@media(max-width:560px){.dictionary-opacity-control{gap:3px}.dictionary-opacity-control input{width:42px}}
