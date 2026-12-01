@@ -76,7 +76,7 @@ function activeCode(language) { return editorViews[language].state.doc.toString(
 function renderPreview() {
   const htmlCode = activeCode("html");
   const cssCode = activeCode("css");
-  const jsCode = activeCode("javascript").replace(/<\\/script/gi, "<\\\\/script");
+    const jsCode = activeCode("javascript").replaceAll("</script", "<\\\\/script");
   const source = `<!doctype html>
 <html>
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>${cssCode}</style></head>
@@ -89,7 +89,7 @@ function schedulePreview() { clearTimeout(previewTimer); previewTimer = setTimeo
 document.querySelectorAll(".tab").forEach(tab => tab.addEventListener("click", () => {
   activeLanguage = tab.dataset.language;
   Object.entries(editorViews).forEach(([language, view]) => {
-    view.dom.classList.toggle("hidden", language !== activeLanguage);
+    view.dom.parentElement.classList.toggle("hidden", language !== activeLanguage);
   });
   document.querySelectorAll(".tab").forEach(item => item.classList.toggle("active", item === tab));
   document.querySelector("#file-label").textContent = fileNames[activeLanguage];
