@@ -51,7 +51,7 @@ assert.ok(editor.includes("let projectsLoaded = false;"), "Project list cache mu
 assert.ok(editor.includes("if (!projectsLoaded) await listProjects();"), "Opening Project Manager must reuse cached project metadata");
 assert.ok(editor.includes('document.querySelector("#refresh-projects").addEventListener'), "Project Manager must expose explicit refresh");
 assert.ok(!editor.includes('addEventListener("change", event => loadProject(event.target.value))'), "Project selection must not trigger duplicate automatic loads");
-assert.ok(activity.includes("entries.take(250)"), "Explorer must cap rendered directory entries");
+assert.ok(activity.includes("allEntries.take(250)"), "Explorer must cap rendered directory entries");
 assert.ok(css.includes(".project-dialog.storage-dialog"), "Project manager responsive sizing must remain defined");
 
 const manifestPackage = JSON.parse(pkg);
