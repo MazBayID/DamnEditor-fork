@@ -73,7 +73,7 @@ class MainActivity : Activity() {
             try {
                 val root = projectRoot() ?: throw IllegalStateException("Folder proyek belum dipilih.")
                 val targetId = nextAvailableProjectId(root) ?: throw IllegalStateException("Slot proyek sudah penuh.")
-                val target = root.createDirectory(targetId) ?: throw IllegalStateException("Gagal membuat proyek.")
+                val target = root.createDirectory(targetId) ?: throw IllegalStateException("Gagal membuat proyek.")\n                createdProject = target
                 contentResolver.openInputStream(data.data!!)?.use { input ->
                     ZipInputStream(input).use { zip ->
                         var entry: ZipEntry?; var count=0; var total=0L
