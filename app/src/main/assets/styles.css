@@ -21,8 +21,12 @@ button { font: inherit; }
 .tab { padding: 9px 12px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: #8492aa; font-size: 11px; font-weight: 700; }
 .tab.active { color: #7dd3fc; border-bottom-color: #38bdf8; }
 .code-area { position: relative; flex: 1; min-height: 0; }
-textarea { width: 100%; height: 100%; resize: none; border: 0; outline: 0; padding: 14px; background: #0d1425; color: #dbeafe; font: 12px/1.65 "Roboto Mono", "SFMono-Regular", Consolas, monospace; tab-size: 2; white-space: pre; }
-textarea.hidden { display: none; }
+.code-editor { width: 100%; height: 100%; overflow: hidden; }
+.code-editor.hidden { display: none; }
+.cm-editor { height: 100%; }
+.cm-scroller { padding: 12px 0; }
+.cm-content { padding: 0 14px; }
+.cm-line { padding: 0; }
 .editor-footer #save-status { color: #64748b; }
 .editor-footer #save-status.error { color: #fb7185; }
 .editor-footer { height: 25px; flex: 0 0 25px; display: flex; justify-content: space-between; padding: 5px 12px; border-top: 1px solid #202a40; color: #64748b; font-size: 10px; }
