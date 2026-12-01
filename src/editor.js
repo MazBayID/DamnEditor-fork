@@ -486,9 +486,17 @@ async function loadProject(projectId) {
     activeProjectId = projectId;
     openFileTabs = [];
     activeFilePath = "";
+    activeLanguage = "html";
     selectedExplorerPath = "";
     explorerBrowsePath = null;
     collapsedTreeFolders.clear();
+    explorerTree = [];
+    contextExplorerNode = null;
+    document.querySelector("#files-search").value = "";
+    Object.entries(editorViews).forEach(([language, view]) => view.dom.parentElement.classList.toggle("hidden", language !== "html"));
+    document.querySelectorAll(".tab").forEach(tab => tab.classList.toggle("active", tab.dataset.language === "html"));
+    document.querySelector("#file-label").textContent = corePaths.html;
+    document.querySelector("#file-label").title = corePaths.html;
     renderOpenFileTabs();
     Object.keys(files).forEach(language => {
       editorViews[language].dispatch({
@@ -514,7 +522,6 @@ function nextProjectId() {
 async function createProject() {
   if (!storageReady) {
     alert("Choose a storage folder first.");
-    document.querySelector("#projects-dialog").showModal();
     return;
   }
   await saveDraft();
