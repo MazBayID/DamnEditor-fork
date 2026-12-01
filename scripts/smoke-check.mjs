@@ -43,6 +43,7 @@ assert.ok(activity.includes('"list-directory" ->'), "Lazy folder expansion must 
 assert.ok(activity.includes('"search-tree" ->'), "File search must query the project tree on demand");
 assert.ok(!activity.includes("node.put(\"children\", listTree(entry"), "File listing must not recursively expand every folder");
 assert.ok(editor.includes('nativeRequest("list-directory"'), "Folder expansion must load its contents on demand");
+assert.ok(editor.includes('["list-tree", "list-directory", "search-tree", "list-projects"].includes(action) ? 60000'), "SAF metadata queries must have a suitable timeout");
 assert.ok(editor.includes('const action = query ? "search-tree" : "list-tree";'), "Search must query unloaded folders");
 assert.ok(editor.includes('if (document.querySelector("#files-dialog")?.open) refreshFileTree();'), "Project list refresh must not scan a closed file tree");
 assert.ok(css.includes(".project-dialog.storage-dialog"), "Project manager must use proportional responsive sizing");
