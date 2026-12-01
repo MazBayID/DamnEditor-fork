@@ -51,6 +51,8 @@ assert.ok(html.includes('class="project-manager-selection"'), "Project manager m
 assert.ok(editor.includes('select.value = activeProjectId;'), "Project manager must preserve the active project selection");
 assert.ok(editor.includes('option.textContent = "No projects yet — create one";'), "Empty project storage must have a usable empty state");
 assert.ok(editor.includes("let projectsLoaded = false;"), "Project list cache must start unloaded");
+assert.ok(editor.includes('localStorage.setItem(activeProjectKey, projectId)'), "Active project must be remembered between app launches");
+assert.ok(editor.includes('localStorage.getItem(activeProjectKey) || ""'), "Startup must restore the remembered project when it still exists");
 assert.ok(editor.includes("if (!projectsLoaded) await listProjects();"), "Opening Project Manager must reuse cached project metadata");
 assert.ok(editor.includes('document.querySelector("#refresh-projects").addEventListener'), "Project Manager must expose explicit refresh");
 assert.ok(!editor.includes('addEventListener("change", event => loadProject(event.target.value))'), "Project selection must not trigger duplicate automatic loads");
