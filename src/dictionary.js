@@ -303,7 +303,7 @@ export function mountDictionary({ getEditor }) {
       element("p", "dictionary-description", "Warna dari color picker. Pilih format untuk menyalin atau menyisipkan nilainya.")
     );
     const swatch = element("div", "dictionary-large-swatch");
-    swatch.style.backgroundColor = hex;
+    swatch.style.backgroundColor = getFormats(hex).rgba;
     swatch.append(element("span", "", hex.toUpperCase()));
     detail.append(swatch, element("h4", "dictionary-section-label", "Representasi warna"));
     const values = element("div", "dictionary-color-values");
