@@ -132,6 +132,18 @@ function renderOpenFileTabs() {
   const host = document.querySelector("#open-file-tabs");
   if (!host) return;
   host.innerHTML = "";
+  Object.entries(corePaths).forEach(([language, path]) => {
+    const item = document.createElement("div");
+    item.className = "open-file-tab" + (!activeFilePath && activeLanguage === language ? " active" : "");
+    const open = document.createElement("button");
+    open.type = "button";
+    open.className = "open-file-tab-name";
+    open.textContent = path;
+    open.title = path;
+    open.addEventListener("click", () => document.querySelector('[data-language="' + language + '"]').click());
+    item.append(open);
+    host.append(item);
+  });
   openFileTabs.forEach(tab => {
     const item = document.createElement("div");
     item.className = "open-file-tab" + (tab.path === activeFilePath ? " active" : "");
@@ -1253,6 +1265,17 @@ document.querySelector("#new-file").addEventListener("click", () => createExplor
 
 const workspace = document.querySelector("#workspace");
 const resizeHandle = document.querySelector("#resize-handle");
+const previewToggle = document.querySelector("#preview-toggle");
+function setPreviewMode(enabled) {
+  workspace.classList.toggle("preview-mode", enabled);
+  previewToggle.setAttribute("aria-pressed", String(enabled));
+  previewToggle.textContent = enabled ? "Editor" : "Preview";
+  if (enabled) renderPreview();
+  else editorViews[activeLanguage].focus();
+}
+previewToggle.addEventListener("click", () => {
+  setPreviewMode(!workspace.classList.contains("preview-mode"));
+});
 let dragging = false;
 resizeHandle.addEventListener("pointerdown", event => {
   dragging = true;
