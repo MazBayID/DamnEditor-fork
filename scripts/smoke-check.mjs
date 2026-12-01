@@ -35,6 +35,8 @@ assert.ok(activity.includes("Executors.newSingleThreadExecutor()"), "Storage I/O
 assert.ok(activity.includes("storageExecutor.execute { handleStorageMessage(request, replyProxy) }"), "Native storage requests must not block the UI thread");
 assert.ok(activity.includes("storageExecutor.shutdown()"), "Storage executor must be closed with the Activity");
 assert.ok(activity.includes("private fun listDirectory("), "File explorer must list one directory at a time");
+assert.ok(activity.includes("DocumentsContract.buildChildDocumentsUriUsingTree"), "Project metadata must use a direct SAF cursor instead of wrapping every child in DocumentFile");
+assert.ok(activity.includes("private fun listProjectIds("), "Project manager listing must use the optimized metadata query");
 assert.ok(activity.includes("private fun searchDirectory("), "Project search must be explicitly bounded");
 assert.ok(activity.includes("visited[0] >= 3000"), "Search traversal must be bounded");
 assert.ok(activity.includes('"list-directory" ->'), "Lazy folder expansion must have a native directory action");
