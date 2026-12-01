@@ -149,11 +149,12 @@ async function activateOpenFile(path) {
   const tab = openFileTabs.find(item => item.path === path);
   if (!tab) return;
   activeLanguage = tab.language; activeFilePath = tab.path;
+  explorerBrowsePath = tab.path; selectedExplorerPath = tab.path; expandExplorerAncestors(tab.path);
   editorViews[activeLanguage].dispatch({changes:{from:0,to:editorViews[activeLanguage].state.doc.length,insert:tab.content}});
   Object.entries(editorViews).forEach(([language,view])=>view.dom.parentElement.classList.toggle("hidden",language!==activeLanguage));
   document.querySelectorAll(".tab").forEach(item=>item.classList.toggle("active",item.dataset.language===activeLanguage));
   document.querySelector("#file-label").textContent=tab.path;document.querySelector("#file-label").title=tab.path;
-  renderOpenFileTabs(); renderExplorerBreadcrumb(); editorViews[activeLanguage].focus();
+  renderOpenFileTabs(); renderFileTree(); editorViews[activeLanguage].focus();
 }
 function languageForPath(path) { const ext=(path.split(".").pop()||"").toLowerCase(); return ext==="css"?"css":(["js","mjs","cjs","ts","jsx","tsx"].includes(ext)?"javascript":"html"); }
 let previewTimer;
@@ -201,64 +202,88 @@ function updateProjectTitle() {
   document.querySelector("#project-name").textContent = activeProjectId || "No project open";
 }
 let selectedExplorerPath = "";
+let explorerBrowsePath = null;
 let collapsedTreeFolders = new Set();
 let explorerTree = [];
 let contextExplorerNode = null;
 
+function fileIconForName(name) {
+  const extension = (name.split(".").pop() || "").toLowerCase();
+  const icons = { html: "🌐", htm: "🌐", css: "🎨", js: "JS", mjs: "JS", cjs: "JS", ts: "TS", jsx: "JS", tsx: "TS", json: "{}", md: "M↓", txt: "≡", xml: "◇", svg: "◇", png: "▧", jpg: "▧", jpeg: "▧", gif: "▧", webp: "▧", py: "PY", java: "J", kt: "K", c: "C", cpp: "C+", h: "H", hpp: "H+", sql: "DB", yaml: "Y", yml: "Y", toml: "T", sh: "⌘", zip: "ZIP" };
+  return icons[extension] || "·";
+}
+function expandExplorerAncestors(path, includeSelf = false) {
+  const parts = (path || "").split("/").filter(Boolean);
+  let current = "";
+  parts.slice(0, includeSelf ? parts.length : -1).forEach(part => {
+    current = current ? current + "/" + part : part;
+    collapsedTreeFolders.delete(current);
+  });
+}
 function renderExplorerBreadcrumb() {
   const host = document.querySelector("#files-breadcrumb");
   if (!host) return;
   host.innerHTML = "";
   const root = document.createElement("button");
-  root.type = "button"; root.textContent = activeProjectId || "Project";
+  root.type = "button";
+  root.textContent = activeProjectId || "Project";
+  root.setAttribute("aria-label", "Project root");
   root.addEventListener("click", () => {
+    explorerBrowsePath = "";
     selectedExplorerPath = "";
     collapsedTreeFolders.clear();
     renderFileTree();
   });
   host.append(root);
-  const parts = (activeFilePath || selectedExplorerPath).split("/").filter(Boolean);
+  const pathValue = explorerBrowsePath !== null ? explorerBrowsePath : (activeFilePath || selectedExplorerPath);
+  const parts = pathValue.split("/").filter(Boolean);
   let path = "";
-  parts.forEach((part, index) => {
-    const separator = document.createElement("span"); separator.textContent = "›"; separator.setAttribute("aria-hidden", "true"); host.append(separator);
+  parts.forEach(part => {
+    const separator = document.createElement("span");
+    separator.textContent = "›";
+    separator.setAttribute("aria-hidden", "true");
+    host.append(separator);
     path = path ? path + "/" + part : part;
     const current = path;
     const crumb = document.createElement("button");
-    crumb.type = "button"; crumb.textContent = part;
+    crumb.type = "button";
+    crumb.textContent = part;
     crumb.addEventListener("click", () => {
+      explorerBrowsePath = current;
       selectedExplorerPath = current;
-      collapsedTreeFolders.delete(current);
+      expandExplorerAncestors(current, true);
       renderFileTree();
+      [...document.querySelectorAll(".tree-row")].find(row => row.dataset.path === current)?.scrollIntoView({ block: "center", behavior: "smooth" });
     });
     host.append(crumb);
   });
 }
-
 function renderFileTree() {
   const host = document.querySelector("#file-tree");
   if (!host) return;
   host.innerHTML = "";
   const query = (document.querySelector("#files-search")?.value || "").trim().toLowerCase();
+  function hasMatch(node) {
+    if (node.name.toLowerCase().includes(query) || node.path.toLowerCase().includes(query)) return true;
+    return node.directory && (node.children || []).some(hasMatch);
+  }
   function render(nodes, parent) {
     nodes.forEach(node => {
-      const matches = !query || node.name.toLowerCase().includes(query) || node.path.toLowerCase().includes(query);
-      const childMatches = node.directory && (node.children || []).some(child => {
-        const walk = item => item.name.toLowerCase().includes(query) || item.path.toLowerCase().includes(query) || (item.children || []).some(walk);
-        return walk(child);
-      });
-      if (query && !matches && !childMatches) return;
+      if (query && !hasMatch(node)) return;
       const row = document.createElement("div");
       row.className = "tree-row" + (node.path === selectedExplorerPath ? " selected" : "");
       row.dataset.path = node.path;
+      const expanded = query || !collapsedTreeFolders.has(node.path);
       const entry = document.createElement("button");
       entry.type = "button";
       entry.className = "tree-item" + (node.path === activeFilePath ? " current-file" : "");
-      entry.textContent = node.directory
-        ? (query || !collapsedTreeFolders.has(node.path) ? "▾ " : "▸ ") + "▰ " + node.name
-        : fileIconForName(node.name) + " " + node.name;
+      entry.textContent = node.directory ? (expanded ? "▾ " : "▸ ") + "▰ " + node.name : fileIconForName(node.name) + " " + node.name;
       entry.title = node.path;
+      entry.setAttribute("aria-label", (node.directory ? "Folder " : "File ") + node.name);
+      if (node.directory) entry.setAttribute("aria-expanded", String(expanded));
       entry.addEventListener("click", async () => {
         selectedExplorerPath = node.path;
+        explorerBrowsePath = node.path;
         if (node.directory) {
           if (collapsedTreeFolders.has(node.path)) collapsedTreeFolders.delete(node.path);
           else collapsedTreeFolders.add(node.path);
@@ -271,18 +296,23 @@ function renderFileTree() {
         }
       });
       const menu = document.createElement("button");
-      menu.type = "button"; menu.className = "tree-more";
-      menu.textContent = "⋮"; menu.title = "More actions"; menu.setAttribute("aria-label", "Actions for " + node.name);
+      menu.type = "button";
+      menu.className = "tree-more";
+      menu.textContent = "⋮";
+      menu.title = "More actions";
+      menu.setAttribute("aria-label", "Actions for " + node.name);
       menu.addEventListener("click", event => {
         event.stopPropagation();
         contextExplorerNode = node;
         selectedExplorerPath = node.path;
+        explorerBrowsePath = node.path;
+        renderExplorerBreadcrumb();
         document.querySelector("#context-entry-name").textContent = node.name;
         document.querySelector("#file-context-dialog").showModal();
       });
       row.append(entry, menu);
       parent.append(row);
-      if (node.directory && node.children?.length && (query || !collapsedTreeFolders.has(node.path))) {
+      if (node.directory && node.children?.length && expanded) {
         const sub = document.createElement("div");
         sub.className = "tree-children";
         render(node.children, sub);
@@ -299,26 +329,56 @@ function renderFileTree() {
   }
   renderExplorerBreadcrumb();
 }
-
 async function refreshFileTree() {
   const host = document.querySelector("#file-tree");
   if (!host) return;
   if (!storageReady || !activeProjectId) {
     explorerTree = [];
+    document.querySelector("#file-explorer").hidden = true;
     host.textContent = "Connect storage and open a project.";
+    renderExplorerBreadcrumb();
     return;
   }
   try {
     const result = await nativeRequest("list-tree", { projectId: activeProjectId });
-    explorerTree = result.tree || [];
+    explorerTree = Array.isArray(result.tree) ? result.tree : [];
     document.querySelector("#file-explorer").hidden = false;
     document.querySelector("#files-project-title").textContent = activeProjectId;
     renderFileTree();
   } catch (error) {
+    explorerTree = [];
     host.textContent = error.message;
   }
 }
-
+function remapOpenFilePaths(oldPath, newPath) {
+  openFileTabs.forEach(tab => {
+    if (tab.path === oldPath || tab.path.startsWith(oldPath + "/")) tab.path = newPath + tab.path.slice(oldPath.length);
+  });
+  if (activeFilePath === oldPath || activeFilePath.startsWith(oldPath + "/")) {
+    activeFilePath = newPath + activeFilePath.slice(oldPath.length);
+    document.querySelector("#file-label").textContent = activeFilePath;
+    document.querySelector("#file-label").title = activeFilePath;
+  }
+  if (selectedExplorerPath === oldPath || selectedExplorerPath.startsWith(oldPath + "/")) selectedExplorerPath = newPath + selectedExplorerPath.slice(oldPath.length);
+  if (explorerBrowsePath === oldPath || explorerBrowsePath?.startsWith(oldPath + "/")) explorerBrowsePath = newPath + explorerBrowsePath.slice(oldPath.length);
+  renderOpenFileTabs();
+}
+function removeOpenFilePaths(path) {
+  const removedActive = activeFilePath === path || activeFilePath.startsWith(path + "/");
+  openFileTabs = openFileTabs.filter(tab => tab.path !== path && !tab.path.startsWith(path + "/"));
+  if (removedActive) {
+    activeFilePath = "";
+    activeLanguage = "html";
+    editorViews.html.dispatch({ changes: { from: 0, to: editorViews.html.state.doc.length, insert: coreFiles.html || "" } });
+    Object.entries(editorViews).forEach(([language, view]) => view.dom.parentElement.classList.toggle("hidden", language !== "html"));
+    document.querySelectorAll(".tab").forEach(tab => tab.classList.toggle("active", tab.dataset.language === "html"));
+    document.querySelector("#file-label").textContent = corePaths.html;
+    document.querySelector("#file-label").title = corePaths.html;
+  }
+  if (selectedExplorerPath === path || selectedExplorerPath.startsWith(path + "/")) selectedExplorerPath = "";
+  if (explorerBrowsePath === path || explorerBrowsePath?.startsWith(path + "/")) explorerBrowsePath = path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
+  renderOpenFileTabs();
+}
 async function runExplorerAction(action) {
   const node = contextExplorerNode;
   if (!node) return;
@@ -327,6 +387,8 @@ async function runExplorerAction(action) {
       const name = prompt("Nama baru:", node.name);
       if (!name || name === node.name) return;
       await nativeRequest(action, { projectId: activeProjectId, path: node.path, newName: name });
+      const parent = node.path.includes("/") ? node.path.slice(0, node.path.lastIndexOf("/")) : "";
+      remapOpenFilePaths(node.path, parent ? parent + "/" + name : name);
     } else if (action === "copy-entry" || action === "move-entry") {
       const name = prompt(action === "move-entry" ? "Nama item tujuan:" : "Nama salinan:", action === "move-entry" ? node.name : node.name + " copy");
       if (!name) return;
@@ -334,10 +396,13 @@ async function runExplorerAction(action) {
       const targetPath = prompt("Folder tujuan (kosong = root proyek):", parentDefault);
       if (targetPath === null) return;
       await nativeRequest(action, { projectId: activeProjectId, path: node.path, targetPath, targetName: name });
+      if (action === "move-entry") remapOpenFilePaths(node.path, targetPath ? targetPath + "/" + name : name);
     } else if (action === "delete-entry") {
       if (!confirm("Hapus " + node.path + "?")) return;
       await nativeRequest(action, { projectId: activeProjectId, path: node.path });
+      removeOpenFilePaths(node.path);
     }
+    contextExplorerNode = null;
     await refreshFileTree();
   } catch (error) { alert(error.message); }
 }
@@ -354,7 +419,7 @@ async function openProjectFile(path, size=0, mime="text/plain"){
   const language=languageForPath(path);
   openFileTabs.push({path,language,content:data.content||""});
   activeLanguage=language;activeFilePath=path;
-  renderExplorerBreadcrumb();
+  explorerBrowsePath=path;selectedExplorerPath=path;expandExplorerAncestors(path);
   editorViews[language].dispatch({changes:{from:0,to:editorViews[language].state.doc.length,insert:data.content||""}});
   document.querySelectorAll(".code-editor").forEach((el,i)=>el.classList.toggle("hidden",["html","css","javascript"][i]!==language));
   document.querySelectorAll(".tab").forEach(tab=>tab.classList.toggle("active",tab.dataset.language===language));
@@ -362,6 +427,7 @@ async function openProjectFile(path, size=0, mime="text/plain"){
   document.querySelector("#file-label").title=path;
   editorViews[language].focus();
   renderOpenFileTabs();
+  renderFileTree();
   setSaveStatus("Opened "+path);
 }
 function refreshProjectSelect() {
@@ -413,6 +479,9 @@ async function loadProject(projectId) {
     activeProjectId = projectId;
     openFileTabs = [];
     activeFilePath = "";
+    selectedExplorerPath = "";
+    explorerBrowsePath = null;
+    collapsedTreeFolders.clear();
     renderOpenFileTabs();
     Object.keys(files).forEach(language => {
       editorViews[language].dispatch({
@@ -1049,12 +1118,11 @@ filesDialog.addEventListener("click", event => { if (event.target === filesDialo
 document.querySelector("#files-refresh").addEventListener("click", refreshFileTree);
 document.querySelector("#files-locate").addEventListener("click", async () => {
   if (!activeFilePath) return;
-  const parts = activeFilePath.split("/").filter(Boolean);
-  let path = "";
-  parts.slice(0, -1).forEach(part => { path = path ? path + "/" + part : part; collapsedTreeFolders.delete(path); });
+  explorerBrowsePath = activeFilePath;
+  selectedExplorerPath = activeFilePath;
+  expandExplorerAncestors(activeFilePath);
   await refreshFileTree();
-  const target = [...document.querySelectorAll(".tree-row")].find(row => row.dataset.path === activeFilePath);
-  target?.scrollIntoView({ block: "center", behavior: "smooth" });
+  [...document.querySelectorAll(".tree-row")].find(row => row.dataset.path === activeFilePath)?.scrollIntoView({ block: "center", behavior: "smooth" });
 });
 document.querySelector("#files-search").addEventListener("input", renderFileTree);
 document.querySelector("#context-close").addEventListener("click", () => document.querySelector("#file-context-dialog").close());
@@ -1080,12 +1148,14 @@ async function createExplorerEntry(directory) {
   const name = prompt(directory ? "Nama folder:" : "Nama file (contoh app.js):");
   if (!name) return;
   let parent = "";
-  if (selectedExplorerPath) {
-    const selected = findExplorerNode(selectedExplorerPath, explorerTree);
-    parent = selected?.directory ? selected.path : selectedExplorerPath.includes("/") ? selectedExplorerPath.slice(0, selectedExplorerPath.lastIndexOf("/")) : "";
+  const selectedPath = selectedExplorerPath || explorerBrowsePath || "";
+  if (selectedPath) {
+    const selected = findExplorerNode(selectedPath, explorerTree);
+    parent = selected?.directory ? selected.path : selectedPath.includes("/") ? selectedPath.slice(0, selectedPath.lastIndexOf("/")) : "";
   }
   try {
     await nativeRequest("create-entry", { projectId: activeProjectId, parentPath: parent, name, directory });
+    if (parent) { explorerBrowsePath = parent; selectedExplorerPath = parent; expandExplorerAncestors(parent, true); }
     await refreshFileTree();
   } catch (error) { alert(error.message); }
 }
