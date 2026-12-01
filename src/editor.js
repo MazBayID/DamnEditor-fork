@@ -195,7 +195,7 @@ function importProject(file) {
       const data = JSON.parse(reader.result);
       if (data.format !== "damn-editor-project" || !validFiles(data.project?.files)) throw new Error("Invalid project file");
       const id = "p-" + Date.now().toString(36);
-      projects.push({ id, name: String(data.project.name || file.name.replace(/\\.damnproject\\.json$/i, "")), files: data.project.files, updatedAt: new Date().toISOString() });
+      projects.push({ id, name: String(data.project.name || file.name.replace(/\.damnproject\.json$/i, "")), files: data.project.files, updatedAt: new Date().toISOString() });
       loadProject(id);
     } catch (_) { alert("Cannot import: invalid DamnEditor project file."); }
   };
