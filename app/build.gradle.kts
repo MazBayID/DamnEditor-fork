@@ -20,13 +20,9 @@ android {
     }
 }
 
-val generatedAppIconRes = layout.buildDirectory.dir("generated/res/appIcon")
-
-android.sourceSets.getByName("main").res.srcDir(generatedAppIconRes)
-
 tasks.register<Copy>("prepareAppIcon") {
     from(rootProject.file("app_logo.webp"))
-    into(generatedAppIconRes.map { it.dir("drawable-nodpi") })
+    into(layout.projectDirectory.dir("src/main/res/drawable-nodpi"))
     rename { "app_logo.webp" }
 }
 
