@@ -33,8 +33,8 @@ DamnEditor is a mobile-first Android code editor for **HTML, CSS, and JavaScript
 | Component | Technology |
 | --- | --- |
 | Android application | Kotlin |
-| Android build plugin | Android Gradle Plugin 9.6.0 |
-| Build system | Gradle 9.8.2 |
+| Android build plugin | Android Gradle Plugin 9.3.0 |
+| Build system | Gradle 9.5.0 |
 | Kotlin Gradle plugin | 2.4.21 |
 | Android platform | API 36 (compile and target) |
 | Minimum Android version | API 26 |
@@ -66,10 +66,10 @@ The project uses Android Gradle Plugin's built-in Kotlin support. Toolchain vers
 - JDK 17
 - Android SDK Platform 36
 - Android SDK Build-Tools 36.0.0
-- Gradle 9.8.2
-- Android Gradle Plugin 9.6.0
+- Gradle 9.5.0
+- Android Gradle Plugin 9.3.0
 
-Open the repository as a Gradle project in Android Studio after installing the required Android SDK components. The GitHub Actions workflow bundles CodeMirror using Node.js/npm, then builds a debug APK using Gradle 9.8.2. A Gradle wrapper will be added later.
+Open the repository as a Gradle project in Android Studio after installing the required Android SDK components. The GitHub Actions workflow bundles CodeMirror using Node.js/npm, then builds a debug APK using Gradle 9.5.0. A Gradle wrapper will be added later.
 
 ## Design principles
 
