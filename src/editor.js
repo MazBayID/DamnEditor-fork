@@ -705,13 +705,13 @@ function renderPreview() {
   if (cssCode) {
     const style = previewDocument.createElement("style");
     style.dataset.damnEditorInjected = "css";
-    style.textContent = cssCode.replace(/<\\/style/gi, "<\\\\/style");
+    style.textContent = cssCode.replace(/<\/style/gi, "<\\/style");
     previewDocument.head.append(style);
   }
   if (jsCode) {
     const script = previewDocument.createElement("script");
     script.dataset.damnEditorInjected = "javascript";
-    script.textContent = jsCode.replace(/<\\/script/gi, "<\\\\/script");
+    script.textContent = jsCode.replace(/<\/script/gi, "<\\/script");
     previewDocument.body.append(script);
   }
   const doctypeNode = previewDocument.doctype;
