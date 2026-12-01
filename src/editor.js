@@ -41,16 +41,28 @@ button { padding: 10px 14px; border: 0; border-radius: 9px; background: #38bdf8;
 });`
 };
 
-const storageKey = "damneditor:draft:v1";
+const projectsKey = "damneditor:projects:v1";
+const activeProjectKey = "damneditor:active-project:v1";
 const defaults = initialCode;
+const emptyFiles = { html: "<!doctype html>\\n<html>\\n<head><meta charset=\\"utf-8\\"><meta name=\\"viewport\\" content=\\"width=device-width, initial-scale=1\\"><title>New project</title></head>\\n<body>\\n  <h1>Hello, world!</h1>\\n</body>\\n</html>", css: "", javascript: "" };
+let projects = [];
+let activeProjectId = "default";
 let restored = defaults;
+function validFiles(files) {
+  return files && typeof files.html === "string" && typeof files.css === "string" && typeof files.javascript === "string";
+}
 try {
-  const saved = JSON.parse(localStorage.getItem(storageKey) || "null");
-  if (saved && saved.files && typeof saved.files.html === "string" &&
-      typeof saved.files.css === "string" && typeof saved.files.javascript === "string") {
-    restored = saved.files;
-  }
-} catch (_) {}
+  projects = JSON.parse(localStorage.getItem(projectsKey) || "[]");
+  if (!Array.isArray(projects)) projects = [];
+} catch (_) { projects = []; }
+if (!projects.length) {
+  let draft = null;
+  try { draft = JSON.parse(localStorage.getItem("damneditor:draft:v1") || "null"); } catch (_) {}
+  projects = [{ id: "default", name: "Untitled project", files: validFiles(draft?.files) ? draft.files : defaults, updatedAt: new Date().toISOString() }];
+}
+try { activeProjectId = localStorage.getItem(activeProjectKey) || projects[0].id; } catch (_) {}
+if (!projects.some(p => p.id === activeProjectId)) activeProjectId = projects[0].id;
+restored = projects.find(p => p.id === activeProjectId)?.files || defaults;
 
 const langExtensions = { html: html(), css: css(), javascript: javascript() };
 const editorTheme = EditorView.theme({
@@ -89,21 +101,96 @@ function setSaveStatus(message, isError = false) {
   status.textContent = message;
   status.classList.toggle("error", isError);
 }
-function saveDraft() {
+function currentFiles() {
+  return { html: activeCode("html"), css: activeCode("css"), javascript: activeCode("javascript") };
+}
+function persistProjects() {
   try {
-    localStorage.setItem(storageKey, JSON.stringify({
-      version: 1,
-      updatedAt: new Date().toISOString(),
-      files: {
-        html: activeCode("html"),
-        css: activeCode("css"),
-        javascript: activeCode("javascript")
-      }
-    }));
+    localStorage.setItem(projectsKey, JSON.stringify(projects));
+    localStorage.setItem(activeProjectKey, activeProjectId);
     setSaveStatus("Saved locally");
-  } catch (error) {
-    setSaveStatus("Storage unavailable", true);
-  }
+  } catch (_) { setSaveStatus("Storage unavailable", true); }
+}
+function saveDraft() {
+  const project = projects.find(item => item.id === activeProjectId);
+  if (!project) return;
+  project.files = currentFiles();
+  project.updatedAt = new Date().toISOString();
+  persistProjects();
+}
+function refreshProjectSelect() {
+  const select = document.querySelector("#project-select");
+  select.innerHTML = "";
+  projects.forEach(project => {
+    const option = document.createElement("option");
+    option.value = project.id;
+    option.textContent = project.name;
+    select.append(option);
+  });
+  select.value = activeProjectId;
+}
+function loadProject(projectId) {
+  const project = projects.find(item => item.id === projectId);
+  if (!project || !validFiles(project.files)) return;
+  activeProjectId = projectId;
+  Object.keys(project.files).forEach(language => {
+    editorViews[language].dispatch({ changes: { from: 0, to: editorViews[language].state.doc.length, insert: project.files[language] } });
+  });
+  document.querySelector("#project-name").textContent = project.name;
+  refreshProjectSelect();
+  persistProjects();
+  renderPreview();
+  setSaveStatus("Project opened");
+}
+function createProject() {
+  const name = prompt("Project name:", "New project");
+  if (!name || !name.trim()) return;
+  const id = "p-" + Date.now().toString(36);
+  projects.push({ id, name: name.trim(), files: { ...emptyFiles }, updatedAt: new Date().toISOString() });
+  loadProject(id);
+}
+function renameProject() {
+  const project = projects.find(item => item.id === activeProjectId);
+  if (!project) return;
+  const name = prompt("Rename project:", project.name);
+  if (!name || !name.trim()) return;
+  project.name = name.trim();
+  document.querySelector("#project-name").textContent = project.name;
+  persistProjects();
+  refreshProjectSelect();
+}
+function deleteProject() {
+  if (projects.length <= 1) { alert("Keep at least one project."); return; }
+  const project = projects.find(item => item.id === activeProjectId);
+  if (!project || !confirm("Delete project \\"" + project.name + "\\\"?")) return;
+  projects = projects.filter(item => item.id !== activeProjectId);
+  loadProject(projects[0].id);
+}
+function exportProject() {
+  saveDraft();
+  const project = projects.find(item => item.id === activeProjectId);
+  if (!project) return;
+  const blob = new Blob([JSON.stringify({ format: "damn-editor-project", version: 1, project }, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = project.name.replace(/[^a-z0-9-_]/gi, "_") + ".damnproject.json";
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+function importProject(file) {
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const data = JSON.parse(reader.result);
+      if (data.format !== "damn-editor-project" || !validFiles(data.project?.files)) throw new Error("Invalid project file");
+      const id = "p-" + Date.now().toString(36);
+      projects.push({ id, name: String(data.project.name || file.name.replace(/\\.damnproject\\.json$/i, "")), files: data.project.files, updatedAt: new Date().toISOString() });
+      loadProject(id);
+    } catch (_) { alert("Cannot import: invalid DamnEditor project file."); }
+  };
+  reader.readAsText(file);
 }
 function scheduleSave() {
   setSaveStatus("Unsaved changes");
@@ -136,6 +223,19 @@ document.querySelectorAll(".tab").forEach(tab => tab.addEventListener("click", (
 }));
 
 document.querySelector("#run-button").addEventListener("click", renderPreview);
+document.querySelector("#projects-button").addEventListener("click", () => document.querySelector("#projects-dialog").showModal());
+document.querySelector("#close-projects").addEventListener("click", () => document.querySelector("#projects-dialog").close());
+document.querySelector("#project-select").addEventListener("change", event => loadProject(event.target.value));
+document.querySelector("#new-project").addEventListener("click", createProject);
+document.querySelector("#rename-project").addEventListener("click", renameProject);
+document.querySelector("#delete-project").addEventListener("click", deleteProject);
+document.querySelector("#export-project").addEventListener("click", exportProject);
+document.querySelector("#import-project").addEventListener("click", () => document.querySelector("#project-file").click());
+document.querySelector("#project-file").addEventListener("change", event => {
+  importProject(event.target.files[0]);
+  event.target.value = "";
+});
+
 
 const workspace = document.querySelector("#workspace");
 const resizeHandle = document.querySelector("#resize-handle");
