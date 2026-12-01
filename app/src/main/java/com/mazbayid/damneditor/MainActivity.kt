@@ -45,10 +45,11 @@ class MainActivity : Activity() {
             val requestId = pendingFolderRequestId
             pendingFolderReply = null
             pendingFolderRequestId = null
-            val uri = data?.data
-            if (resultCode == Activity.RESULT_OK && uri != null && reply != null) {
+            val resultData = data
+            val uri = resultData?.data
+            if (resultCode == Activity.RESULT_OK && resultData != null && uri != null && reply != null) {
                 try {
-                    val flags = data.flags and (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+                    val flags = resultData.flags and (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
                     contentResolver.takePersistableUriPermission(uri, flags)
                     prefs.edit().putString(treeUriKey, uri.toString()).apply()
                     replyProject(reply, requestId, true, JSONObject().put("treeUri", uri.toString()))
