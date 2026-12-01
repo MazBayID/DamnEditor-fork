@@ -180,10 +180,10 @@ export function mountDictionary({ getEditor }) {
     customColor = false;
     const hex = namedColors[name];
     picker.value = hex;
-    colorValue.value = hex;
-    colorPreview.style.backgroundColor = hex;
     const formats = getFormats(hex);
     const format = formatSelect.value;
+    colorValue.value = formats[format];
+    colorPreview.style.backgroundColor = formats.rgba;
     detail.replaceChildren();
     detail.append(element("div", "dictionary-detail-category", "CSS · Named color"));
     detail.append(element("h3", "dictionary-detail-title", name));
