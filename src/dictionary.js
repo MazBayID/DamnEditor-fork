@@ -201,12 +201,6 @@ export function mountDictionary({ getEditor }) {
       values.append(row);
     }
     detail.append(values);
-    const selected = element("div", "dictionary-selected-format");
-    selected.append(element("span", "", "Format untuk disisipkan"));
-    const output = element("code", "", formats[format]);
-    selected.append(output);
-    selected.append(actionButton("Sisipkan", insert, formats[format], "primary"));
-    detail.append(selected);
   }
 
   function renderColorTools() {
@@ -312,7 +306,7 @@ export function mountDictionary({ getEditor }) {
     detail.replaceChildren(
       element("div", "dictionary-detail-category", "CSS · Custom color"),
       element("h3", "dictionary-detail-title", "Warna pilihan"),
-      element("p", "dictionary-description", "Warna dari color picker. Pilih format untuk menyalin atau menyisipkan nilainya.")
+      element("p", "dictionary-description", "Warna dari color picker. Pilih format untuk menyalin nilainya.")
     );
     const swatch = element("div", "dictionary-large-swatch");
     swatch.style.backgroundColor = getFormats(hex).rgba;
@@ -325,10 +319,6 @@ export function mountDictionary({ getEditor }) {
       values.append(row);
     }
     detail.append(values);
-    const selected = element("div", "dictionary-selected-format");
-    selected.append(element("span", "", "Format untuk disisipkan"), element("code", "", formats[formatSelect.value]));
-    selected.append(actionButton("Sisipkan", insert, formats[formatSelect.value], "primary"));
-    detail.append(selected);
   }
 
   opacityRange.addEventListener("input", () => {
@@ -349,12 +339,6 @@ export function mountDictionary({ getEditor }) {
   formatSelect.addEventListener("change", () => {
     const value = getFormats(picker.value)[formatSelect.value];
     colorValue.value = value;
-    const selected = detail.querySelector(".dictionary-selected-format code");
-    if (selected) selected.textContent = value;
-    const insertButton = detail.querySelector(".dictionary-selected-format .dictionary-action.primary");
-    if (insertButton) {
-      insertButton.replaceWith(actionButton("Sisipkan", insert, value, "primary"));
-    }
   });
   colorValue.addEventListener("click", () => colorValue.select());
   colorValue.addEventListener("keydown", event => {
