@@ -6,14 +6,14 @@
   font-synthesis: none;
 }
 * { box-sizing: border-box; }
-body { margin: 0; height: 100dvh; overflow: hidden; }
+body { margin: 0; height: 100%; min-height: 100dvh; overflow: hidden; }
 button { font: inherit; }
 .topbar { height: 54px; display: flex; align-items: center; gap: 12px; padding: 0 14px; border-bottom: 1px solid #202a40; background: #10182b; }
 .brand { display: flex; align-items: center; gap: 9px; font-weight: 700; font-size: 14px; white-space: nowrap; }
 .brand-mark { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; background: #38bdf8; color: #082f49; font-weight: 900; }
 .project-name { margin-left: auto; color: #94a3b8; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-.workspace { height: calc(100dvh - 54px); display: grid; grid-template-rows: minmax(180px, 1fr) 7px minmax(150px, .8fr); }
+.workspace { height: calc(100dvh - 54px); min-height: 0; display: grid; grid-template-rows: minmax(150px, 1fr) 7px minmax(120px, .8fr); }
 .editor-panel, .preview-panel { min-height: 0; display: flex; flex-direction: column; background: #0d1425; }
 .panel-heading { height: 34px; flex: 0 0 34px; display: flex; align-items: center; justify-content: space-between; padding: 0 13px; color: #94a3b8; font-size: 10px; font-weight: 800; letter-spacing: .14em; }
 .file-label { color: #64748b; letter-spacing: 0; font-weight: 500; text-transform: none; }
@@ -66,3 +66,25 @@ iframe { flex: 1; width: 100%; min-height: 0; border: 0; background: white; }
 .dictionary-entry p { margin:0; color:#aab7ca; font-size:11px; line-height:1.5; }
 .dictionary-empty { color:#8492aa; text-align:center; padding:22px 8px; font-size:12px; }
 @media(max-width:420px) { .project-name { display:none; } .toolbar-button { padding:6px; font-size:10px; } .dictionary-button { padding:6px 7px; } }
+
+/* Portrait phone layout: keep the toolbar compact and both work areas shrink-safe. */
+@media (max-width: 600px) {
+  .topbar { gap: 6px; padding: 0 8px; }
+  .brand { gap: 6px; font-size: 12px; }
+  .brand-mark { width: 24px; height: 24px; }
+  .project-name { display: none; }
+  .toolbar-button { padding: 6px 7px; font-size: 10px; }
+  .workspace { height: calc(100dvh - 54px); grid-template-rows: minmax(150px, 1fr) 8px minmax(120px, .8fr); }
+  .resize-handle { cursor: row-resize; }
+  .panel-heading { padding-inline: 10px; }
+  .tabs { padding-inline: 6px; }
+  .tab { padding: 9px 10px; }
+  .cm-scroller { overscroll-behavior: contain; }
+  .dictionary-dialog { width: calc(100vw - 20px); max-width: none; max-height: calc(100dvh - 24px); padding: 13px; }
+  .dictionary-list { max-height: calc(100dvh - 230px); }
+}
+@media (max-height: 620px) and (max-width: 759px) {
+  .workspace { grid-template-rows: minmax(110px, 1fr) 8px minmax(90px, .8fr); }
+  .dictionary-dialog { max-height: calc(100dvh - 16px); }
+  .dictionary-list { max-height: calc(100dvh - 190px); }
+}
