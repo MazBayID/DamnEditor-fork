@@ -14,8 +14,10 @@ The first clean application milestone establishes:
 - A searchable Indonesian learning dictionary for HTML, CSS, JavaScript, and CSS colors.
 - A CSS color reference with 148 named colors, HEX/RGB/RGBA/HSL/HSLA output, opacity control, preview, and copy actions. Color values are not inserted into the editor; the separate HTML/CSS/JavaScript dictionary retains its example-insertion action. 
 - An initial internal project file explorer: list existing project files, create root-level files, open HTML/CSS/JS documents, and keep recovery drafts per file. CodeMirror switches syntax mode by extension.
+- Project-aware HTML preview: relative CSS, JavaScript, images, and other project resources are served from an isolated preview origin; standalone CSS/JS files have a basic demonstration preview.
+- Preview console/runtime diagnostics are injected into project HTML responses and standalone preview wrappers. The native bridge remains restricted to the editor origin.
 
-The current storage adapter is intentionally an internal prototype. SAF-backed external projects, project/file navigation, relative asset loading, CSS/JavaScript separation, durable queued-save recovery, and the remaining project/file management and preview resource features remain later milestones. They are not marked complete. The dictionary is a learning/reference feature and is not an autocomplete replacement.
+The current storage adapter is intentionally an internal prototype. SAF-backed external projects, full project/file management, preview viewport controls, richer Android coding ergonomics, and comprehensive device testing remain later milestones. They are not marked complete. The dictionary is a learning/reference feature and is not an autocomplete replacement.
 
 ## Build
 
