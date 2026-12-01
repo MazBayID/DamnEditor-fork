@@ -18,24 +18,20 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+
+    sourceSets {
+        getByName("main").res.srcDir(layout.buildDirectory.dir("generated/damnEditorRes"))
+    }
 }
 
 dependencies {
     implementation("androidx.webkit:webkit:1.14.0")
 }
 
-val copyDamnEditorIcon by tasks.registering(Copy::class) {
-    from(rootProject.file("app_logo.webp"))
-    into(layout.buildDirectory.dir("generated/damnEditorIcon"))
-    rename { "app_logo.webp" }
-}
-
-android.sourceSets["main"].res.srcDir(layout.buildDirectory.dir("generated/damnEditorRes"))
-
 tasks.register<Copy>("prepareDamnEditorIcon") {
-    dependsOn(copyDamnEditorIcon)
-    from(copyDamnEditorIcon)
+    from(rootProject.file("app_logo.webp"))
     into(layout.buildDirectory.dir("generated/damnEditorRes/drawable-nodpi"))
+    rename { "app_logo.webp" }
 }
 
 tasks.named("preBuild").configure {
