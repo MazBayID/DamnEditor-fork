@@ -17,16 +17,16 @@ import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewClientCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
-import java.io.FileNotFoundException
+import java.io.FileNotFoundException\nimport java.io.ByteArrayOutputStream\nimport java.util.zip.ZipEntry\nimport java.util.zip.ZipOutputStream\nimport java.util.zip.ZipInputStream
 
 class MainActivity : Activity() {
     private lateinit var webView: WebView
     private var fileChooserCallback: ValueCallback<Array<Uri>>? = null
-    private var pendingExportContent: String? = null
+    private var pendingExportContent: String? = null\n    private var pendingExportBytes: ByteArray? = null\n    private var pendingImportReply: JavaScriptReplyProxy? = null\n    private var pendingImportRequestId: String? = null
     private var pendingFolderReply: JavaScriptReplyProxy? = null
     private var pendingFolderRequestId: String? = null
     private val fileChooserRequestCode = 1001
-    private val exportRequestCode = 1002
+    private val exportRequestCode = 1002\n    private val importRequestCode = 1004
     private val folderRequestCode = 1003
     private val appOrigin = "https://appassets.androidplatform.net"
     private val prefs by lazy { getSharedPreferences("damn-editor-storage", MODE_PRIVATE) }
@@ -61,13 +61,58 @@ class MainActivity : Activity() {
             }
             return
         }
+        if (requestCode == importRequestCode) {
+            val reply = pendingImportReply
+            val id = pendingImportRequestId
+            pendingImportReply = null
+            pendingImportRequestId = null
+            if (resultCode != Activity.RESULT_OK || data?.data == null) {
+                if (reply != null) replyProject(reply, id, false, error = "Import dibatalkan.")
+                return
+            }
+            try {
+                val root = projectRoot() ?: throw IllegalStateException("Folder proyek belum dipilih.")
+                val targetId = nextAvailableProjectId(root) ?: throw IllegalStateException("Slot proyek sudah penuh.")
+                val target = root.createDirectory(targetId) ?: throw IllegalStateException("Gagal membuat proyek.")
+                contentResolver.openInputStream(data.data!!)?.use { input ->
+                    ZipInputStream(input).use { zip ->
+                        var entry: ZipEntry?; var count=0; var total=0L
+                        while (zip.nextEntry.also { entry=it } != null) {
+                            val item=entry!!
+                            count++; require(count<=1500) { "ZIP berisi terlalu banyak item." }
+                            val raw=item.name.replace('\\\\','/')
+                            require(!raw.startsWith("/") && raw.split('/').none { it==".." || it.isBlank() && !raw.endsWith("/") }) { "ZIP memiliki path tidak aman." }
+                            if(item.isDirectory) ensureDirectoryPath(target,raw.trimEnd('/'))
+                            else {
+                                val parts=raw.split('/')
+                                require(parts.none { it.isBlank() || it=="." || it==".." }) { "Nama file ZIP tidak valid." }
+                                val parentPath=parts.dropLast(1).joinToString("/")
+                                val parent=if(parentPath.isBlank()) target else ensureDirectoryPath(target,parentPath)
+                                val file=parent.createFile("application/octet-stream",parts.last()) ?: throw IllegalStateException("Gagal membuat file di ZIP.")
+                                contentResolver.openOutputStream(file.uri)?.use { output ->
+                                    val buffer=ByteArray(8192);var read:Int
+                                    while(zip.read(buffer).also { read=it }!=-1) { total+=read;require(total<=25L*1024*1024) { "ZIP terlalu besar (maksimum 25 MB)." };output.write(buffer,0,read) }
+                                } ?: throw IllegalStateException("Tidak dapat menulis file.")
+                            }
+                            zip.closeEntry()
+                        }
+                    }
+                } ?: throw IllegalStateException("File ZIP tidak dapat dibaca.")
+                if(reply!=null) replyProject(reply,id,true,JSONObject().put("projectId",targetId))
+                Toast.makeText(this,"Project imported: $targetId",Toast.LENGTH_SHORT).show()
+            } catch(error:Exception) {
+                if(reply!=null) replyProject(reply,id,false,error=error.message ?: "Import ZIP gagal.")
+                Toast.makeText(this,"Import ZIP gagal",Toast.LENGTH_LONG).show()
+            }
+            return
+        }
         if (requestCode == exportRequestCode) {
             val content = pendingExportContent
             pendingExportContent = null
             if (resultCode != Activity.RESULT_OK || data?.data == null || content == null) return
             try {
                 contentResolver.openOutputStream(data.data!!)?.use { output ->
-                    output.write(content.toByteArray(Charsets.UTF_8))
+                    if(bytes!=null) output.write(bytes) else output.write(content!!.toByteArray(Charsets.UTF_8))
                 } ?: throw IllegalStateException("Unable to open destination")
                 Toast.makeText(this, "Project backup exported", Toast.LENGTH_SHORT).show()
             } catch (_: Exception) {
@@ -172,6 +217,42 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun nextAvailableProjectId(root: DocumentFile): String? {
+        for(number in 1..99) { val id="project-"+number.toString().padStart(2,'0'); if(root.findFile(id)==null)return id }
+        return null
+    }
+
+    private fun ensureDirectoryPath(root: DocumentFile, relative: String): DocumentFile {
+        var current=root
+        relative.split('/').forEach { name ->
+            require(name.isNotBlank() && name!="." && name!="..") { "Path ZIP tidak aman." }
+            current=current.findFile(name) ?: current.createDirectory(name) ?: throw IllegalStateException("Gagal membuat folder.")
+            require(current.isDirectory) { "Path ZIP bertabrakan dengan file." }
+        }
+        return current
+    }
+
+    private fun zipProject(project: DocumentFile): ByteArray {
+        val output=ByteArrayOutputStream()
+        ZipOutputStream(output).use { zip ->
+            fun add(folder:DocumentFile,prefix:String) {
+                folder.listFiles().forEach { entry ->
+                    val name=entry.name ?: return@forEach
+                    val path=if(prefix.isBlank())name else "$prefix/$name"
+                    if(entry.isDirectory) { zip.putNextEntry(ZipEntry("$path/"));zip.closeEntry();add(entry,path) }
+                    else {
+                        zip.putNextEntry(ZipEntry(path))
+                        contentResolver.openInputStream(entry.uri)?.use { it.copyTo(zip) } ?: throw IllegalStateException("File tidak terbaca: $path")
+                        zip.closeEntry()
+                    }
+                }
+            }
+            add(project,"")
+        }
+        require(output.size()<=25*1024*1024) { "Project ZIP melebihi 25 MB." }
+        return output.toByteArray()
+    }
+
     private fun handleStorageMessage(request: JSONObject, reply: JavaScriptReplyProxy) {
         val id = request.optString("id")
         val action = request.optString("action")
@@ -194,6 +275,27 @@ class MainActivity : Activity() {
             }
             val root = projectRoot() ?: throw IllegalStateException("Pilih folder penyimpanan DamnEditor terlebih dahulu.")
             when (action) {
+                "export-zip" -> {
+                    val project=requireProject(root,request.optString("projectId"))
+                    val bytes=zipProject(project)
+                    pendingExportBytes=bytes
+                    val intent=Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                        addCategory(Intent.CATEGORY_OPENABLE);type="application/zip"
+                        putExtra(Intent.EXTRA_TITLE,(project.name ?: "project")+"-backup.zip")
+                    }
+                    startActivityForResult(intent,exportRequestCode)
+                    replyProject(reply,id,true,JSONObject().put("bytes",bytes.size))
+                }
+                "import-zip" -> {
+                    if(pendingImportReply!=null)throw IllegalStateException("Picker import sedang terbuka.")
+                    pendingImportReply=reply;pendingImportRequestId=id
+                    val intent=Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                        addCategory(Intent.CATEGORY_OPENABLE);type="application/zip"
+                        putExtra(Intent.EXTRA_MIME_TYPES,arrayOf("application/zip","application/x-zip-compressed"))
+                    }
+                    startActivityForResult(intent,importRequestCode)
+                    return
+                }
                 "list-tree" -> {
                     val project = requireProject(root, request.optString("projectId"))
                     replyProject(reply, id, true, JSONObject().put("tree", listTree(project)))
