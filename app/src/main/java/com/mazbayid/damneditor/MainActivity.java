@@ -69,6 +69,15 @@ public final class MainActivity extends Activity {
 
         webView.setWebViewClient(new WebViewClient() {
             @Override
+            public boolean shouldOverrideUrlLoading(WebView view, android.webkit.WebResourceRequest request) {
+                if (!request.isForMainFrame()
+                        && "appassets.androidplatform.net".equals(request.getUrl().getHost())) {
+                    return true;
+                }
+                return false;
+            }
+
+            @Override
             public android.webkit.WebResourceResponse shouldInterceptRequest(
                     WebView view, android.webkit.WebResourceRequest request) {
                 WebResourceResponse projectResponse = projectAssetLoader.shouldInterceptRequest(request.getUrl());
