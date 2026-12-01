@@ -12,10 +12,10 @@ DamnEditor is a mobile-first Android code editor for **HTML, CSS, and JavaScript
 - [x] Initial HTML, CSS, and JavaScript workspace.
 - [x] Live preview with a manual Run action and debounced updates.
 - [x] Resizable editor and preview panels.
-- [ ] Replace the temporary textareas with CodeMirror 6.
+- [x] CodeMirror 6 editors for HTML, CSS, and JavaScript (bundled locally for offline use).
 - [ ] Local project and file management.
 - [ ] Import and export project files.
-- [ ] Automated build and release workflow.
+- [x] GitHub Actions debug APK build workflow (currently being verified).
 
 </details>
 
@@ -40,7 +40,7 @@ DamnEditor is a mobile-first Android code editor for **HTML, CSS, and JavaScript
 | Minimum Android version | API 26 |
 | Web rendering | Android WebView |
 | WebView support APIs | AndroidX WebKit 1.18.0 |
-| Code editor (next integration) | CodeMirror 6 |
+| Code editor | CodeMirror 6 |\n| Editor bundling | esbuild + npm |
 
 The project uses Android Gradle Plugin's built-in Kotlin support. Toolchain versions are pinned rather than using dynamic version selectors.
 
@@ -57,7 +57,7 @@ The project uses Android Gradle Plugin's built-in Kotlin support. Toolchain vers
 │       ├── java/com/mazbayid/damneditor/
 │       │   └── MainActivity.kt
 │       └── AndroidManifest.xml
-├── docs/
+├── src/\n│   └── editor.js\n├── package.json\n├── docs/
 └── settings.gradle.kts
 ```
 
@@ -69,7 +69,7 @@ The project uses Android Gradle Plugin's built-in Kotlin support. Toolchain vers
 - Gradle 9.8.2
 - Android Gradle Plugin 9.6.0
 
-Open the repository as a Gradle project in Android Studio after installing the required Android SDK components. The Gradle wrapper setup will be added with the project build automation.
+Open the repository as a Gradle project in Android Studio after installing the required Android SDK components. The GitHub Actions workflow bundles CodeMirror using Node.js/npm, then builds a debug APK using Gradle 9.8.2. A Gradle wrapper will be added later.
 
 ## Design principles
 
