@@ -159,3 +159,15 @@ body[data-theme="light"] .tree-row{border-color:#e2e8f0}
 body[data-theme="light"] .tree-item.selected{background:#dbeafe;color:#1d4ed8}
 body[data-theme="light"] .tree-actions button,body[data-theme="light"] .explorer-heading button{background:#f1f5f9;color:#334155;border-color:#cbd5e1}
 body[data-theme="light"] .resize-handle{background:#cbd5e1}
+
+/* Multi-file editor tabs */
+.open-file-tabs{display:flex;gap:4px;min-height:32px;max-height:36px;overflow-x:auto;overflow-y:hidden;padding:3px 6px;background:#0a1120;border-bottom:1px solid #202a40}
+.open-file-tabs:empty{display:none}
+.open-file-tab{display:flex;align-items:center;max-width:180px;flex:0 0 auto;border:1px solid #26344d;border-radius:6px;background:#111b2d}
+.open-file-tab.active{border-color:#38bdf8;background:#172b42}
+.open-file-tab-name{max-width:145px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:0;background:transparent;color:#aab7ca;padding:5px 8px;font-size:10px}
+.open-file-tab.active .open-file-tab-name{color:#7dd3fc}
+.open-file-tab-close{border:0;background:transparent;color:#71839c;padding:3px 7px;font-size:14px}
+body[data-theme="light"] .open-file-tabs{background:#e2e8f0;border-color:#cbd5e1}
+body[data-theme="light"] .open-file-tab{background:#f8fafc;border-color:#cbd5e1}
+body[data-theme="light"] .open-file-tab.active{background:#dbeafe;border-color:#60a5fa}
