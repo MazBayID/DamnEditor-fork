@@ -22,6 +22,10 @@
     <button id="choose-storage-folder" class="storage-primary" type="button">Choose storage folder</button>
     <label class="storage-label" for="project-select">Projects</label>
     <select id="project-select" aria-label="Select project"></select>
+    <section class="file-explorer" id="file-explorer" hidden>
+      <div class="explorer-heading"><strong>PROJECT FILES</strong><div><button id="new-folder" type="button">+ Folder</button><button id="new-file" type="button">+ File</button></div></div>
+      <div id="file-tree" class="file-tree"></div>
+    </section>
     <div class="project-actions">
       <button id="open-project" type="button">Open</button>
       <button id="duplicate-project" type="button">Duplicate</button>
