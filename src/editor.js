@@ -179,10 +179,13 @@ function nativeRequest(action, payload = {}) {
   if (!window.DamnEditorNative?.postMessage) return Promise.reject(new Error("Native storage bridge is unavailable."));
   const id = "req-" + (++nativeRequestId);
   return new Promise((resolve, reject) => {
+    const timeoutMs = action === "choose-folder" ? 300000
+      : ["import-zip", "export-zip", "copy-entry", "move-entry"].includes(action) ? 180000
+      : action === "list-tree" ? 60000 : 20000;
     const timeout = setTimeout(() => {
       nativePending.delete(id);
       reject(new Error("Storage request timed out."));
-    }, action === "import-zip" ? 180000 : 20000);;
+    }, timeoutMs);
     nativePending.set(id, { resolve, reject, timeout });
     window.DamnEditorNative.postMessage(JSON.stringify({ type: "storage", id, action, ...payload }));
   });
