@@ -12,7 +12,7 @@ import android.widget.Toast
 import org.json.JSONObject
 import org.json.JSONArray
 import androidx.documentfile.provider.DocumentFile
-import androidx.webkit.WebMessageReplyProxy
+import androidx.webkit.JavaScriptReplyProxy
 import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewClientCompat
 import androidx.webkit.WebViewCompat
@@ -23,7 +23,7 @@ class MainActivity : Activity() {
     private lateinit var webView: WebView
     private var fileChooserCallback: ValueCallback<Array<Uri>>? = null
     private var pendingExportContent: String? = null
-    private var pendingFolderReply: WebMessageReplyProxy? = null
+    private var pendingFolderReply: JavaScriptReplyProxy? = null
     private var pendingFolderRequestId: String? = null
     private val fileChooserRequestCode = 1001
     private val exportRequestCode = 1002
