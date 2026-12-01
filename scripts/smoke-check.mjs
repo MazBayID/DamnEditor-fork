@@ -87,3 +87,6 @@ assert.ok(activity.includes("mimeTypeForFileName(name, source.type)"), "File cop
 assert.ok(editor.includes("Collapse folder") && editor.includes("Open folder "), "Folder expansion and navigation must be separate actions");
 assert.ok(editor.includes('slice(-2).join("/")'), "Duplicate basenames must be distinguishable in open tabs");
 assert.ok(editor.includes('(?:\\.txt)?$/i.test(activeCustom.path)'), "Legacy HTML text-suffixed files must be previewable");
+
+assert.ok(activity.includes("Jenis permintaan editor tidak didukung."), "Invalid native bridge requests must return an explicit error");
+assert.ok(activity.includes("Permintaan editor kosong."), "Empty native bridge messages must not leave JavaScript requests waiting until timeout");
