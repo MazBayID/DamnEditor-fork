@@ -207,7 +207,7 @@ async function refreshFileTree() {
   if(!storageReady||!activeProjectId){host.innerHTML='<p class="explorer-empty">Select a storage folder and project.</p>';return;}
   try{
     const result=await nativeRequest("list-tree",{projectId:activeProjectId});
-    document.querySelector("#file-explorer").hidden=false;
+    document.querySelector("#file-explorer").hidden=false;document.querySelector("#files-project-title").textContent=activeProjectId;
     function render(nodes,parent){
       nodes.forEach(node=>{
         const row=document.createElement("div");row.className="tree-row";
@@ -928,7 +928,7 @@ function setTheme(theme){
 }
 setTheme(localStorage.getItem("damneditor:theme")==="light"?"light":"dark");
 themeToggle.addEventListener("click",()=>setTheme(document.body.dataset.theme==="light"?"dark":"light"));
-document.querySelector("#projects-button").addEventListener("click", () => document.querySelector("#projects-dialog").showModal());
+document.querySelector("#projects-button").addEventListener("click", () => document.querySelector("#projects-dialog").showModal());\ndocument.querySelector("#files-open").addEventListener("click",()=>{refreshFileTree();document.querySelector("#files-dialog").showModal();});\ndocument.querySelector("#files-close").addEventListener("click",()=>document.querySelector("#files-dialog").close());\ndocument.querySelector("#files-refresh").addEventListener("click",refreshFileTree);
 document.querySelector("#close-projects").addEventListener("click", () => document.querySelector("#projects-dialog").close());
 document.querySelector("#close-projects-bottom").addEventListener("click", () => document.querySelector("#projects-dialog").close());
 document.querySelector("#project-select").addEventListener("change", event => loadProject(event.target.value));
