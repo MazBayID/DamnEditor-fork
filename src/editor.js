@@ -109,7 +109,7 @@ for (const language of Object.keys(initialCode)) {
     state: EditorState.create({
       doc: restored[language],
       extensions: [basicSetup, langExtensions[language], editorTheme, EditorView.updateListener.of(update => {
-        if (update.docChanged) { schedulePreview(); scheduleSave(); }
+        if (update.docChanged) { if (!activeFilePath || activeFilePath === corePaths[Object.keys(editorViews).find(lang => editorViews[lang] === update.view)]) { /* update cache below via active editor */ } schedulePreview(); scheduleSave(); }
       })]
     }),
     parent: host
@@ -117,7 +117,7 @@ for (const language of Object.keys(initialCode)) {
 }
 
 const fileNames = { html: "index.html", css: "style.css", javascript: "script.js" };
-let activeLanguage = "html";
+let activeLanguage = "html";\nlet activeFilePath = "";\nlet coreFiles = { ...restored };\nconst corePaths = { html: "index.html", css: "style.css", javascript: "script.js" };\nfunction languageForPath(path) { const ext=(path.split(".").pop()||"").toLowerCase(); return ext==="css"?"css":(["js","mjs","cjs","ts","jsx","tsx"].includes(ext)?"javascript":"html"); }
 let previewTimer;
 let saveTimer;
 let saveChain = Promise.resolve();
@@ -173,7 +173,7 @@ async function refreshFileTree() {
       nodes.forEach(node=>{
         const row=document.createElement("div");row.className="tree-row";
         const entry=document.createElement("button");entry.type="button";entry.className="tree-item";entry.textContent=(node.directory?"▸ ":"▤ ")+node.name;entry.title=node.path;
-        entry.addEventListener("click",()=>{selectedExplorerPath=node.path;document.querySelectorAll(".tree-item").forEach(x=>x.classList.toggle("selected",x===entry));});
+        entry.addEventListener("click",async()=>{selectedExplorerPath=node.path;document.querySelectorAll(".tree-item").forEach(x=>x.classList.toggle("selected",x===entry));if(!node.directory){try{await openProjectFile(node.path);}catch(error){alert(error.message);}}});
         row.append(entry);
         const actions=document.createElement("div");actions.className="tree-actions";
         [["Rename","rename-entry"],["Copy","copy-entry"],["Move","move-entry"],["Delete","delete-entry"]].forEach(([label,op])=>{
@@ -192,6 +192,20 @@ async function refreshFileTree() {
     }
     render(result.tree||[],host);if(!host.children.length)host.innerHTML='<p class="explorer-empty">Folder proyek kosong.</p>';
   }catch(error){host.innerHTML='<p class="explorer-empty"></p>';host.firstChild.textContent=error.message;}
+}
+async function openProjectFile(path){
+  if(!activeProjectId)throw new Error("Open a project first.");
+  await saveDraft();
+  const data=await nativeRequest("read-file",{projectId:activeProjectId,path});
+  const language=languageForPath(path);
+  activeLanguage=language;activeFilePath=path;
+  editorViews[language].dispatch({changes:{from:0,to:editorViews[language].state.doc.length,insert:data.content||""}});
+  document.querySelectorAll(".code-editor").forEach((el,i)=>el.classList.toggle("hidden",["html","css","javascript"][i]!==language));
+  document.querySelectorAll(".tab").forEach(tab=>tab.classList.toggle("active",tab.dataset.language===language));
+  document.querySelector("#file-label").textContent=path;
+  document.querySelector("#file-label").title=path;
+  editorViews[language].focus();
+  setSaveStatus("Opened "+path);
 }
 function refreshProjectSelect() {
   const select = document.querySelector("#project-select");
@@ -223,7 +237,7 @@ async function saveDraft() {
   const projectId = activeProjectId;
   const files = currentFiles();
   saveChain = saveChain.catch(() => {}).then(() =>
-    nativeRequest("write-project", { projectId, files })
+    nativeRequest("write-project", { projectId, files }).then(async()=>{ if(activeFilePath && activeFilePath!==corePaths[activeLanguage]) await nativeRequest("write-file",{projectId,path:activeFilePath,content:activeCode(activeLanguage)}); })
   ).then(() => {
     if (activeProjectId === projectId) setSaveStatus("Saved to " + projectId);
   }).catch(error => setSaveStatus(error.message, true));
@@ -422,12 +436,13 @@ function renderPreview() {
 function schedulePreview() { clearTimeout(previewTimer); previewTimer = setTimeout(renderPreview, 250); }
 
 document.querySelectorAll(".tab").forEach(tab => tab.addEventListener("click", () => {
+  activeFilePath = "";
   activeLanguage = tab.dataset.language;
   Object.entries(editorViews).forEach(([language, view]) => {
     view.dom.parentElement.classList.toggle("hidden", language !== activeLanguage);
   });
   document.querySelectorAll(".tab").forEach(item => item.classList.toggle("active", item === tab));
-  document.querySelector("#file-label").textContent = fileNames[activeLanguage];
+  document.querySelector("#file-label").textContent = fileNames[activeLanguage];\n  document.querySelector("#file-label").title = fileNames[activeLanguage];
   editorViews[activeLanguage].focus();
 }));
 
