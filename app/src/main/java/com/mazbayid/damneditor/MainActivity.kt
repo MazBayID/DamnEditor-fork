@@ -145,7 +145,8 @@ class MainActivity : Activity() {
             }
             if (action == "storage-status") {
                 val root = projectRoot()
-                replyProject(reply, id, true, JSONObject().put("configured", root?.canRead() == true && root.canWrite()).put("folderName", root?.name ?: ""))
+                val configured = root != null && root.canRead() && root.canWrite()
+                replyProject(reply, id, true, JSONObject().put("configured", configured).put("folderName", root?.name ?: ""))
                 return
             }
             val root = projectRoot() ?: throw IllegalStateException("Pilih folder penyimpanan DamnEditor terlebih dahulu.")
