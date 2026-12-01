@@ -257,17 +257,13 @@ class MainActivity : Activity() {
                 "move-entry" -> {
                     val project = requireProject(root, request.optString("projectId"))
                     val source = resolveEntry(project, request.optString("path"))
-                    require(!source.isDirectory) { "Move folder belum didukung secara konsisten oleh SAF; gunakan copy lalu delete." }
                     val destPath = request.optString("targetPath")
                     val parent = if (destPath.isBlank()) project else resolveEntry(project, destPath)
                     require(parent.isDirectory) { "Tujuan bukan folder." }
+                    require(!source.isDirectory || !destPath.startsWith(request.optString("path") + "/")) { "Tidak dapat memindahkan folder ke dalam dirinya." }
                     val name = request.optString("targetName", source.name ?: "item")
-                    require(parent.findFile(name) == null) { "Nama tujuan sudah ada." }
-                    val target = parent.createFile(source.type ?: "application/octet-stream", name) ?: throw IllegalStateException("Gagal membuat target.")
-                    contentResolver.openInputStream(source.uri)?.use { input ->
-                        contentResolver.openOutputStream(target.uri)?.use { output -> input.copyTo(output) }
-                    } ?: throw IllegalStateException("Gagal membaca file.")
-                    if (!source.delete()) throw IllegalStateException("Sumber gagal dihapus.")
+                    copyEntry(source, parent, name)
+                    if (!source.delete()) throw IllegalStateException("Salinan dibuat tetapi sumber gagal dihapus.")
                     replyProject(reply, id, true)
                 }
                 "list-projects" -> {
