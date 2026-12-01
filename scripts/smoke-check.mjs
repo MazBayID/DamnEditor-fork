@@ -29,6 +29,8 @@ assert.ok(dictionary.includes('search.addEventListener("input", render)') && dic
 assert.ok(css.includes(".dictionary-panel") && css.includes("@media(max-width:560px)"), "Dictionary panel must be responsive on phones");
 assert.ok(packageJson.includes("dictionary-test.mjs"), "CI must execute dictionary data tests");
 assert.ok(editor.includes("new EditorView("), "One CodeMirror editor must be mounted");
+assert.ok(editor.includes("languageCompartment.reconfigure") && editor.includes("return css()") && editor.includes("return javascript()"), "Project files must select the correct CodeMirror language mode");
+assert.ok(editor.includes("Live preview hanya tersedia saat membuka file HTML"), "Non-HTML documents must not be misrepresented as live HTML preview");
 assert.equal(editor.split("new EditorView(").length - 1, 1, "Only one editor instance is allowed");
 assert.ok(editor.includes("schedulePreview") && editor.includes("setTimeout(renderPreview, 180)"), "Preview must refresh automatically");
 assert.ok(editor.includes("createSaveController") && editor.includes("saveController.markDirty()"), "Document edits must enter the save controller");
@@ -60,6 +62,10 @@ assert.ok(activity.includes("WebViewAssetLoader"), "Local app assets must use We
 assert.ok(activity.includes("getCanonicalFile()"), "Native file paths must be canonicalized");
 assert.ok(activity.includes('"list-files".equals(action)') && activity.includes('"create-file".equals(action)'), "Native storage must support safe project listing and creation");
 assert.ok(activity.includes("Files.isSymbolicLink") && activity.includes("visitedDirectories") && activity.includes("result.length() >= 300"), "File listing must skip symlinks and bound traversal");
+assert.ok(editor.includes("recoveryStorageKey(entryPath)") && editor.includes("recoveryStorageKey(path)"), "Each project file must have its own recovery draft");
+assert.ok(editor.includes('nativeRequest("list-files")') && editor.includes('nativeRequest("create-file"') && editor.includes('nativeRequest("read-file"'), "File explorer must list, create, and open project files");
+assert.ok(editor.includes("await saveController.flushNow()") && editor.includes("snapshot.savedRevision !== snapshot.revision"), "Opening another file must wait for the active document to save");
+assert.ok(editor.includes("suppressEditorChange") && editor.includes("renderPreview()"), "Opening a file must not mark it dirty and must refresh the preview");
 assert.ok(activity.includes("relativePath.length() > 240") && activity.includes("Symbolic links are not allowed"), "Project paths must be bounded and reject symlinks");
 assert.ok(manifest.includes('android:name=".MainActivity"'), "Manifest must point to the new native shell");
 assert.ok(gradle.includes('applicationId = "com.mazbayid.damneditor"'), "Existing application ID must be preserved");
