@@ -705,16 +705,20 @@ function renderPreview() {
   if (cssCode) {
     const style = previewDocument.createElement("style");
     style.dataset.damnEditorInjected = "css";
-    style.textContent = cssCode;
+    style.textContent = cssCode.replace(/<\\/style/gi, "<\\\\/style");
     previewDocument.head.append(style);
   }
   if (jsCode) {
     const script = previewDocument.createElement("script");
     script.dataset.damnEditorInjected = "javascript";
-    script.textContent = jsCode.replaceAll("</script", "<\\/script");
+    script.textContent = jsCode.replace(/<\\/script/gi, "<\\\\/script");
     previewDocument.body.append(script);
   }
-  const doctype = previewDocument.doctype ? "<!DOCTYPE " + previewDocument.doctype.name + ">" : "<!DOCTYPE html>";
+  const doctypeNode = previewDocument.doctype;
+  let doctype = "<!DOCTYPE " + (doctypeNode?.name || "html");
+  if (doctypeNode?.publicId) doctype += ' PUBLIC "' + doctypeNode.publicId + '"';
+  if (doctypeNode?.systemId) doctype += (doctypeNode.publicId ? "" : " SYSTEM") + ' "' + doctypeNode.systemId + '"';
+  doctype += ">";
   document.querySelector("#preview").srcdoc = doctype + previewDocument.documentElement.outerHTML;
 }
 function schedulePreview() { clearTimeout(previewTimer); previewTimer = setTimeout(renderPreview, 250); }
