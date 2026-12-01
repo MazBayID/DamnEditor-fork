@@ -6,13 +6,23 @@ import { css } from "@codemirror/lang-css";
 import { javascript } from "@codemirror/lang-javascript";
 
 const initialCode = {
-  html: `<main class="card">
+  html: `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>My first webpage</title>
+</head>
+<body>
+<main class="card">
   <p class="eyebrow">YOUR WORKSPACE</p>
   <h1>Hello, web.</h1>
   <p>Edit the code and see your changes here.</p>
   <button id="hello">Test interaction</button>
   <p id="message"></p>
-</main>`,
+</main>
+</body>
+</html>`,
   css: `:root {
   font-family: system-ui, sans-serif;
   color: #f4f6fb;
@@ -44,7 +54,7 @@ button { padding: 10px 14px; border: 0; border-radius: 9px; background: #38bdf8;
 const projectsKey = "damneditor:projects:v1";
 const activeProjectKey = "damneditor:active-project:v1";
 const defaults = initialCode;
-const emptyFiles = { html: `<!doctype html>
+const emptyFiles = { html: `<!DOCTYPE html>
 <html>
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>New project</title></head>
 <body>
@@ -224,12 +234,23 @@ window.addEventListener("pagehide", saveDraft);
 function renderPreview() {
   const htmlCode = activeCode("html");
   const cssCode = activeCode("css");
-      const jsCode = activeCode("javascript").replace(/<\/script/gi, "<\\/script");
-  const source = `<!doctype html>
-<html>
+  const jsCode = activeCode("javascript").replace(/<\/script/gi, "<\\/script");
+  let source;
+  if (/<!doctype\s+html|<html[\s>]/i.test(htmlCode)) {
+    source = htmlCode;
+    const styleTag = `<style>\n${cssCode}\n</style>`;
+    const scriptTag = `<script>\n${jsCode}\n</script>`;
+    if (/<\/head>/i.test(source)) source = source.replace(/<\/head>/i, styleTag + "</head>");
+    else source = source.replace(/<html[^>]*>/i, match => match + "<head>" + styleTag + "</head>");
+    if (/<\/body>/i.test(source)) source = source.replace(/<\/body>/i, scriptTag + "</body>");
+    else source += scriptTag;
+  } else {
+    source = `<!DOCTYPE html>
+<html lang="en">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>${cssCode}</style></head>
 <body>${htmlCode}<script>${jsCode}</script></body>
 </html>`;
+  }
   document.querySelector("#preview").srcdoc = source;
 }
 function schedulePreview() { clearTimeout(previewTimer); previewTimer = setTimeout(renderPreview, 250); }
