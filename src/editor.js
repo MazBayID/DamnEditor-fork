@@ -147,7 +147,7 @@ function nativeRequest(action, payload = {}) {
     const timeout = setTimeout(() => {
       nativePending.delete(id);
       reject(new Error("Storage request timed out."));
-    }, 20000);
+    }, action === "import-zip" ? 180000 : 20000);;
     nativePending.set(id, { resolve, reject, timeout });
     window.DamnEditorNative.postMessage(JSON.stringify({ type: "storage", id, action, ...payload }));
   });
