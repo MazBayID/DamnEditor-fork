@@ -32,19 +32,21 @@ const saveLabel = document.querySelector("#save-label");
 const preview = document.querySelector("#preview");
 const previewViewportTools = document.querySelector(".preview-viewport-tools");
 const previewRefresh = document.querySelector("#preview-refresh");
-function setPreviewViewport(width) {
-  const fit = width === "fit";
-  preview.style.width = fit ? "100%" : width + "px";
+function setPreviewViewport(size) {
+  const fit = size === "fit";
+  const dimensions = fit ? null : size.split("x").map(Number);
+  preview.style.width = fit ? "100%" : dimensions[0] + "px";
+  preview.style.height = fit ? "100%" : dimensions[1] + "px";
   preview.style.flex = fit ? "1 1 auto" : "0 0 auto";
-  previewViewportTools.querySelectorAll("[data-viewport-width]").forEach(button => {
-    const active = button.getAttribute("data-viewport-width") === String(width);
+  previewViewportTools.querySelectorAll("[data-viewport-size]").forEach(button => {
+    const active = button.getAttribute("data-viewport-size") === String(size);
     button.setAttribute("aria-pressed", String(active));
     button.classList.toggle("active", active);
   });
 }
 previewViewportTools.addEventListener("click", event => {
-  const button = event.target.closest("[data-viewport-width]");
-  if (button) setPreviewViewport(button.getAttribute("data-viewport-width"));
+  const button = event.target.closest("[data-viewport-size]");
+  if (button) setPreviewViewport(button.getAttribute("data-viewport-size"));
 });
 previewRefresh.addEventListener("click", () => { void renderPreview(); });
 const previewError = document.querySelector("#preview-error");
