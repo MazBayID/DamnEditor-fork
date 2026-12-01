@@ -267,50 +267,151 @@ document.querySelectorAll(".tab").forEach(tab => tab.addEventListener("click", (
 
 const dictionary = {
   html: [
-    ["<h1> ... <h6>", "Heading elements. Use them to create titles and section headings, from the most important (h1) to the least important (h6)."],
+    ["<!DOCTYPE html>", "Declares an HTML5 document. Place it at the very beginning of index.html."],
+    ["<html lang=\"en\">", "Root element of the page. The lang attribute identifies the document language."],
+    ["<head>", "Contains metadata, the page title, stylesheet links, and other information not shown as page content."],
+    ["<meta charset=\"UTF-8\">", "Sets the character encoding so text and symbols display correctly."],
+    ["<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">", "Makes the page use the device width and an initial zoom of 1 on mobile."],
+    ["<title>Page title</title>", "Sets the title shown in the browser tab or app switcher."],
+    ["<link rel=\"stylesheet\" href=\"styles.css\">", "Connects an external CSS file to the HTML document."],
+    ["<style> ... </style>", "Writes CSS directly inside an HTML document, usually in head."],
+    ["<script src=\"script.js\" defer></script>", "Loads an external JavaScript file. defer runs it after HTML parsing."],
+    ["<body>", "Contains the visible page content."],
+    ["<h1> ... <h6>", "Heading elements. h1 is the highest-level heading; h6 is the lowest."],
     ["<p>", "Defines a paragraph of text."],
-    ["<a href=\"url\">", "Creates a hyperlink to another page, file, or location."],
-    ["<img src=\"image.png\" alt=\"description\">", "Displays an image. The alt text describes it for screen readers and when the image cannot load."],
-    ["<div>", "A generic block container used to group content for layout or styling."],
-    ["<span>", "A generic inline container used to style or group part of a line."],
-    ["<button type=\"button\">", "Creates a clickable button. JavaScript can respond to its click event."],
-    ["<input type=\"text\">", "Creates a text field for user input. Other types include email, number, checkbox, and password."],
-    ["<ul> / <ol> with <li>", "Creates an unordered (bulleted) or ordered (numbered) list. Each item uses li."],
-    ["<form>", "Groups input controls so users can submit related data."],
-    ["<header> / <main> / <footer>", "Semantic page regions: introductory content, the main content, and closing information."],
-    ["<section> / <article>", "Groups a thematic section or a self-contained piece of content."]
+    ["<br>", "Inserts a line break. Use paragraphs for separate blocks of text."],
+    ["<hr>", "Represents a thematic break between sections."],
+    ["<strong>", "Marks text as strongly important; browsers usually render it bold."],
+    ["<em>", "Adds stress emphasis to text; browsers usually render it italic."],
+    ["<b> / <i>", "Draws attention or offsets text stylistically without adding strong/emphasis meaning."],
+    ["<a href=\"https://example.com\">", "Creates a hyperlink. href contains the destination URL."],
+    ["<img src=\"photo.jpg\" alt=\"Description\">", "Embeds an image. Provide meaningful alt text for accessibility."],
+    ["<figure> / <figcaption>", "Groups media or an illustration with an optional caption."],
+    ["<div>", "Generic block container for grouping elements and applying layout or styles."],
+    ["<span>", "Generic inline container for styling a small part of text."],
+    ["<ul> / <ol> / <li>", "Creates unordered or ordered lists; each list item is an li element."],
+    ["<dl> / <dt> / <dd>", "Creates a description list containing terms and their descriptions."],
+    ["<button type=\"button\">", "Creates a clickable button. Use type=button to avoid accidental form submission."],
+    ["<input type=\"text\">", "Creates a single-line input. Common types include email, password, number, date, checkbox, and radio."],
+    ["<label for=\"email\">", "Associates readable text with a form control whose id matches for."],
+    ["<textarea>", "Creates a multi-line text input."],
+    ["<select> / <option>", "Creates a dropdown list and its selectable options."],
+    ["<form action=\"/submit\" method=\"post\">", "Groups form controls and defines where and how form data is submitted."],
+    ["<fieldset> / <legend>", "Groups related form controls and gives the group a caption."],
+    ["<header> / <nav> / <main> / <footer>", "Semantic page regions for introductory content, navigation, primary content, and closing information."],
+    ["<section>", "Groups content that belongs to a thematic section, often with a heading."],
+    ["<article>", "Represents self-contained content such as a post, article, or card."],
+    ["<aside>", "Contains complementary content such as a sidebar or related links."],
+    ["<details> / <summary>", "Creates a disclosure widget that can be expanded or collapsed."],
+    ["<audio controls>", "Embeds audio with browser playback controls."],
+    ["<video controls>", "Embeds video with browser playback controls."],
+    ["<source src=\"media.mp4\" type=\"video/mp4\">", "Provides a media source inside audio, video, or picture."],
+    ["<table> / <tr> / <th> / <td>", "Builds a data table with rows, header cells, and data cells."],
+    ["<canvas>", "Provides a drawable area controlled by JavaScript."],
+    ["<iframe src=\"page.html\">", "Embeds another browsing context inside the current page."]
   ],
   css: [
-    ["selector { property: value; }", "The basic CSS rule: select an element, then assign one or more style properties."],
-    ["color: red;", "Sets the text color of an element."],
-    ["background: #111827;", "Sets an element's background color or background image."],
-    ["font-size: 16px;", "Controls the size of text."],
-    ["margin: 16px;", "Adds space outside an element's border."],
-    ["padding: 16px;", "Adds space between an element's content and its border."],
-    ["display: flex;", "Arranges child elements along a flexible row or column. Combine with justify-content and align-items."],
-    ["display: grid;", "Creates a two-dimensional grid layout for rows and columns."],
-    ["width: 100%; / height: 100%;", "Sets an element's width or height. Percentages are relative to the containing block."],
-    ["border: 1px solid #333;", "Draws a border around an element."],
+    ["selector { property: value; }", "Basic CSS rule: select one or more elements, then assign style declarations."],
+    ["* { box-sizing: border-box; }", "Universal selector. border-box includes padding and border inside the declared width and height."],
+    ["h1, p { ... }", "Groups selectors so the same declarations apply to multiple element types."],
+    ["#header { ... }", "Selects the element whose id is header."],
+    [".card { ... }", "Selects every element with the class card."],
+    ["element:hover { ... }", "Applies styles while a pointing device hovers over an element."],
+    [":focus / :focus-visible", "Styles an element while focused; focus-visible helps show keyboard focus clearly."],
+    ["color: #ffffff;", "Sets the foreground text color."],
+    ["background-color: #111827;", "Sets the background color."],
+    ["background: linear-gradient(...);", "Sets a background, including gradients or images."],
+    ["font-family: system-ui, sans-serif;", "Chooses the typeface and fallback fonts."],
+    ["font-size: 16px;", "Sets text size. rem is often useful for scalable typography."],
+    ["font-weight: 700;", "Controls text thickness, commonly 400 normal and 700 bold."],
+    ["line-height: 1.5;", "Controls the distance between lines of text."],
+    ["text-align: center;", "Aligns inline content within its line box."],
+    ["text-decoration: underline;", "Adds or removes text decoration such as underlines."],
+    ["text-transform: uppercase;", "Changes the visual capitalization of text."],
+    ["width: 100%; / max-width: 600px;", "Controls element width; max-width prevents it from growing beyond a limit."],
+    ["min-height: 100dvh;", "Sets a minimum height based on the dynamic viewport height, useful on mobile browsers."],
+    ["margin: 16px;", "Sets space outside an element's border."],
+    ["padding: 16px;", "Sets space between content and border."],
+    ["border: 1px solid #334155;", "Draws a border with width, style, and color."],
     ["border-radius: 12px;", "Rounds the corners of an element."],
-    ["@media (max-width: 600px) { ... }", "Applies styles only when the viewport matches a condition, commonly used for responsive layouts."],
-    [":hover", "A pseudo-class that applies styles while the pointer is over an element."],
-    ["#id / .class", "Selects an element by its unique id or by a reusable class."]
+    ["box-shadow: 0 4px 12px #0004;", "Adds a shadow around an element's box."],
+    ["display: block / inline / inline-block;", "Controls how an element participates in layout."],
+    ["display: flex;", "Creates a one-dimensional layout. Use flex-direction, gap, justify-content, and align-items."],
+    ["flex-direction: column;", "Stacks flex items vertically instead of horizontally."],
+    ["justify-content: space-between;", "Distributes flex or grid items along the main axis."],
+    ["align-items: center;", "Aligns items along the cross axis in flexbox or the inline axis in grid."],
+    ["gap: 12px;", "Sets consistent spacing between flex or grid items."],
+    ["display: grid;", "Creates a two-dimensional layout of rows and columns."],
+    ["grid-template-columns: repeat(2, 1fr);", "Defines two equal grid columns."],
+    ["position: relative / absolute / fixed / sticky;", "Controls positioning; absolute elements are positioned relative to a positioned ancestor."],
+    ["top: 0; right: 0;", "Offsets a positioned element from its containing block."],
+    ["z-index: 10;", "Controls stacking order of positioned elements."],
+    ["overflow: auto;", "Adds scrolling when content exceeds an element's box."],
+    ["visibility: hidden;", "Hides an element while preserving its layout space."],
+    ["display: none;", "Removes an element from layout and rendering."],
+    ["opacity: 0.5;", "Sets transparency from 0 (transparent) to 1 (opaque)."],
+    ["transition: all .2s ease;", "Animates changes in CSS properties over time."],
+    ["transform: translateY(-4px);", "Applies a visual transform such as move, rotate, scale, or skew."],
+    ["@media (max-width: 600px) { ... }", "Applies styles when the viewport is 600px wide or narrower; useful for responsive layouts."],
+    ["@media (orientation: portrait) { ... }", "Applies styles when the viewport is taller than it is wide."],
+    ["@keyframes pulse { ... }", "Defines animation steps that can be used with the animation property."],
+    ["--accent: #38bdf8; / var(--accent)", "Declares and uses a CSS custom property (variable)."],
+    ["calc(100% - 20px)", "Calculates a CSS value using compatible units."],
+    ["clamp(14px, 2vw, 20px)", "Sets a responsive value with a minimum, preferred, and maximum."],
+    ["rem / em / % / vw / vh", "Relative CSS units: root font size, parent font size, percentage, viewport width, and viewport height."]
   ],
   javascript: [
+    ["// comment", "Writes a single-line comment that JavaScript does not execute."],
+    ["/* comment */", "Writes a multi-line comment."],
     ["const name = value;", "Declares a block-scoped variable that cannot be reassigned."],
-    ["let count = 0;", "Declares a block-scoped variable whose value can be reassigned."],
-    ["function greet() { ... }", "Defines a reusable block of code that can be called by name."],
-    ["(event) => { ... }", "Arrow function syntax, often used for short callbacks and event handlers."],
-    ["if (condition) { ... } else { ... }", "Runs different code depending on whether a condition is true or false."],
-    ["for (const item of items) { ... }", "Loops through values in an iterable such as an array."],
-    ["document.querySelector('.item')", "Finds the first HTML element matching a CSS selector."],
-    ["element.textContent = 'Hello';", "Changes the plain text inside an HTML element."],
-    ["element.addEventListener('click', fn)", "Runs a function when an event, such as a click or input, occurs on an element."],
-    ["document.createElement('div')", "Creates a new HTML element in memory. Use append() to add it to the page."],
-    ["console.log(value)", "Prints a value to the developer console, useful for debugging."],
-    ["JSON.stringify(data) / JSON.parse(text)", "Converts a JavaScript value to JSON text, or parses JSON text into a value."],
-    ["array.map(item => ...)", "Creates a new array by transforming each item."],
-    ["setTimeout(fn, 1000)", "Schedules a function to run once after a delay in milliseconds."]
+    ["let count = 0;", "Declares a block-scoped variable that can be reassigned."],
+    ["var oldName = value;", "Older function-scoped variable declaration. Prefer const or let in modern code."],
+    ["'text' / \"text\" / `text`", "Creates strings. Template literals use backticks and can insert expressions with ${...}."],
+    ["// number, string, boolean, null, undefined", "Common primitive value types in JavaScript."],
+    ["const items = [1, 2, 3];", "Creates an array, an ordered collection accessed by zero-based index."],
+    ["const user = { name: 'Ada' };", "Creates an object containing key-value properties."],
+    ["function greet(name) { ... }", "Declares a reusable function with optional parameters."],
+    ["const greet = (name) => { ... };", "Creates an arrow function, often used for callbacks."],
+    ["return value;", "Ends a function and optionally sends a result back to its caller."],
+    ["if (condition) { ... } else { ... }", "Runs different code depending on whether a condition is truthy."],
+    ["switch (value) { case ... }", "Selects one branch from multiple possible matching cases."],
+    ["for (let i = 0; i < 5; i++) { ... }", "Repeats code while the loop condition remains true."],
+    ["for (const item of items) { ... }", "Loops through values in an iterable such as an array or string."],
+    ["while (condition) { ... }", "Repeats code while a condition is true."],
+    ["break; / continue;", "break exits a loop or switch; continue skips to the next loop iteration."],
+    ["array.length", "Returns the number of elements in an array or the number of characters in a string."],
+    ["array.push(value) / array.pop()", "Adds an item to the end of an array or removes its last item."],
+    ["array.map(item => ...)", "Creates a new array by transforming each element."],
+    ["array.filter(item => ...)", "Creates a new array containing only elements that pass a test."],
+    ["array.find(item => ...)", "Returns the first element that passes a test, or undefined."],
+    ["array.forEach(item => ...)", "Runs a callback once for each array element."],
+    ["array.includes(value)", "Checks whether an array or string contains a value."],
+    ["Object.keys(object)", "Returns an array of an object's own enumerable property names."],
+    ["Number(value) / String(value)", "Converts a value to a number or string."],
+    ["Math.random() / Math.floor()", "Generates a random decimal or rounds a number down to the nearest integer."],
+    ["JSON.stringify(data)", "Converts a JavaScript value into JSON text."],
+    ["JSON.parse(text)", "Parses valid JSON text into a JavaScript value."],
+    ["document.querySelector('.item')", "Finds the first element matching a CSS selector."],
+    ["document.querySelectorAll('p')", "Finds all matching elements and returns a NodeList."],
+    ["document.getElementById('app')", "Finds an element by its unique id."],
+    ["element.textContent = 'Hello';", "Reads or replaces an element's plain text content."],
+    ["element.innerHTML = '<b>Hi</b>'", "Reads or replaces HTML inside an element. Avoid inserting untrusted content."],
+    ["element.classList.add('active')", "Adds a CSS class. Also available: remove(), toggle(), and contains()."],
+    ["element.setAttribute('title', 'Info')", "Sets an HTML attribute on an element."],
+    ["document.createElement('div')", "Creates a new element that can later be inserted into the document."],
+    ["parent.append(child)", "Inserts a node or text at the end of a parent element."],
+    ["element.addEventListener('click', fn)", "Runs a function when an event such as click, input, or submit occurs."],
+    ["event.preventDefault()", "Prevents the browser's default action for an event when allowed."],
+    ["console.log(value)", "Prints a value to the developer console for debugging."],
+    ["setTimeout(fn, 1000)", "Schedules a function to run once after a delay in milliseconds."],
+    ["setInterval(fn, 1000)", "Schedules a function to repeat at an interval; clear it with clearInterval()."],
+    ["try { ... } catch (error) { ... }", "Handles exceptions so an error can be managed instead of stopping the current flow."],
+    ["throw new Error('message')", "Raises an exception with a descriptive error message."],
+    ["Promise / async / await", "Handles asynchronous operations. await pauses an async function until a promise settles."],
+    ["fetch('/data.json')", "Makes a network request and returns a Promise for the response."],
+    ["localStorage.setItem(key, value)", "Stores a string in browser storage that persists between sessions."],
+    ["localStorage.getItem(key)", "Reads a stored string, or returns null if the key does not exist."],
+    ["import / export", "Shares code between JavaScript modules."]
   ]
 };
 let dictionaryLanguage = "html";
@@ -372,15 +473,23 @@ resizeHandle.addEventListener("pointerdown", event => {
 });
 resizeHandle.addEventListener("pointermove", event => {
   if (!dragging) return;
-  if (window.innerWidth >= 760) {
-    const ratio = Math.max(.25, Math.min(.75, event.clientX / window.innerWidth));
-    workspace.style.gridTemplateColumns = `${ratio * 100}% 7px ${(1-ratio) * 100}%`;
+  const bounds = workspace.getBoundingClientRect();
+  if (window.matchMedia("(min-width: 760px)").matches) {
+    const available = Math.max(1, bounds.width - resizeHandle.offsetWidth);
+    const ratio = Math.max(.25, Math.min(.75, (event.clientX - bounds.left) / available));
+    workspace.style.gridTemplateColumns = `minmax(0, ${ratio}fr) 7px minmax(0, ${1-ratio}fr)`;
   } else {
-    const ratio = Math.max(.25, Math.min(.75, (event.clientY - 54) / (window.innerHeight - 54)));
-    workspace.style.gridTemplateRows = `${ratio * 100}% 7px ${(1-ratio) * 100}%`;
+    const available = Math.max(1, bounds.height - resizeHandle.offsetHeight);
+    const ratio = Math.max(.25, Math.min(.75, (event.clientY - bounds.top) / available));
+    workspace.style.gridTemplateRows = `minmax(150px, ${ratio}fr) 7px minmax(120px, ${1-ratio}fr)`;
   }
 });
-resizeHandle.addEventListener("pointerup", () => dragging = false);
-resizeHandle.addEventListener("pointercancel", () => dragging = false);
+function stopDragging() { dragging = false; }
+resizeHandle.addEventListener("pointerup", stopDragging);
+resizeHandle.addEventListener("pointercancel", stopDragging);
+window.addEventListener("orientationchange", () => {
+  workspace.style.removeProperty("grid-template-columns");
+  workspace.style.removeProperty("grid-template-rows");
+});
 
 renderPreview();
