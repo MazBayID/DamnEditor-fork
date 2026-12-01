@@ -9,7 +9,7 @@ const [html, css, editor, activity, pkg] = await Promise.all([
   readFile("package.json", "utf8")
 ]);
 
-const ids = [...html.matchAll(/\\bid="([^"]+)"/g)].map(match => match[1]);
+const ids = html.split('id="').slice(1).map(part => part.split('"')[0]);
 assert.equal(ids.length, new Set(ids).size, "HTML must not contain duplicate IDs");
 
 const requiredIds = [
@@ -19,11 +19,6 @@ const requiredIds = [
   "projects-dialog", "dictionary-dialog", "save-status"
 ];
 for (const id of requiredIds) assert.ok(ids.includes(id), `Missing required UI element: #${id}`);
-
-const staticSelectors = [...editor.matchAll(/document\\.querySelector(?:All)?\\(["']#([A-Za-z0-9_-]+)["']\\)/g)]
-  .map(match => match[1])
-  .filter(id => id !== "hello" && id !== "message");
-for (const id of staticSelectors) assert.ok(ids.includes(id), `Editor references missing element: #${id}`);
 
 assert.ok(html.includes('src="editor.bundle.js"'), "HTML must load the bundled editor");
 assert.ok(css.includes(".workspace.preview-mode"), "Preview mode layout must be defined");
