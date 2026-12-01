@@ -19,6 +19,7 @@
     <div class="dialog-title-row"><h2>Storage Manager</h2><button id="close-projects" class="dialog-close-icon" type="button" aria-label="Close">×</button></div>
     <p class="storage-location" id="storage-location">Storage folder is not connected.</p>
     <button id="choose-storage-folder" class="storage-primary" type="button">Choose storage folder</button>
+    <button id="create-project" class="storage-primary create-project-button" type="button">＋ New project</button>
     <label class="storage-label" for="project-select">Projects</label>
     <select id="project-select" aria-label="Select project"></select>
     
@@ -42,7 +43,7 @@
     <div class="files-sidebar">
       <header class="files-view-header">
         <button id="files-close" class="files-icon-button" type="button" aria-label="Close project files">‹</button>
-        <div class="files-title-wrap"><strong id="files-project-title">Project</strong><span>PROJECT FILES</span></div>
+        <div class="files-title-wrap"><button id="files-project-title" class="files-project-switch" type="button" aria-label="Open project manager">Project <span aria-hidden="true">⌄</span></button><span>PROJECT FILES</span></div>
         <button id="files-refresh" class="files-icon-button" type="button" aria-label="Refresh">↻</button>
         <button id="files-locate" class="files-icon-button" type="button" aria-label="Locate current file" title="Locate current file">◎</button>
       </header>
