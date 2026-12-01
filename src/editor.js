@@ -241,6 +241,7 @@ async function createProject() {
 }
 async function chooseStorageFolder() {
   try {
+    if (storageReady && activeProjectId) await saveDraft();
     await nativeRequest("choose-folder");
     storageReady = true;
     await listProjects();
