@@ -9,17 +9,19 @@ import android.webkit.WebViewClient;
 
 import androidx.webkit.WebViewAssetLoader;
 
-import org.json.JSONObject;
-
 import java.io.File;
 import java.io.FileOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.util.concurrent.atomic.AtomicBoolean;
+import java.nio.file.StandardCopyOption;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 public final class MainActivity extends Activity {
     private WebView webView;
     private File projectDirectory;
+    private final ExecutorService saveExecutor = Executors.newSingleThreadExecutor();
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -82,31 +84,39 @@ public final class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        public boolean saveFile(String relativePath, String content) {
-            if (content == null || content.getBytes(StandardCharsets.UTF_8).length > 2 * 1024 * 1024) {
-                return false;
-            }
-            try {
-                File file = resolveSafeFile(relativePath);
-                File parent = file.getParentFile();
-                if (parent == null || (!parent.exists() && !parent.mkdirs())) return false;
-                File temporary = new File(parent, file.getName() + ".saving");
-                try (FileOutputStream output = new FileOutputStream(temporary)) {
-                    output.write(content.getBytes(StandardCharsets.UTF_8));
-                    output.getFD().sync();
+        public void saveFile(String relativePath, String content, int revision) {
+            saveExecutor.execute(() -> {
+                boolean success = false;
+                try {
+                    if (content != null && content.getBytes(StandardCharsets.UTF_8).length <= 2 * 1024 * 1024) {
+                        File file = resolveSafeFile(relativePath);
+                        File parent = file.getParentFile();
+                        if (parent != null && (parent.exists() || parent.mkdirs())) {
+                            File temporary = new File(parent, file.getName() + ".saving");
+                            try (FileOutputStream output = new FileOutputStream(temporary)) {
+                                output.write(content.getBytes(StandardCharsets.UTF_8));
+                                output.getFD().sync();
+                            }
+                            try {
+                                Files.move(temporary.toPath(), file.toPath(),
+                                        StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+                            } catch (AtomicMoveNotSupportedException unsupported) {
+                                Files.move(temporary.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                            }
+                            success = true;
+                        }
+                    }
+                } catch (Exception ignored) {
+                    success = false;
                 }
-                if (file.exists() && !file.delete()) {
-                    temporary.delete();
-                    return false;
+                final boolean result = success;
+                WebView target = webView;
+                if (target != null) {
+                    target.post(() -> target.evaluateJavascript(
+                            "window.onNativeSaveResult && window.onNativeSaveResult(" + revision + "," + result + ")",
+                            null));
                 }
-                if (!temporary.renameTo(file)) {
-                    temporary.delete();
-                    return false;
-                }
-                return true;
-            } catch (Exception ignored) {
-                return false;
-            }
+            });
         }
 
         @JavascriptInterface
@@ -131,6 +141,7 @@ public final class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        saveExecutor.shutdown();
         if (webView != null) {
             webView.removeJavascriptInterface("DamnEditorNative");
             webView.destroy();
