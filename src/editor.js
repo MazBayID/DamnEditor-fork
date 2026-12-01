@@ -139,6 +139,7 @@ function refreshProjectSelect() {
 function loadProject(projectId) {
   const project = projects.find(item => item.id === projectId);
   if (!project || !validFiles(project.files)) return;
+  if (projectId !== activeProjectId) saveDraft();
   activeProjectId = projectId;
   Object.keys(project.files).forEach(language => {
     editorViews[language].dispatch({ changes: { from: 0, to: editorViews[language].state.doc.length, insert: project.files[language] } });
@@ -170,6 +171,7 @@ function deleteProject() {
   if (projects.length <= 1) { alert("Keep at least one project."); return; }
   const project = projects.find(item => item.id === activeProjectId);
   if (!project || !confirm(`Delete project "${project.name}"?`)) return;
+  saveDraft();
   projects = projects.filter(item => item.id !== activeProjectId);
   loadProject(projects[0].id);
 }
