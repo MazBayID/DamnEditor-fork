@@ -19,7 +19,11 @@ assert.ok(html.includes('src="editor.bundle.js"'), "HTML must load the CodeMirro
 assert.ok(editor.includes("new EditorView("), "One CodeMirror editor must be mounted");
 assert.equal(editor.split("new EditorView(").length - 1, 1, "Only one editor instance is allowed");
 assert.ok(editor.includes("schedulePreview") && editor.includes("setTimeout(renderPreview, 180)"), "Preview must refresh automatically");
-assert.ok(editor.includes("scheduleSave") && editor.includes("native.saveFile"), "Edits must be auto-saved");
+assert.ok(editor.includes("scheduleSave") && editor.includes('nativeRequest("save-file"'), "Edits must be auto-saved asynchronously");
+assert.ok(activity.includes("WebViewCompat.addWebMessageListener"), "The native bridge must use the origin-restricted message API");
+assert.ok(activity.includes("if (!isMainFrame) return;"), "The native bridge must reject iframe messages");
+assert.ok(!activity.includes("addJavascriptInterface"), "The privileged bridge must not be exposed to user preview frames");
+assert.ok(html.includes('sandbox="allow-scripts'), "User preview must remain sandboxed");
 assert.ok(editor.includes("damneditor:recovery:index.html"), "Failed writes must have a recovery draft");
 assert.ok(css.includes("flex-direction:column"), "Phone workspace must stack editor and preview");
 assert.ok(css.includes("orientation:landscape"), "Wide landscape workspace must support side-by-side panes");
