@@ -81,7 +81,7 @@ class MainActivity : Activity() {
             .build()
     }
 
-    private fun replyProject(reply: WebMessageReplyProxy, id: String?, ok: Boolean, data: JSONObject = JSONObject(), error: String? = null) {
+    private fun replyProject(reply: JavaScriptReplyProxy, id: String?, ok: Boolean, data: JSONObject = JSONObject(), error: String? = null) {
         val response = JSONObject().put("id", id ?: "").put("ok", ok).put("data", data)
         if (error != null) response.put("error", error)
         reply.postMessage(response.toString())
@@ -129,7 +129,7 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun handleStorageMessage(request: JSONObject, reply: WebMessageReplyProxy) {
+    private fun handleStorageMessage(request: JSONObject, reply: JavaScriptReplyProxy) {
         val id = request.optString("id")
         val action = request.optString("action")
         try {
