@@ -24,7 +24,7 @@ assert.equal(editor.split("new EditorView(").length - 1, 1, "Only one editor ins
 assert.ok(editor.includes("schedulePreview") && editor.includes("setTimeout(renderPreview, 180)"), "Preview must refresh automatically");
 assert.ok(editor.includes("createSaveController") && editor.includes("saveController.markDirty()"), "Document edits must enter the save controller");
 assert.ok(editor.includes('nativeRequest("read-file"') && editor.includes("nativeRequest"), "Editor must use the native storage bridge");
-assert.ok(editor.includes(String.raw`/<head(?:\s`) , "Preview diagnostics must match whitespace in head tags");
+assert.ok(editor.includes("/<head(?:" + String.fromCharCode(92) + "s"), "Preview diagnostics must match whitespace in head tags");
 assert.ok(editor.includes("event.source !== preview.contentWindow"), "Preview messages must come from the preview frame");
 assert.ok(controller.includes("revision !== targetRevision"), "Newer edits must not be lost when an older save fails");
 assert.ok(controller.includes("Math.min(retryMaxMs"), "Failed saves must use bounded automatic backoff retries");
