@@ -18,7 +18,7 @@
 
   <main class="workspace" id="workspace">
     <section class="pane editor-pane" aria-label="HTML editor">
-      <div class="pane-heading"><span>index.html</span><span class="language-label">HTML</span></div>
+      <div class="pane-heading"><span id="active-editor-file">index.html</span><span class="language-label" id="active-language">HTML</span></div>
       <div id="editor-host" class="editor-host"></div>
     </section>
     <div class="splitter" id="splitter" role="separator" aria-label="Resize editor and preview" aria-orientation="horizontal" tabindex="0"></div>
@@ -67,7 +67,7 @@
         <input id="dictionary-color-value" type="text" value="#6495ed" readonly aria-label="Nilai warna terpilih">
       </div>
       <label class="dictionary-opacity-control" for="dictionary-color-opacity"><span>Opacity</span><input id="dictionary-color-opacity" type="range" min="0" max="1" step="0.05" value="1"><output id="dictionary-opacity-label">1.00</output></label>
-      <select id="dictionary-color-format" aria-label="Format warna untuk disisipkan">
+      <select id="dictionary-color-format" aria-label="Format warna untuk disalin">
         <option value="hex">HEX</option>
         <option value="rgb">RGB</option>
         <option value="rgba">RGBA</option>
