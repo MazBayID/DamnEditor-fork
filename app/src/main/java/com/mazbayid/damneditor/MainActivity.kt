@@ -17,16 +17,23 @@ import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewClientCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
-import java.io.FileNotFoundException\nimport java.io.ByteArrayOutputStream\nimport java.util.zip.ZipEntry\nimport java.util.zip.ZipOutputStream\nimport java.util.zip.ZipInputStream
+import java.io.FileNotFoundException
+import java.io.ByteArrayOutputStream
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+import java.util.zip.ZipInputStream
 
 class MainActivity : Activity() {
     private lateinit var webView: WebView
     private var fileChooserCallback: ValueCallback<Array<Uri>>? = null
-        private var pendingExportBytes: ByteArray? = null\n    private var pendingImportReply: JavaScriptReplyProxy? = null\n    private var pendingImportRequestId: String? = null
+        private var pendingExportBytes: ByteArray? = null
+    private var pendingImportReply: JavaScriptReplyProxy? = null
+    private var pendingImportRequestId: String? = null
     private var pendingFolderReply: JavaScriptReplyProxy? = null
     private var pendingFolderRequestId: String? = null
     private val fileChooserRequestCode = 1001
-    private val exportRequestCode = 1002\n    private val importRequestCode = 1004
+    private val exportRequestCode = 1002
+    private val importRequestCode = 1004
     private val folderRequestCode = 1003
     private val appOrigin = "https://appassets.androidplatform.net"
     private val prefs by lazy { getSharedPreferences("damn-editor-storage", MODE_PRIVATE) }
@@ -73,7 +80,8 @@ class MainActivity : Activity() {
             try {
                 val root = projectRoot() ?: throw IllegalStateException("Folder proyek belum dipilih.")
                 val targetId = nextAvailableProjectId(root) ?: throw IllegalStateException("Slot proyek sudah penuh.")
-                val target = root.createDirectory(targetId) ?: throw IllegalStateException("Gagal membuat proyek.")\n                createdProject = target
+                val target = root.createDirectory(targetId) ?: throw IllegalStateException("Gagal membuat proyek.")
+                createdProject = target
                 contentResolver.openInputStream(data.data!!)?.use { input ->
                     ZipInputStream(input).use { zip ->
                         var entry: ZipEntry?; var count=0; var total=0L
