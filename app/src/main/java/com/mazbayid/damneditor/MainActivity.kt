@@ -209,7 +209,7 @@ class MainActivity : Activity() {
             val name = entry.name ?: return@forEach
             val path = if (prefix.isEmpty()) name else "$prefix/$name"
             val node = JSONObject().put("name", name).put("path", path).put("directory", entry.isDirectory)
-            if (entry.isDirectory) node.put("children", listTree(entry, path)) else node.put("size", entry.length())
+            if (entry.isDirectory) node.put("children", listTree(entry, path)) else node.put("size", entry.length()).put("mime", entry.type ?: "application/octet-stream")
             result.put(node)
         }
         return result
