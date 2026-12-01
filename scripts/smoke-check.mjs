@@ -17,7 +17,7 @@ const [html, css, editor, controller, controllerTests, activity, manifest, gradl
 
 const ids = html.split('id="').slice(1).map(part => part.split('"')[0]);
 assert.equal(ids.length, new Set(ids).size, "HTML IDs must be unique");
-for (const id of ["editor-host", "preview", "splitter", "save-state", "preview-error", "dictionary-toggle", "dictionary-panel", "dictionary-tabs", "dictionary-search", "dictionary-list", "dictionary-detail", "dictionary-color-picker", "dictionary-color-format", "dictionary-color-opacity", "console-toggle", "console-count", "preview-console", "console-output", "console-clear", "console-close", "files-toggle", "files-panel", "files-close", "new-file-form", "new-file-name", "files-list", "files-footer", "current-file-name", "code-tools", "code-undo", "code-redo", "code-find"]) {
+for (const id of ["editor-host", "preview", "splitter", "save-state", "preview-error", "dictionary-toggle", "dictionary-panel", "dictionary-tabs", "dictionary-search", "dictionary-list", "dictionary-detail", "dictionary-color-picker", "dictionary-color-format", "dictionary-color-opacity", "console-toggle", "console-count", "preview-console", "console-output", "console-clear", "console-close", "files-toggle", "files-panel", "files-close", "new-file-form", "new-file-name", "files-list", "files-footer", "current-file-name", "code-tools", "code-undo", "code-redo", "code-find", "preview-refresh"]) {
   assert.ok(ids.includes(id), `Missing required element #${id}`);
 }
 assert.ok(html.includes('src="editor.bundle.js"'), "HTML must load the CodeMirror bundle");
@@ -33,6 +33,8 @@ assert.ok(editor.includes("new EditorView("), "One CodeMirror editor must be mou
 assert.ok(html.includes("data-code-insert") && editor.includes("selection: { anchor: selection.from + cursor }"), "Mobile code shortcuts must insert at the current cursor or replace selection");
 assert.ok(editor.includes("openSearchPanel") && editor.includes("undo(editor)") && editor.includes("redo(editor)"), "Editor toolbar must provide find, undo, and redo");
 assert.ok(css.includes(".code-tools") && css.includes("overflow-x:auto"), "Coding shortcut toolbar must remain usable on narrow screens");
+assert.ok(html.includes("data-viewport-width") && editor.includes("setPreviewViewport") && editor.includes('preview.style.width = fit ? "100%" : width + "px"'), "Preview viewport presets must adjust the rendered viewport width");
+assert.ok(html.includes("preview-stage") && css.includes(".preview-stage") && css.includes("overflow:auto"), "Preview must scroll when the selected viewport exceeds available space");
 assert.ok(editor.includes("languageCompartment.reconfigure") && editor.includes("return css()") && editor.includes("return javascript()"), "Project files must select the correct CodeMirror language mode");
 assert.ok(editor.includes('? "project" : "preview"') && editor.includes("projectPreviewUrl(entryPath, token, mode)"), "CSS and JavaScript files must use dedicated standalone preview routes");
 assert.equal(editor.split("new EditorView(").length - 1, 1, "Only one editor instance is allowed");
