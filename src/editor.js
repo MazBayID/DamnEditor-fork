@@ -127,7 +127,6 @@ const editorView = new EditorView({
   }),
   parent: document.querySelector("#editor-host")
 });
-const editorViews = { html: editorView, css: editorView, javascript: editorView };
 function setEditorLanguage(language) {
   const extension = langExtensions[language] || langExtensions.html;
   editorView.dispatch({ effects: languageCompartment.reconfigure(extension) });
@@ -169,7 +168,7 @@ function renderOpenFileTabs() {
     open.addEventListener("click", async () => { try { await activateOpenFile(tab.path); } catch (error) { alert(error.message); } });
     const close = document.createElement("button");
     close.type = "button"; close.className = "open-file-tab-close"; close.textContent = "×"; close.title = "Close tab";
-    close.addEventListener("click", async event => { event.stopPropagation(); if (await saveDraft() === false) { alert("File belum tersimpan. Tab tidak ditutup."); return; } flushActiveFile(); openFileTabs = openFileTabs.filter(x => x.path !== tab.path); if (activeFilePath === tab.path) { activeFilePath = ""; const language = activeLanguage; setEditorLanguage(language); explorerBrowsePath = corePaths[language]; selectedExplorerPath = corePaths[language]; editorViews[language].dispatch({changes:{from:0,to:editorView.state.doc.length,insert:coreFiles[language]||""}}); document.querySelector("#file-label").textContent=corePaths[language]; document.querySelector("#file-label").title=corePaths[language]; } renderOpenFileTabs(); renderFileTree(); });
+    close.addEventListener("click", async event => { event.stopPropagation(); if (await saveDraft() === false) { alert("File belum tersimpan. Tab tidak ditutup."); return; } flushActiveFile(); openFileTabs = openFileTabs.filter(x => x.path !== tab.path); if (activeFilePath === tab.path) { activeFilePath = ""; const language = activeLanguage; setEditorLanguage(language); explorerBrowsePath = corePaths[language]; selectedExplorerPath = corePaths[language]; editorView.dispatch({changes:{from:0,to:editorView.state.doc.length,insert:coreFiles[language]||""}}); document.querySelector("#file-label").textContent=corePaths[language]; document.querySelector("#file-label").title=corePaths[language]; } renderOpenFileTabs(); renderFileTree(); });
     item.append(open, close); host.append(item);
   });
 }
@@ -500,7 +499,7 @@ async function openProjectFile(path, size=0, mime="text/plain"){
   document.querySelectorAll(".tab").forEach(tab=>tab.classList.toggle("active",tab.dataset.language===language));
   document.querySelector("#file-label").textContent=path;
   document.querySelector("#file-label").title=path;
-  editorViews[language].focus();
+  editorView.focus();
   renderOpenFileTabs();
   renderFileTree();
   setSaveStatus("Opened "+path);
@@ -1322,7 +1321,7 @@ function setPreviewMode(enabled) {
   previewToggle.setAttribute("aria-pressed", String(enabled));
   previewToggle.textContent = enabled ? "Editor" : "Preview";
   if (enabled) renderPreview();
-  else editorViews[activeLanguage].focus();
+  else editorView.focus();
 }
 previewToggle.addEventListener("click", () => {
   setPreviewMode(!workspace.classList.contains("preview-mode"));
