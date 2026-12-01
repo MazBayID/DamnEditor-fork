@@ -45,6 +45,11 @@ assert.ok(editor.includes('nativeRequest("search-tree"'), "Search must query unl
 assert.ok(editor.includes('if (document.querySelector("#files-dialog")?.open) refreshFileTree();'), "Project list refresh must not scan a closed file tree");
 assert.ok(css.includes(".project-dialog.storage-dialog"), "Project manager must use proportional responsive sizing");
 assert.ok(html.includes('class="project-manager-selection"'), "Project manager must group project selection and actions");
+assert.ok(editor.includes('select.value = activeProjectId;'), "Project manager must preserve the active project selection");
+assert.ok(editor.includes('option.textContent = "No projects yet — create one";'), "Empty project storage must have a usable empty state");
+assert.ok(!editor.includes('addEventListener("change", event => loadProject(event.target.value))'), "Project selection must not trigger duplicate automatic loads");
+assert.ok(activity.includes("entries.take(250)"), "Explorer must cap rendered directory entries");
+assert.ok(css.includes(".project-dialog.storage-dialog"), "Project manager responsive sizing must remain defined");
 
 const manifestPackage = JSON.parse(pkg);
 assert.equal(manifestPackage.scripts.test, "node scripts/smoke-check.mjs");
