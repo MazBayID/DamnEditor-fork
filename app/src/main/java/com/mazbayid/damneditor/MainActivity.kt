@@ -399,7 +399,7 @@ class MainActivity : Activity() {
                 }
                 "rename-entry" -> {
                     val project = requireProject(root, request.optString("projectId"))
-                    val path = request.optString("path")
+                    val path = safeRelativePath(request.optString("path")).joinToString("/")
                     require(!isCoreProjectFile(path)) { "File utama editor dilindungi dari rename." }
                     val entry = resolveEntry(project, path)
                     val name = request.optString("newName")
