@@ -77,6 +77,7 @@ class MainActivity : Activity() {
                 if (reply != null) replyProject(reply, id, false, error = "Import dibatalkan.")
                 return
             }
+            var createdProject: DocumentFile? = null
             try {
                 val root = projectRoot() ?: throw IllegalStateException("Folder proyek belum dipilih.")
                 val targetId = nextAvailableProjectId(root) ?: throw IllegalStateException("Slot proyek sudah penuh.")
