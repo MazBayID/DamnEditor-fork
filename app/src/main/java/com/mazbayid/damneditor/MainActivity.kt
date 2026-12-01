@@ -271,6 +271,9 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun isCoreProjectFile(path: String): Boolean =
+        path == "index.html" || path == "style.css" || path == "script.js"
+
     private fun nextAvailableProjectId(root: DocumentFile): String? {
         for(number in 1..99) { val id="project-"+number.toString().padStart(2,'0'); if(root.findFile(id)==null)return id }
         return null
@@ -386,6 +389,7 @@ class MainActivity : Activity() {
                 "rename-entry" -> {
                     val project = requireProject(root, request.optString("projectId"))
                     val path = request.optString("path")
+                    require(!isCoreProjectFile(path)) { "File utama editor dilindungi dari rename." }
                     val entry = resolveEntry(project, path)
                     val name = request.optString("newName")
                     validateEntryName(name)
@@ -397,7 +401,9 @@ class MainActivity : Activity() {
                 }
                 "delete-entry" -> {
                     val project = requireProject(root, request.optString("projectId"))
-                    val entry = resolveEntry(project, request.optString("path"))
+                    val path = request.optString("path")
+                    require(!isCoreProjectFile(path)) { "File utama editor dilindungi dari penghapusan." }
+                    val entry = resolveEntry(project, path)
                     if (!entry.delete()) throw IllegalStateException("Gagal menghapus.")
                     replyProject(reply, id, true)
                 }
@@ -416,11 +422,12 @@ class MainActivity : Activity() {
                 }
                 "move-entry" -> {
                     val project = requireProject(root, request.optString("projectId"))
-                    val source = resolveEntry(project, request.optString("path"))
+                    val sourcePath = request.optString("path")
+                    require(!isCoreProjectFile(sourcePath)) { "File utama editor tidak dapat dipindahkan." }
+                    val source = resolveEntry(project, sourcePath)
                     val destPath = request.optString("targetPath")
                     val parent = if (destPath.isBlank()) project else resolveEntry(project, destPath)
                     require(parent.isDirectory) { "Tujuan bukan folder." }
-                    val sourcePath = request.optString("path")
                     require(!source.isDirectory || (destPath != sourcePath && !destPath.startsWith(sourcePath + "/"))) { "Tidak dapat memindahkan folder ke dalam dirinya." }
                     val name = request.optString("targetName", source.name ?: "item")
                     validateEntryName(name)
