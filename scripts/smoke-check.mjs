@@ -34,6 +34,17 @@ assert.ok(activity.includes("allowFileAccess = false"), "WebView file access mus
 assert.ok(activity.includes("Executors.newSingleThreadExecutor()"), "Storage I/O must use a background executor");
 assert.ok(activity.includes("storageExecutor.execute { handleStorageMessage(request, replyProxy) }"), "Native storage requests must not block the UI thread");
 assert.ok(activity.includes("storageExecutor.shutdown()"), "Storage executor must be closed with the Activity");
+assert.ok(activity.includes("private fun listDirectory("), "File explorer must list one directory at a time");
+assert.ok(activity.includes("private fun searchDirectory("), "Project search must be explicitly bounded");
+assert.ok(activity.includes("visited[0] <= 3000"), "Search traversal must be bounded");
+assert.ok(activity.includes('"list-directory" ->'), "Lazy folder expansion must have a native directory action");
+assert.ok(activity.includes('"search-tree" ->'), "File search must query the project tree on demand");
+assert.ok(!activity.includes("node.put(\"children\", listTree(entry"), "File listing must not recursively expand every folder");
+assert.ok(editor.includes('nativeRequest("list-directory"'), "Folder expansion must load its contents on demand");
+assert.ok(editor.includes('nativeRequest("search-tree"'), "Search must query unloaded folders");
+assert.ok(editor.includes('if (document.querySelector("#files-dialog")?.open) refreshFileTree();'), "Project list refresh must not scan a closed file tree");
+assert.ok(css.includes(".project-dialog.storage-dialog"), "Project manager must use proportional responsive sizing");
+assert.ok(html.includes('class="project-manager-selection"'), "Project manager must group project selection and actions");
 
 const manifestPackage = JSON.parse(pkg);
 assert.equal(manifestPackage.scripts.test, "node scripts/smoke-check.mjs");
