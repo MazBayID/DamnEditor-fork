@@ -230,17 +230,31 @@ class MainActivity : Activity() {
         return result
     }
 
+    private fun validateEntryName(name: String) {
+        require(name.isNotBlank() && name.length <= 128 && name != "." && name != ".." &&
+            !name.contains('/') && !name.contains('\\') && !name.contains(':')) {
+            "Nama item tidak valid."
+        }
+    }
+
     private fun copyEntry(source: DocumentFile, parent: DocumentFile, name: String) {
+        validateEntryName(name)
         require(parent.findFile(name) == null) { "Nama tujuan sudah digunakan." }
-        if (source.isDirectory) {
-            val dest = parent.createDirectory(name) ?: throw IllegalStateException("Gagal membuat folder salinan.")
-            source.listFiles().forEach { child -> child.name?.let { copyEntry(child, dest, it) } }
-        } else {
-            val dest = parent.createFile(source.type ?: "application/octet-stream", name)
-                ?: throw IllegalStateException("Gagal membuat file salinan.")
-            contentResolver.openInputStream(source.uri)?.use { input ->
-                contentResolver.openOutputStream(dest.uri)?.use { output -> input.copyTo(output) }
-            } ?: throw IllegalStateException("Gagal membaca sumber.")
+        val destination = (if (source.isDirectory) parent.createDirectory(name)
+            else parent.createFile(source.type ?: "application/octet-stream", name))
+            ?: throw IllegalStateException("Gagal membuat salinan.")
+        try {
+            if (source.isDirectory) {
+                source.listFiles().forEach { child -> child.name?.let { copyEntry(child, destination, it) } }
+            } else {
+                contentResolver.openInputStream(source.uri)?.use { input ->
+                    contentResolver.openOutputStream(destination.uri, "wt")?.use { output -> input.copyTo(output) }
+                        ?: throw IllegalStateException("Gagal menulis salinan.")
+                } ?: throw IllegalStateException("Gagal membaca sumber.")
+            }
+        } catch (error: Exception) {
+            destination.delete()
+            throw error
         }
     }
 
@@ -350,7 +364,7 @@ class MainActivity : Activity() {
                     val parent = if (parentPath.isBlank()) project else resolveEntry(project, parentPath)
                     require(parent.isDirectory) { "Tujuan bukan folder." }
                     val name = request.optString("name")
-                    require(name.isNotBlank() && name.length <= 128 && !name.contains('/') && name != "." && name != "..") { "Nama tidak valid." }
+                    validateEntryName(name)
                     require(parent.findFile(name) == null) { "Nama sudah digunakan." }
                     val item = if (request.optBoolean("directory")) parent.createDirectory(name) else parent.createFile("text/plain", name)
                     if (item == null) throw IllegalStateException("Gagal membuat item.")
@@ -361,7 +375,7 @@ class MainActivity : Activity() {
                     val path = request.optString("path")
                     val entry = resolveEntry(project, path)
                     val name = request.optString("newName")
-                    require(name.isNotBlank() && !name.contains('/') && name != "." && name != "..") { "Nama tidak valid." }
+                    validateEntryName(name)
                     val parentPath = path.substringBeforeLast('/', "")
                     val parent = if (parentPath.isBlank()) project else resolveEntry(project, parentPath)
                     require(parent.findFile(name) == null) { "Nama sudah digunakan." }
@@ -380,7 +394,11 @@ class MainActivity : Activity() {
                     val destPath = request.optString("targetPath")
                     val parent = if (destPath.isBlank()) project else resolveEntry(project, destPath)
                     require(parent.isDirectory) { "Tujuan bukan folder." }
-                    copyEntry(source, parent, request.optString("targetName", source.name ?: "copy"))
+                    val targetName = request.optString("targetName", source.name ?: "copy")
+                    validateEntryName(targetName)
+                    val sourcePath = request.optString("path")
+                    require(!source.isDirectory || (destPath != sourcePath && !destPath.startsWith(sourcePath + "/"))) { "Tidak dapat menyalin folder ke dalam dirinya." }
+                    copyEntry(source, parent, targetName)
                     replyProject(reply, id, true)
                 }
                 "move-entry" -> {
@@ -391,6 +409,7 @@ class MainActivity : Activity() {
                     require(parent.isDirectory) { "Tujuan bukan folder." }
                     require(!source.isDirectory || !destPath.startsWith(request.optString("path") + "/")) { "Tidak dapat memindahkan folder ke dalam dirinya." }
                     val name = request.optString("targetName", source.name ?: "item")
+                    validateEntryName(name)
                     copyEntry(source, parent, name)
                     if (!source.delete()) throw IllegalStateException("Salinan dibuat tetapi sumber gagal dihapus.")
                     replyProject(reply, id, true)
