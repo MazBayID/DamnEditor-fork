@@ -22,7 +22,7 @@ import java.io.FileNotFoundException\nimport java.io.ByteArrayOutputStream\nimpo
 class MainActivity : Activity() {
     private lateinit var webView: WebView
     private var fileChooserCallback: ValueCallback<Array<Uri>>? = null
-    private var pendingExportContent: String? = null\n    private var pendingExportBytes: ByteArray? = null\n    private var pendingImportReply: JavaScriptReplyProxy? = null\n    private var pendingImportRequestId: String? = null
+        private var pendingExportBytes: ByteArray? = null\n    private var pendingImportReply: JavaScriptReplyProxy? = null\n    private var pendingImportRequestId: String? = null
     private var pendingFolderReply: JavaScriptReplyProxy? = null
     private var pendingFolderRequestId: String? = null
     private val fileChooserRequestCode = 1001
@@ -111,10 +111,10 @@ class MainActivity : Activity() {
             val bytes = pendingExportBytes
             pendingExportContent = null
             pendingExportBytes = null
-            if (resultCode != Activity.RESULT_OK || data?.data == null || (content == null && bytes == null)) return
+            if (resultCode != Activity.RESULT_OK || data?.data == null || bytes == null) return
             try {
                 contentResolver.openOutputStream(data.data!!)?.use { output ->
-                    if (bytes != null) output.write(bytes) else output.write(content!!.toByteArray(Charsets.UTF_8))
+                    output.write(bytes))
                 } ?: throw IllegalStateException("Unable to open destination")
                 Toast.makeText(this, "Project ZIP exported", Toast.LENGTH_SHORT).show()
             } catch (_: Exception) {
@@ -439,22 +439,7 @@ class MainActivity : Activity() {
                 val request = JSONObject(message.data ?: return@addWebMessageListener)
                 when (request.optString("type")) {
                     "storage" -> handleStorageMessage(request, replyProxy)
-                    "export-project" -> {
-                        val content = request.optString("content")
-                        if (content.isBlank() || content.length > 5_000_000) {
-                            Toast.makeText(this, "Project is too large to export", Toast.LENGTH_LONG).show()
-                            return@addWebMessageListener
-                        }
-                        val requestedName = request.optString("filename", "damn-editor-backup.json")
-                        val safeName = requestedName.replace(Regex("[^a-zA-Z0-9._-]"), "_").take(100).ifBlank { "damn-editor-backup.json" }
-                        pendingExportContent = content
-                        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
-                            addCategory(Intent.CATEGORY_OPENABLE)
-                            type = "application/json"
-                            putExtra(Intent.EXTRA_TITLE, safeName)
-                        }
-                        startActivityForResult(intent, exportRequestCode)
-                    }
+                                  }
                 }
             } catch (_: Exception) {
                 Toast.makeText(this, "Native request failed", Toast.LENGTH_LONG).show()
