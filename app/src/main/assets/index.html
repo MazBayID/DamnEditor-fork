@@ -15,27 +15,40 @@
     <button id="dictionary-button" class="toolbar-button dictionary-button" type="button">Dictionary</button>
   </header>
 
-  <dialog id="projects-dialog" class="project-dialog storage-dialog">
-    <div class="dialog-title-row"><h2>Storage Manager</h2><button id="close-projects" class="dialog-close-icon" type="button" aria-label="Close">×</button></div>
+  <dialog id="projects-dialog" class="project-dialog storage-dialog" aria-labelledby="projects-title">
+    <div class="dialog-title-row">
+      <div class="project-manager-heading">
+        <span class="project-manager-eyebrow">WORKSPACE</span>
+        <h2 id="projects-title">Project Manager</h2>
+      </div>
+      <div class="project-manager-header-actions">
+        <button id="refresh-projects" class="dialog-close-icon" type="button" aria-label="Refresh projects" title="Refresh projects">↻</button>
+        <button id="close-projects" class="dialog-close-icon" type="button" aria-label="Close">×</button>
+      </div>
+    </div>
     <p class="storage-location" id="storage-location">Storage folder is not connected.</p>
-    <button id="choose-storage-folder" class="storage-primary" type="button">Choose storage folder</button>
-    <button id="create-project" class="storage-primary create-project-button" type="button">＋ New project</button>
-    <label class="storage-label" for="project-select">Projects</label>
-    <select id="project-select" aria-label="Select project"></select>
-    
-    <div class="project-actions">
-      <button id="open-project" type="button">Open</button>
-      <button id="duplicate-project" type="button">Duplicate</button>
+    <div class="project-manager-primary">
+      <button id="choose-storage-folder" class="storage-primary" type="button">Storage location</button>
+      <button id="create-project" class="storage-primary create-project-button" type="button">＋ New project</button>
     </div>
-    <div class="project-actions">
-      <button id="move-project" type="button">Move / Rename</button>
-      <button id="delete-project" type="button">Delete</button>
-    </div>
-    <div class="project-actions">
-      <button id="export-project" type="button">Export ZIP</button>
-      <button id="import-project" type="button">Import ZIP</button>
-    </div>
-    
+    <section class="project-manager-selection" aria-label="Select project">
+      <label class="storage-label" for="project-select">YOUR PROJECTS</label>
+      <select id="project-select" aria-label="Select project"></select>
+      <button id="open-project" class="project-open-button" type="button">Open project</button>
+    </section>
+    <section class="project-manager-actions" aria-label="Project actions">
+      <div class="project-actions">
+        <button id="duplicate-project" type="button">Duplicate</button>
+        <button id="move-project" type="button">Move / Rename</button>
+      </div>
+      <div class="project-actions">
+        <button id="export-project" type="button">Export ZIP</button>
+        <button id="import-project" type="button">Import ZIP</button>
+      </div>
+      <div class="project-actions">
+        <button id="delete-project" class="project-delete-button" type="button">Delete project</button>
+      </div>
+    </section>
     <button id="close-projects-bottom" class="dialog-close" type="button">Close</button>
   </dialog>
 

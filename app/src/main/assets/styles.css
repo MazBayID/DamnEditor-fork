@@ -307,3 +307,148 @@ body[data-theme="light"] .files-title-wrap .files-project-switch::after { color:
 }
 .preview-toggle[aria-pressed="true"] { background: #123047; color: #7dd3fc; border-color: #38bdf8; }
 button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid #38bdf8; outline-offset: 2px; }
+
+/* Proportional Android project manager */
+.project-dialog.storage-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(calc(100vw - 32px), 480px);
+  max-width: 480px;
+  max-height: min(84dvh, 720px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 22px;
+  border: 1px solid #354154;
+  border-radius: 18px;
+  background: #151d2b;
+  color: #e5eaf5;
+  box-shadow: 0 24px 80px #0009;
+}
+.project-manager-heading { min-width: 0; }
+.project-manager-eyebrow {
+  display: block;
+  margin-bottom: 4px;
+  color: #7dd3fc;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: .16em;
+}
+.storage-dialog .dialog-title-row { min-height: 44px; margin-bottom: 10px; }
+.storage-dialog .dialog-title-row h2 { margin: 0; font-size: 19px; line-height: 1.2; }
+.storage-dialog .dialog-close-icon { flex: 0 0 38px; width: 38px; height: 38px; }
+.storage-dialog .storage-location {
+  margin: 0 0 16px;
+  padding: 11px 12px;
+  border: 1px solid #29364a;
+  border-radius: 9px;
+  background: #101827;
+  color: #9eacc0;
+  font-size: 12px;
+  line-height: 1.45;
+}
+.project-manager-primary { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+.storage-dialog .storage-primary {
+  min-width: 0;
+  min-height: 46px;
+  margin: 0;
+  padding: 10px 8px;
+  font-size: 12px;
+  line-height: 1.25;
+}
+.storage-dialog .create-project-button { background: #123047; }
+.project-manager-selection {
+  margin-top: 20px;
+  padding: 14px;
+  border: 1px solid #2c394d;
+  border-radius: 12px;
+  background: #101827;
+}
+.storage-dialog .storage-label {
+  margin: 0 0 8px;
+  color: #93a4bb;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .1em;
+}
+.storage-dialog #project-select {
+  min-height: 48px;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+.storage-dialog .project-open-button {
+  width: 100%;
+  min-height: 44px;
+  margin-top: 9px;
+  border: 1px solid #2474a0;
+  border-radius: 8px;
+  background: #164363;
+  color: #e0f2fe;
+  font-size: 13px;
+  font-weight: 750;
+}
+.project-manager-actions { display: grid; gap: 8px; margin-top: 14px; }
+.storage-dialog .project-actions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; margin: 0; }
+.storage-dialog .project-actions button {
+  min-width: 0;
+  min-height: 44px;
+  padding: 9px 8px;
+  border: 1px solid #354154;
+  border-radius: 8px;
+  background: #202b3c;
+  color: #dbe5f2;
+  font-size: 12px;
+}
+.storage-dialog .project-actions .project-delete-button {
+  grid-column: 1 / -1;
+  color: #fda4af;
+  border-color: #713b4c;
+  background: #351d2b;
+}
+.storage-dialog .dialog-close {
+  min-height: 42px;
+  margin-top: 14px;
+  border-radius: 8px;
+}
+.explorer-retry {
+  width: 100%;
+  padding: 9px 8px;
+  border: 1px solid #713b4c;
+  border-radius: 7px;
+  background: #351d2b;
+  color: #fda4af;
+  text-align: left;
+  font-size: 11px;
+}
+.explorer-empty { padding: 8px 12px; color: #8291a6; font-size: 11px; }
+@media (max-width: 600px) {
+  .project-dialog.storage-dialog {
+    inset: auto 0 0;
+    margin: auto auto 0;
+    width: 100vw;
+    max-width: none;
+    max-height: min(88dvh, 760px);
+    padding: 19px 16px calc(16px + env(safe-area-inset-bottom));
+    border-radius: 20px 20px 0 0;
+    border-bottom: 0;
+  }
+}
+@media (max-width: 360px) {
+  .project-manager-primary { grid-template-columns: 1fr; }
+  .storage-dialog { padding-inline: 14px; }
+}
+body[data-theme="light"] .project-manager-selection,
+body[data-theme="light"] .storage-dialog .storage-location { background: #fff; border-color: #dbe2ea; }
+body[data-theme="light"] .storage-dialog .project-actions button { background: #f1f5f9; color: #334155; border-color: #cbd5e1; }
+body[data-theme="light"] .storage-dialog .project-actions .project-delete-button { background: #fff1f2; color: #be123c; border-color: #fecdd3; }
+body[data-theme="light"] .storage-dialog .project-open-button { background: #dbeafe; color: #1d4ed8; border-color: #93c5fd; }
+
+.storage-dialog button:disabled, .storage-dialog select:disabled {
+  opacity: .42;
+  cursor: not-allowed;
+}
+
+.project-manager-header-actions { display: flex; align-items: center; gap: 7px; }
+.storage-dialog .project-manager-header-actions .dialog-close-icon { flex: 0 0 38px; }
