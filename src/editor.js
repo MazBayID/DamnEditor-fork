@@ -5,7 +5,8 @@ import { html } from "@codemirror/lang-html";
 import { createSaveController } from "./save-controller.mjs";
 import { mountDictionary } from "./dictionary.js";
 
-const entryPath = "index.html";
+let entryPath = "index.html";
+let suppressEditorChange = false;
 const starter = `<!doctype html>
 <html lang="en">
 <head>
@@ -31,6 +32,13 @@ const consolePanel = document.querySelector("#preview-console");
 const consoleOutput = document.querySelector("#console-output");
 const consoleCount = document.querySelector("#console-count");
 const consoleEntries = [];
+const filesToggle = document.querySelector("#files-toggle");
+const filesPanel = document.querySelector("#files-panel");
+const filesList = document.querySelector("#files-list");
+const filesFooter = document.querySelector("#files-footer");
+const currentFileName = document.querySelector("#current-file-name");
+const newFileForm = document.querySelector("#new-file-form");
+const newFileName = document.querySelector("#new-file-name");
 const pendingRequests = new Map();
 let requestSequence = 0;
 let previewTimer = 0;
@@ -75,6 +83,10 @@ function getDocument() {
   return editor.state.doc.toString();
 }
 
+function recoveryStorageKey(path) {
+  return "damneditor:recovery:" + encodeURIComponent(path);
+}
+
 const saveController = createSaveController({
   write: (content, revision) => nativeRequest("save-file", {
     path: entryPath,
@@ -85,8 +97,9 @@ const saveController = createSaveController({
   onStatus: setSaveStatus,
   onRecovery: content => {
     try {
-      if (content === null) localStorage.removeItem("damneditor:recovery:index.html");
-      else localStorage.setItem("damneditor:recovery:index.html", content);
+      const key = recoveryStorageKey(entryPath);
+      if (content === null) localStorage.removeItem(key);
+      else localStorage.setItem(key, content);
     } catch (_) {}
   }
 });
@@ -203,6 +216,158 @@ window.addEventListener("message", event => {
   }
 });
 
+
+function setFilesOpen(open) {
+  filesPanel.hidden = !open;
+  filesToggle.setAttribute("aria-expanded", String(open));
+}
+
+function formatFileSize(bytes) {
+  if (bytes < 1024) return bytes + " B";
+  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " KB";
+  return (bytes / (1024 * 1024)).toFixed(1) + " MB";
+}
+
+function renderFileList(files) {
+  filesList.replaceChildren();
+  if (!files.length) {
+    const empty = document.createElement("div");
+    empty.className = "files-empty";
+    empty.textContent = "Belum ada file di proyek ini.";
+    filesList.append(empty);
+    return;
+  }
+  for (const file of files) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "project-file" + (file.path === entryPath ? " active" : "");
+    button.setAttribute("role", "listitem");
+    const extension = file.name.includes(".") ? file.name.split(".").pop().slice(0, 4) : "file";
+    const icon = document.createElement("span");
+    icon.className = "project-file-icon";
+    icon.textContent = extension;
+    const info = document.createElement("span");
+    info.className = "project-file-info";
+    const name = document.createElement("span");
+    name.className = "project-file-name";
+    name.textContent = file.path;
+    const meta = document.createElement("span");
+    meta.className = "project-file-meta";
+    meta.textContent = formatFileSize(Number(file.size) || 0);
+    info.append(name, meta);
+    button.append(icon, info);
+    button.addEventListener("click", () => { void openProjectFile(file.path); });
+    filesList.append(button);
+  }
+}
+
+async function refreshFileList() {
+  filesList.replaceChildren();
+  const loading = document.createElement("div");
+  loading.className = "files-empty";
+  loading.textContent = "Memuat file proyek...";
+  filesList.append(loading);
+  try {
+    const result = await nativeRequest("list-files");
+    const files = Array.isArray(result.files) ? result.files : [];
+    renderFileList(files);
+    filesFooter.textContent = files.length + " file · Maksimal 300 file, kedalaman folder 8 tingkat";
+  } catch (error) {
+    filesList.replaceChildren();
+    const message = document.createElement("div");
+    message.className = "files-error";
+    message.textContent = error.message || "Tidak dapat membaca daftar file.";
+    filesList.append(message);
+  }
+}
+
+async function openProjectFile(path) {
+  if (path === entryPath) {
+    setFilesOpen(false);
+    return;
+  }
+  try {
+    await saveController.flushNow();
+    const snapshot = saveController.getSnapshot();
+    if (snapshot.savedRevision !== snapshot.revision) {
+      setSaveStatus("error", "Save failed · file tidak dibuka");
+      filesFooter.textContent = "File tidak dibuka karena perubahan saat ini belum berhasil disimpan.";
+      return;
+    }
+    const result = await nativeRequest("read-file", { path });
+    const savedContent = result.content || "";
+    let draft = "";
+    try { draft = localStorage.getItem(recoveryStorageKey(path)) || ""; } catch (_) {}
+    const content = draft && draft !== savedContent ? draft : savedContent;
+    entryPath = path;
+    currentFileName.textContent = path;
+    suppressEditorChange = true;
+    editor.dispatch({ changes: { from: 0, to: editor.state.doc.length, insert: content } });
+    suppressEditorChange = false;
+    renderPreview();
+    if (draft && draft !== savedContent) saveController.markDirty();
+    else {
+      try { localStorage.removeItem(recoveryStorageKey(path)); } catch (_) {}
+      setSaveStatus("saved", "Saved");
+    }
+    setFilesOpen(false);
+    renderFileListFromCurrent();
+  } catch (error) {
+    suppressEditorChange = false;
+    setSaveStatus("error", "Open failed");
+    filesFooter.textContent = error.message || "Tidak dapat membuka file.";
+  }
+}
+
+async function createProjectFile(name) {
+  const safeName = String(name || "").trim();
+  if (!/^[A-Za-z0-9][A-Za-z0-9._ -]{0,79}$/.test(safeName) || safeName === "." || safeName === "..") {
+    filesFooter.textContent = "Gunakan nama file sederhana tanpa slash atau karakter khusus.";
+    return;
+  }
+  let content = "";
+  if (safeName.toLowerCase().endsWith(".html")) {
+    content = ["<!doctype html>", '<html lang="en">', "<head>", '  <meta charset="utf-8">', '  <meta name="viewport" content="width=device-width, initial-scale=1">', "  <title>New page</title>", "</head>", "<body>", "  <main>", "    <h1>New page</h1>", "  </main>", "</body>", "</html>", ""].join("\n");
+  } else if (safeName.toLowerCase().endsWith(".css")) {
+    content = "/* Project styles */\n";
+  } else if (safeName.toLowerCase().endsWith(".js")) {
+    content = "// Project script\n";
+  }
+  try {
+    await nativeRequest("create-file", { path: safeName, content });
+    newFileName.value = "";
+    await refreshFileList();
+    await openProjectFile(safeName);
+  } catch (error) {
+    filesFooter.textContent = error.message || "File tidak dapat dibuat.";
+  }
+}
+
+function renderFileListFromCurrent() {
+  for (const button of filesList.querySelectorAll(".project-file")) {
+    const name = button.querySelector(".project-file-name");
+    button.classList.toggle("active", Boolean(name && name.textContent === entryPath));
+  }
+}
+
+filesToggle.addEventListener("click", () => {
+  if (!filesPanel.hidden) {
+    setFilesOpen(false);
+    return;
+  }
+  if (!document.querySelector("#dictionary-panel").hidden) {
+    document.querySelector("#dictionary-close").click();
+  }
+  setFilesOpen(true);
+  void refreshFileList();
+});
+document.querySelector("#files-close").addEventListener("click", () => setFilesOpen(false));
+document.querySelector("#dictionary-toggle").addEventListener("click", () => setFilesOpen(false));
+newFileForm.addEventListener("submit", event => {
+  event.preventDefault();
+  void createProjectFile(newFileName.value);
+});
+
 async function initializeEditor() {
   let savedContent = "";
   try {
@@ -215,7 +380,7 @@ async function initializeEditor() {
 
   let recoveryContent = "";
   try {
-    recoveryContent = localStorage.getItem("damneditor:recovery:index.html") || "";
+    recoveryContent = localStorage.getItem(recoveryStorageKey(entryPath)) || "";
   } catch (_) {}
 
   const initial = recoveryContent || savedContent || starter;
@@ -227,7 +392,7 @@ async function initializeEditor() {
         html(),
         EditorView.lineWrapping,
         EditorView.updateListener.of(update => {
-          if (!update.docChanged) return;
+          if (!update.docChanged || suppressEditorChange) return;
           saveController.markDirty();
           schedulePreview();
         })
@@ -241,7 +406,7 @@ async function initializeEditor() {
   if (recoveryContent && recoveryContent !== savedContent) {
     saveController.markDirty();
   } else if (recoveryContent) {
-    try { localStorage.removeItem("damneditor:recovery:index.html"); } catch (_) {}
+    try { localStorage.removeItem(recoveryStorageKey(entryPath)); } catch (_) {}
   }
 }
 
@@ -277,7 +442,7 @@ window.addEventListener("pagehide", () => {
 });
 window.addEventListener("beforeunload", () => {
   if (editor) {
-    try { localStorage.setItem("damneditor:recovery:index.html", getDocument()); } catch (_) {}
+    try { localStorage.setItem(recoveryStorageKey(entryPath), getDocument()); } catch (_) {}
   }
 });
 
