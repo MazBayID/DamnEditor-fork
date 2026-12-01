@@ -71,10 +71,11 @@ The dictionary is a **learning and reference feature**, not merely autocomplete 
 
 
 ## Updated implementation path
-1. Verify upstream Acode commit/version, license, dependency licenses, Android buildability and test suite; fork/branch and record upstream revision.
-2. Preserve DamnEditor icon/package identity and maintain tests for the Indonesian HTML/CSS/JavaScript/Colors learning dictionary.
-3. Replace Acode app identity/assets with DamnEditor identity while preserving the existing DamnEditor launcher icon and Android applicationId.
-4. Strip or disable non-goal features to produce a focused mobile HTML IDE.
-5. Build default single-file HTML mode with integrated editor + always-live preview + autosave.
-6. Implement optional CSS/JS separation and combine workflow safely.
-7. Adapt file/project manager UX; expand the learning dictionary only where it materially improves the HTML/CSS/JavaScript workflow; test all acceptance criteria on CI and device.
+1. Stabilize the current independent CodeMirror 6 foundation; preserve the secure WebView bridge, autosave ordering/retry/recovery, and live preview.
+2. Validate editor touch/IME behavior, split-pane layout, dictionary search/copy/insert, and preview diagnostics on supported Android devices.
+3. Implement the SAF-backed project manager and file explorer without breaking the single-file `index.html` default.
+4. Add safe relative asset resolution for project CSS, JavaScript, images and fonts, keeping preview isolated from privileged native APIs.
+5. Expand runtime console diagnostics and user-readable error reporting.
+6. Implement optional CSS/JavaScript extraction and combine actions with confirmation, backup and undo.
+7. Complete dependency and asset license inventory, notices, regression tests and release checks.
+8. Reconsider upstream Acode source integration only if a concrete technical benefit justifies a migration; audit and pin the exact upstream revision before any source reuse.
