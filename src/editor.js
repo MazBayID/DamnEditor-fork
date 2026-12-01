@@ -140,7 +140,7 @@ function renderOpenFileTabs() {
     open.addEventListener("click", () => activateOpenFile(tab.path));
     const close = document.createElement("button");
     close.type = "button"; close.className = "open-file-tab-close"; close.textContent = "×"; close.title = "Close tab";
-    close.addEventListener("click", async event => { event.stopPropagation(); await saveDraft(); flushActiveFile(); openFileTabs = openFileTabs.filter(x => x.path !== tab.path); if (activeFilePath === tab.path) { activeFilePath = ""; const language = activeLanguage; explorerBrowsePath = corePaths[language]; selectedExplorerPath = corePaths[language]; editorViews[language].dispatch({changes:{from:0,to:editorViews[language].state.doc.length,insert:coreFiles[language]||""}}); document.querySelector("#file-label").textContent=corePaths[language]; document.querySelector("#file-label").title=corePaths[language]; } renderOpenFileTabs(); renderFileTree(); });
+    close.addEventListener("click", async event => { event.stopPropagation(); if (await saveDraft() === false) { alert("File belum tersimpan. Tab tidak ditutup."); return; } flushActiveFile(); openFileTabs = openFileTabs.filter(x => x.path !== tab.path); if (activeFilePath === tab.path) { activeFilePath = ""; const language = activeLanguage; explorerBrowsePath = corePaths[language]; selectedExplorerPath = corePaths[language]; editorViews[language].dispatch({changes:{from:0,to:editorViews[language].state.doc.length,insert:coreFiles[language]||""}}); document.querySelector("#file-label").textContent=corePaths[language]; document.querySelector("#file-label").title=corePaths[language]; } renderOpenFileTabs(); renderFileTree(); });
     item.append(open, close); host.append(item);
   });
 }
@@ -446,7 +446,7 @@ async function openProjectFile(path, size=0, mime="text/plain"){
   flushActiveFile();
   const existing = openFileTabs.find(item => item.path === path);
   if (existing) { await activateOpenFile(path); return; }
-  await saveDraft();
+  if (await saveDraft() === false) throw new Error("File sebelumnya belum tersimpan. Periksa izin penyimpanan lalu coba lagi.");
   if (requestedProjectId !== activeProjectId) return;
   const projectId = requestedProjectId;
   const data=await nativeRequest("read-file",{projectId,path});
@@ -556,7 +556,7 @@ async function createProject() {
     alert("Choose a storage folder first.");
     return;
   }
-  await saveDraft();
+  if (await saveDraft() === false) { alert("Project belum tersimpan. Pembuatan proyek dibatalkan."); return; }
   const projectId = nextProjectId();
   if (!projectId) { alert("All 99 project slots are occupied."); return; }
   try {
@@ -567,7 +567,7 @@ async function createProject() {
 }
 async function chooseStorageFolder() {
   try {
-    if (storageReady && activeProjectId) await saveDraft();
+    if (storageReady && activeProjectId && await saveDraft() === false) throw new Error("Project belum tersimpan. Pemilihan folder dibatalkan.");
     await nativeRequest("choose-folder");
     storageReady = true;
     await listProjects();
@@ -588,7 +588,7 @@ async function chooseStorageFolder() {
 }
 async function duplicateProject() {
   if (!activeProjectId) return;
-  await saveDraft();
+  if (await saveDraft() === false) { alert("Project belum tersimpan. Duplikasi dibatalkan."); return; }
   const targetId = nextProjectId();
   if (!targetId) { alert("All 99 project slots are occupied."); return; }
   try {
@@ -605,7 +605,7 @@ async function moveProject() {
     alert("Use project-01 through project-99.");
     return;
   }
-  await saveDraft();
+  if (await saveDraft() === false) { alert("Project belum tersimpan. Pemindahan dibatalkan."); return; }
   try {
     await nativeRequest("move-project", { projectId: activeProjectId, targetId });
     activeProjectId = targetId;
@@ -615,6 +615,7 @@ async function moveProject() {
 }
 async function deleteProject() {
   if (!activeProjectId || !confirm("Delete folder " + activeProjectId + " and all its contents?")) return;
+  if (await saveDraft() === false) { alert("Project belum tersimpan. Penghapusan dibatalkan."); return; }
   const deletedId = activeProjectId;
   try {
     await nativeRequest("delete-project", { projectId: deletedId });
@@ -626,7 +627,7 @@ async function deleteProject() {
 }
 async function exportProject() {
   if (!activeProjectId) return;
-  await saveDraft();
+  if (await saveDraft() === false) { alert("Project belum tersimpan. Export dibatalkan."); return; }
   try {
     const result=await nativeRequest("export-zip",{projectId:activeProjectId});
     setSaveStatus("Preparing ZIP backup ("+result.bytes+" bytes)");
@@ -639,8 +640,14 @@ function scheduleSave() {
 }
 window.addEventListener("pagehide", () => {
   if (activeProjectId && storageReady) {
-    const payload = JSON.stringify({ type: "storage", action: "write-project", id: "pagehide", projectId: activeProjectId, files: currentFiles() });
-    window.DamnEditorNative?.postMessage(payload);
+    flushActiveFile();
+    const requests = [
+      { action: "write-project", projectId: activeProjectId, files: currentFiles() },
+      ...openFileTabs.map(file => ({ action: "write-file", projectId: activeProjectId, path: file.path, content: file.content }))
+    ];
+    requests.forEach((request, index) => {
+      window.DamnEditorNative?.postMessage(JSON.stringify({ type: "storage", id: "pagehide-" + index, ...request }));
+    });
   }
 });
 async function initializeStorage() {
