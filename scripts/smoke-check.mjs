@@ -78,3 +78,15 @@ assert.match(css, /\.files-view-header[^\{]*\{[^}]*display:\s*flex/);
 assert.match(css, /Mobile IDE: editor and live WebView remain visible/);
 assert.doesNotMatch(css, /workspace > \.preview-panel, \.workspace > \.resize-handle \{ display: none/);
 assert.match(activity, /mimeTypeForFileName\(name\)/);
+
+assert.ok(activity.includes("reply.postMessage(response)") && activity.includes("runOnUiThread {"), "Native bridge replies must be posted on the UI thread");
+assert.ok(activity.includes('folder.findFile("$name.txt")'), "Legacy text-suffixed core files must remain readable");
+assert.ok(activity.includes("mimeTypeForFileName(parts.last())"), "ZIP import must preserve known file extensions");
+assert.ok(activity.includes("mimeTypeForFileName(name, child.type)"), "Project duplication must use extension-aware MIME types");
+assert.ok(activity.includes("mimeTypeForFileName(name, source.type)"), "File copy must use extension-aware MIME types");
+assert.ok(editor.includes("Collapse folder") && editor.includes("Open folder "), "Folder expansion and navigation must be separate actions");
+assert.ok(editor.includes('slice(-2).join("/")'), "Duplicate basenames must be distinguishable in open tabs");
+assert.ok(editor.includes('(?:\\.txt)?$/i.test(activeCustom.path)'), "Legacy HTML text-suffixed files must be previewable");
+
+assert.ok(activity.includes("Jenis permintaan editor tidak didukung."), "Invalid native bridge requests must return an explicit error");
+assert.ok(activity.includes("Permintaan editor kosong."), "Empty native bridge messages must not leave JavaScript requests waiting until timeout");

@@ -6,8 +6,8 @@ DamnEditor is an Android-first web IDE for building HTML, CSS, and JavaScript pr
 
 - One CodeMirror 6 editor instance, with HTML, CSS, and JavaScript language support switched through a language compartment.
 - A single file-tab strip for the three starter files and any additional project files.
-- Mobile-first editor workspace; open Preview when needed instead of permanently sacrificing half the phone display.
-- Desktop split editor/preview layout with a draggable divider.
+- Mobile and desktop workspaces keep the code editor and live WebView preview in one window, separated by a draggable divider.
+- On phones the divider is horizontal; on wider screens it is vertical. The Preview control emphasizes the preview without opening another window.
 - Live HTML preview with project-relative assets.
 - SPCK-inspired Files sidebar with a nested tree, breadcrumb navigation, Locate, search, and per-file actions.
 - Project manager backed by Android Storage Access Framework (SAF).
@@ -41,6 +41,8 @@ DamnEditor remembers the selected folder permission using SAF. On Android 11 and
 - The editor uses one CodeMirror instance instead of keeping three editor instances alive.
 - Project switches and file changes are guarded against stale asynchronous responses.
 - File changes are not switched away from when a required save fails.
+- Native storage replies are marshalled onto the Android UI thread; invalid bridge requests return explicit errors instead of waiting for a timeout.
+- Legacy core files with accidental `.txt` suffixes remain readable and are preserved until the user chooses to clean them up.
 - Core file reads, ZIP output, and file-tree traversal have explicit size/depth limits.
 - The WebView does not enable broad file or content access.
 - Preview content runs in a sandboxed iframe.
@@ -62,7 +64,7 @@ CI runs the source smoke checks before assembling the debug APK. These checks va
 - Select a SAF storage folder, create a project, close the app, and reopen it.
 - Edit each starter file and verify the correct file remains selected when switching tabs.
 - Open a nested file, edit it, close/reopen its tab, and confirm the saved content.
-- Create, rename, copy, move, and delete files and folders.
+- Create, rename, copy, move, and delete files and folders; folder names navigate into a directory while separate caret controls expand or collapse its tree.
 - Import and export a ZIP containing nested folders, images, CSS, and JavaScript.
 - Verify project-relative images, stylesheets, and scripts in Preview.
 - Rotate the device, show/hide the Android keyboard, and open/close the Files sidebar and Preview.
