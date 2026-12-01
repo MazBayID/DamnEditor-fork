@@ -1344,6 +1344,10 @@ setPickerFromHex("#38BDF8");
 const themeToggle=document.querySelector("#theme-toggle");
 function setTheme(theme){
   document.body.dataset.theme=theme;
+  // Keep browser-provided controls and dialogs in sync with the selected UI theme.
+  document.documentElement.style.colorScheme=theme;
+  const colorSchemeMeta=document.querySelector('meta[name="color-scheme"]');
+  if(colorSchemeMeta) colorSchemeMeta.content=theme;
   themeToggle.textContent=theme==="light"?"Dark":"Light";
   try{localStorage.setItem("damneditor:theme",theme);}catch(_){}
 }

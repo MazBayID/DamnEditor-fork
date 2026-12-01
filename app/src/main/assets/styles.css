@@ -247,6 +247,7 @@ body[data-theme="light"] .files-explorer .tree-children { border-color: #cbd5e1;
 .file-context-dialog > [data-file-action] { display: block; width: 100%; padding: 12px 10px; border: 0; border-top: 1px solid #303947; background: transparent; color: #dbe5f2; text-align: left; font-size: 13px; }
 .file-context-dialog > .danger-action { color: #fb7185; }
 body[data-theme="light"] .files-dialog, body[data-theme="light"] .files-view-header, body[data-theme="light"] .files-create-row { background: #f8fafc; color: #0f172a; }
+body[data-theme="light"] .files-icon-button { background: #fff !important; color: #334155 !important; border-color: #cbd5e1 !important; }
 body[data-theme="light"] .files-view-header, body[data-theme="light"] .files-breadcrumb, body[data-theme="light"] .files-create-row { border-color: #dbe2ea; }
 body[data-theme="light"] .files-search-wrap { background: #fff; border-color: #cbd5e1; color: #64748b; }
 body[data-theme="light"] .files-search-wrap input { color: #0f172a; }

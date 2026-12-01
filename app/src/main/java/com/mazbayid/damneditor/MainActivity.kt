@@ -306,24 +306,78 @@ class MainActivity : Activity() {
         } catch(_:Exception) { null }
     }
 
-    private fun listDirectory(folder: DocumentFile, prefix: String = ""): JSONArray {
-        val result = JSONArray()
-        val allEntries = folder.listFiles()
-        val entries = allEntries.take(250)
-            .sortedWith(compareBy<DocumentFile>({ !it.isDirectory }, { (it.name ?: "").lowercase() }))
-        entries.forEach { entry ->
-                val name = entry.name ?: return@forEach
-                val isDirectory = entry.isDirectory
-                val path = if (prefix.isEmpty()) name else "$prefix/$name"
-                val node = JSONObject().put("name", name).put("path", path).put("directory", isDirectory)
-                if (isDirectory) {
-                    node.put("loaded", false).put("children", JSONArray())
-                } else {
-                    node.put("size", entry.length()).put("mime", entry.type ?: "application/octet-stream")
+    private data class StorageEntry(
+        val name: String,
+        val uri: Uri,
+        val mimeType: String,
+        val size: Long
+    ) {
+        val isDirectory: Boolean
+            get() = mimeType == DocumentsContract.Document.MIME_TYPE_DIR
+    }
+
+    private data class StorageListing(
+        val entries: List<StorageEntry>,
+        val hasMore: Boolean
+    )
+
+    /**
+     * Read only the requested number of SAF child rows. DocumentFile.listFiles()
+     * materializes every child before callers can apply their own limits.
+     */
+    private fun queryStorageEntries(folderUri: Uri, limit: Int): StorageListing {
+        val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(
+            folderUri,
+            DocumentsContract.getDocumentId(folderUri)
+        )
+        val projection = arrayOf(
+            DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+            DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+            DocumentsContract.Document.COLUMN_MIME_TYPE,
+            DocumentsContract.Document.COLUMN_SIZE
+        )
+        val cursor = contentResolver.query(childrenUri, projection, null, null, null)
+            ?: throw IllegalStateException("Isi folder tidak dapat dibaca dari penyedia penyimpanan.")
+        val entries = ArrayList<StorageEntry>(minOf(limit, 256))
+        var hasMore = false
+        cursor.use {
+            val idColumn = it.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
+            val nameColumn = it.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+            val mimeColumn = it.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_MIME_TYPE)
+            val sizeColumn = it.getColumnIndex(DocumentsContract.Document.COLUMN_SIZE)
+            while (it.moveToNext()) {
+                if (entries.size >= limit) {
+                    hasMore = true
+                    break
                 }
-                result.put(node)
+                val documentId = it.getString(idColumn) ?: continue
+                val name = it.getString(nameColumn) ?: continue
+                val mimeType = it.getString(mimeColumn) ?: "application/octet-stream"
+                val size = if (sizeColumn >= 0 && !it.isNull(sizeColumn)) it.getLong(sizeColumn) else 0L
+                val childUri = DocumentsContract.buildDocumentUriUsingTree(folderUri, documentId)
+                entries.add(StorageEntry(name, childUri, mimeType, size))
             }
-        if (allEntries.size > 250) {
+        }
+        return StorageListing(entries, hasMore)
+    }
+
+    private fun listDirectory(folderUri: Uri, prefix: String = ""): JSONArray {
+        val result = JSONArray()
+        // One extra row tells us whether the 250-item display cap was reached.
+        val listing = queryStorageEntries(folderUri, 251)
+        val entries = listing.entries.take(250)
+            .sortedWith(compareBy<StorageEntry>({ !it.isDirectory }, { it.name.lowercase() }))
+        entries.forEach { entry ->
+            val path = if (prefix.isEmpty()) entry.name else "$prefix/${entry.name}"
+            val node = JSONObject().put("name", entry.name).put("path", path).put("directory", entry.isDirectory)
+            if (entry.isDirectory) {
+                node.put("loaded", false).put("children", JSONArray())
+            } else {
+                node.put("size", entry.size).put("mime", entry.mimeType)
+            }
+            result.put(node)
+        }
+        if (listing.entries.size > 250 || listing.hasMore) {
             result.put(JSONObject().put("name", "More than 250 items — use search").put("path", "")
                 .put("directory", false).put("notice", true))
         }
@@ -331,35 +385,43 @@ class MainActivity : Activity() {
     }
 
     private fun searchDirectory(
-        folder: DocumentFile,
+        folderUri: Uri,
         prefix: String,
         query: String,
         depth: Int = 0,
-        visited: IntArray = intArrayOf(0)
+        visited: IntArray = intArrayOf(0),
+        truncated: BooleanArray = booleanArrayOf(false)
     ): JSONArray {
         require(depth <= 24) { "Struktur folder terlalu dalam untuk pencarian." }
         val result = JSONArray()
-        if (visited[0] >= 3000) return result
-        folder.listFiles()
-            .forEach { entry ->
-                if (visited[0] >= 3000) return@forEach
-                visited[0]++
-                val name = entry.name ?: return@forEach
-                val isDirectory = entry.isDirectory
-                val path = if (prefix.isEmpty()) name else "$prefix/$name"
-                val matches = name.contains(query, ignoreCase = true) || path.contains(query, ignoreCase = true)
-                if (isDirectory) {
-                    val children = searchDirectory(entry, path, query, depth + 1, visited)
-                    if (matches || children.length() > 0) {
-                        result.put(JSONObject().put("name", name).put("path", path)
-                            .put("directory", true).put("loaded", true).put("children", children))
-                    }
-                } else if (matches) {
-                    result.put(JSONObject().put("name", name).put("path", path).put("directory", false)
-                        .put("size", entry.length()).put("mime", entry.type ?: "application/octet-stream"))
-                }
+        val remaining = 3000 - visited[0]
+        if (remaining <= 0) {
+            truncated[0] = true
+            return result
+        }
+        // Request one sentinel row beyond the remaining budget to detect truncation.
+        val listing = queryStorageEntries(folderUri, remaining + 1)
+        if (listing.entries.size > remaining || listing.hasMore) truncated[0] = true
+        listing.entries.take(remaining).forEachIndexed { index, entry ->
+            if (visited[0] >= 3000) {
+                if (index < minOf(remaining, listing.entries.size)) truncated[0] = true
+                return@forEachIndexed
             }
-        if (depth == 0 && visited[0] >= 3000) {
+            visited[0]++
+            val path = if (prefix.isEmpty()) entry.name else "$prefix/${entry.name}"
+            val matches = entry.name.contains(query, ignoreCase = true) || path.contains(query, ignoreCase = true)
+            if (entry.isDirectory) {
+                val children = searchDirectory(entry.uri, path, query, depth + 1, visited, truncated)
+                if (matches || children.length() > 0) {
+                    result.put(JSONObject().put("name", entry.name).put("path", path)
+                        .put("directory", true).put("loaded", true).put("children", children))
+                }
+            } else if (matches) {
+                result.put(JSONObject().put("name", entry.name).put("path", path).put("directory", false)
+                    .put("size", entry.size).put("mime", entry.mimeType))
+            }
+        }
+        if (depth == 0 && truncated[0]) {
             result.put(JSONObject().put("name", "Search limited to first 3,000 items").put("path", "")
                 .put("directory", false).put("notice", true))
         }
@@ -490,20 +552,20 @@ class MainActivity : Activity() {
                 }
                 "list-tree" -> {
                     val project = requireProject(root, request.optString("projectId"))
-                    replyProject(reply, id, true, JSONObject().put("tree", listDirectory(project)))
+                    replyProject(reply, id, true, JSONObject().put("tree", listDirectory(project.uri)))
                 }
                 "list-directory" -> {
                     val project = requireProject(root, request.optString("projectId"))
                     val path = request.optString("path")
                     val folder = if (path.isBlank()) project else resolveEntry(project, path)
                     require(folder.isDirectory) { "Path bukan folder." }
-                    replyProject(reply, id, true, JSONObject().put("tree", listDirectory(folder, path)))
+                    replyProject(reply, id, true, JSONObject().put("tree", listDirectory(folder.uri, path)))
                 }
                 "search-tree" -> {
                     val project = requireProject(root, request.optString("projectId"))
                     val query = request.optString("query").trim()
                     require(query.length in 1..80) { "Kata pencarian harus 1–80 karakter." }
-                    replyProject(reply, id, true, JSONObject().put("tree", searchDirectory(project, "", query)))
+                    replyProject(reply, id, true, JSONObject().put("tree", searchDirectory(project.uri, "", query)))
                 }
                 "read-file" -> {
                     val project = requireProject(root, request.optString("projectId"))
