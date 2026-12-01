@@ -279,9 +279,10 @@ class MainActivity : Activity() {
 
     private fun listDirectory(folder: DocumentFile, prefix: String = ""): JSONArray {
         val result = JSONArray()
-        val entries = folder.listFiles()
+        val allEntries = folder.listFiles()
+        val entries = allEntries.take(250)
             .sortedWith(compareBy<DocumentFile>({ !it.isDirectory }, { (it.name ?: "").lowercase() }))
-        entries.take(250).forEach { entry ->
+        entries.forEach { entry ->
                 val name = entry.name ?: return@forEach
                 val isDirectory = entry.isDirectory
                 val path = if (prefix.isEmpty()) name else "$prefix/$name"
@@ -293,7 +294,7 @@ class MainActivity : Activity() {
                 }
                 result.put(node)
             }
-        if (entries.size > 250) {
+        if (allEntries.size > 250) {
             result.put(JSONObject().put("name", "More than 250 items — use search").put("path", "")
                 .put("directory", false).put("notice", true))
         }
@@ -310,10 +311,9 @@ class MainActivity : Activity() {
         require(depth <= 24) { "Struktur folder terlalu dalam untuk pencarian." }
         val result = JSONArray()
         folder.listFiles()
-            .sortedWith(compareBy<DocumentFile>({ !it.isDirectory }, { (it.name ?: "").lowercase() }))
             .forEach { entry ->
+                if (visited[0] >= 3000) return@forEach
                 visited[0]++
-                require(visited[0] <= 3000) { "Pencarian dibatasi 3.000 item. Persempit folder proyek lalu coba lagi." }
                 val name = entry.name ?: return@forEach
                 val isDirectory = entry.isDirectory
                 val path = if (prefix.isEmpty()) name else "$prefix/$name"
@@ -329,6 +329,10 @@ class MainActivity : Activity() {
                         .put("size", entry.length()).put("mime", entry.type ?: "application/octet-stream"))
                 }
             }
+        if (depth == 0 && visited[0] >= 3000) {
+            result.put(JSONObject().put("name", "Search limited to first 3,000 items").put("path", "")
+                .put("directory", false).put("notice", true))
+        }
         return result
     }
 
