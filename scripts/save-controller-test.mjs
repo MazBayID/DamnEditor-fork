@@ -68,6 +68,28 @@ async function testAutomaticRetry() {
   controller.dispose();
 }
 
+
+async function testFlushWaitsForInFlightWrite() {
+  let release;
+  let content = "current document";
+  const controller = createSaveController({
+    write: () => new Promise(resolve => { release = resolve; }),
+    getContent: () => content,
+    debounceMs: 1000
+  });
+  controller.markDirty();
+  const first = controller.flushNow();
+  let secondFinished = false;
+  const second = controller.flushNow().then(() => { secondFinished = true; });
+  await wait(5);
+  assert.equal(secondFinished, false, "A second flush must wait for the active write");
+  release();
+  await Promise.all([first, second]);
+  assert.equal(controller.getSnapshot().savedRevision, 1);
+  controller.dispose();
+}
+
 await testRevisionOrdering();
 await testAutomaticRetry();
-console.log("DamnEditor save-controller tests passed.");
+await testFlushWaitsForInFlightWrite();
+console.log("DamnEditor save-controller tests passed (ordering, retry, in-flight flush).");
