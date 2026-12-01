@@ -427,7 +427,7 @@ class MainActivity : Activity() {
                 }
                 "move-entry" -> {
                     val project = requireProject(root, request.optString("projectId"))
-                    val sourcePath = request.optString("path")
+                    val sourcePath = safeRelativePath(request.optString("path")).joinToString("/")
                     require(!isCoreProjectFile(sourcePath)) { "File utama editor tidak dapat dipindahkan." }
                     val source = resolveEntry(project, sourcePath)
                     val rawDestPath = request.optString("targetPath")
