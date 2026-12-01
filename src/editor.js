@@ -179,11 +179,24 @@ function exportProject() {
   saveDraft();
   const project = projects.find(item => item.id === activeProjectId);
   if (!project) return;
-  const blob = new Blob([JSON.stringify({ format: "damn-editor-project", version: 1, project }, null, 2)], { type: "application/json" });
+  const content = JSON.stringify({ format: "damn-editor-project", version: 1, project }, null, 2);
+  const filename = project.name.replace(/[^a-z0-9-_]/gi, "_") + ".damnproject.json";
+
+  if (window.DamnEditorNative?.postMessage) {
+    window.DamnEditorNative.postMessage(JSON.stringify({
+      type: "export-project",
+      filename,
+      content
+    }));
+    setSaveStatus("Choose where to save the project");
+    return;
+  }
+
+  const blob = new Blob([content], { type: "application/json" });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
-  link.download = project.name.replace(/[^a-z0-9-_]/gi, "_") + ".damnproject.json";
+  link.download = filename;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
