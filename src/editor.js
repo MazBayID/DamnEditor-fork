@@ -54,31 +54,39 @@ button { padding: 10px 14px; border: 0; border-radius: 9px; background: #38bdf8;
 const projectsKey = "damneditor:projects:v1";
 const activeProjectKey = "damneditor:active-project:v1";
 const defaults = initialCode;
-const emptyFiles = { html: `<!DOCTYPE html>
-<html>
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>New project</title></head>
+const emptyFiles = {
+  html: `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>New project</title>
+</head>
 <body>
   <h1>Hello, world!</h1>
 </body>
-</html>`, css: "", javascript: "" };
-let projects = [];
-let activeProjectId = "default";
-let restored = defaults;
+</html>`,
+  css: "",
+  javascript: ""
+};
 function validFiles(files) {
   return files && typeof files.html === "string" && typeof files.css === "string" && typeof files.javascript === "string";
 }
+let legacyFiles = defaults;
 try {
-  projects = JSON.parse(localStorage.getItem(projectsKey) || "[]");
-  if (!Array.isArray(projects)) projects = [];
-} catch (_) { projects = []; }
-if (!projects.length) {
-  let draft = null;
-  try { draft = JSON.parse(localStorage.getItem("damneditor:draft:v1") || "null"); } catch (_) {}
-  projects = [{ id: "default", name: "Untitled project", files: validFiles(draft?.files) ? draft.files : defaults, updatedAt: new Date().toISOString() }];
-}
-try { activeProjectId = localStorage.getItem(activeProjectKey) || projects[0].id; } catch (_) {}
-if (!projects.some(p => p.id === activeProjectId)) activeProjectId = projects[0].id;
-restored = projects.find(p => p.id === activeProjectId)?.files || defaults;
+  const oldProjects = JSON.parse(localStorage.getItem(projectsKey) || "[]");
+  const oldActiveId = localStorage.getItem(activeProjectKey);
+  const oldActive = Array.isArray(oldProjects) ? oldProjects.find(item => item.id === oldActiveId) || oldProjects[0] : null;
+  if (validFiles(oldActive?.files)) legacyFiles = oldActive.files;
+  else {
+    const oldDraft = JSON.parse(localStorage.getItem("damneditor:draft:v1") || "null");
+    if (validFiles(oldDraft?.files)) legacyFiles = oldDraft.files;
+  }
+} catch (_) {}
+let projects = [];
+let activeProjectId = "";
+let storageReady = false;
+let restored = legacyFiles;
 
 const langExtensions = { html: html(), css: css(), javascript: javascript() };
 const editorTheme = EditorView.theme({
@@ -106,131 +114,253 @@ for (const language of Object.keys(initialCode)) {
   });
 }
 
-const fileNames = { html: "index.html", css: "styles.css", javascript: "script.js" };
+const fileNames = { html: "index.html", css: "style.css", javascript: "script.js" };
 let activeLanguage = "html";
 let previewTimer;
 let saveTimer;
+let saveChain = Promise.resolve();
+let nativeRequestId = 0;
+const nativePending = new Map();
+
+window.DamnEditorNative?.addEventListener("message", event => {
+  try {
+    const response = JSON.parse(event.data);
+    const pending = nativePending.get(response.id);
+    if (!pending) return;
+    nativePending.delete(response.id);
+    clearTimeout(pending.timeout);
+    if (response.ok) pending.resolve(response.data || {});
+    else pending.reject(new Error(response.error || "Storage operation failed."));
+  } catch (_) {}
+});
+
+function nativeRequest(action, payload = {}) {
+  if (!window.DamnEditorNative?.postMessage) return Promise.reject(new Error("Native storage bridge is unavailable."));
+  const id = "req-" + (++nativeRequestId);
+  return new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => {
+      nativePending.delete(id);
+      reject(new Error("Storage request timed out."));
+    }, 20000);
+    nativePending.set(id, { resolve, reject, timeout });
+    window.DamnEditorNative.postMessage(JSON.stringify({ type: "storage", id, action, ...payload }));
+  });
+}
 
 function activeCode(language) { return editorViews[language].state.doc.toString(); }
-
+function currentFiles() {
+  return { html: activeCode("html"), css: activeCode("css"), javascript: activeCode("javascript") };
+}
 function setSaveStatus(message, isError = false) {
   const status = document.querySelector("#save-status");
   status.textContent = message;
   status.classList.toggle("error", isError);
 }
-function currentFiles() {
-  return { html: activeCode("html"), css: activeCode("css"), javascript: activeCode("javascript") };
-}
-function persistProjects() {
-  try {
-    localStorage.setItem(projectsKey, JSON.stringify(projects));
-    localStorage.setItem(activeProjectKey, activeProjectId);
-    setSaveStatus("Saved locally");
-  } catch (_) { setSaveStatus("Storage unavailable", true); }
-}
-function saveDraft() {
-  const project = projects.find(item => item.id === activeProjectId);
-  if (!project) return;
-  project.files = currentFiles();
-  project.updatedAt = new Date().toISOString();
-  persistProjects();
+function updateProjectTitle() {
+  document.querySelector("#project-name").textContent = activeProjectId || "No project open";
 }
 function refreshProjectSelect() {
   const select = document.querySelector("#project-select");
   select.innerHTML = "";
-  projects.forEach(project => {
+  projects.forEach(projectId => {
     const option = document.createElement("option");
-    option.value = project.id;
-    option.textContent = project.name;
+    option.value = projectId;
+    option.textContent = projectId;
     select.append(option);
   });
   select.value = activeProjectId;
+  document.querySelector("#storage-location").textContent = storageReady
+    ? "Connected folder · " + (document.querySelector("#storage-location").dataset.folder || "DamnEditor")
+    : "Choose a folder in shared Android storage to keep real project files.";
 }
-function loadProject(projectId) {
-  const project = projects.find(item => item.id === projectId);
-  if (!project || !validFiles(project.files)) return;
-  if (projectId !== activeProjectId) saveDraft();
-  activeProjectId = projectId;
-  Object.keys(project.files).forEach(language => {
-    editorViews[language].dispatch({ changes: { from: 0, to: editorViews[language].state.doc.length, insert: project.files[language] } });
-  });
-  document.querySelector("#project-name").textContent = project.name;
-  refreshProjectSelect();
-  persistProjects();
-  renderPreview();
-  setSaveStatus("Project opened");
-}
-function createProject() {
-  const name = prompt("Project name:", "New project");
-  if (!name || !name.trim()) return;
-  const id = "p-" + Date.now().toString(36);
-  projects.push({ id, name: name.trim(), files: { ...emptyFiles }, updatedAt: new Date().toISOString() });
-  loadProject(id);
-}
-function renameProject() {
-  const project = projects.find(item => item.id === activeProjectId);
-  if (!project) return;
-  const name = prompt("Rename project:", project.name);
-  if (!name || !name.trim()) return;
-  project.name = name.trim();
-  document.querySelector("#project-name").textContent = project.name;
-  persistProjects();
+async function listProjects() {
+  const result = await nativeRequest("list-projects");
+  projects = result.projects || [];
+  document.querySelector("#storage-location").dataset.folder = result.folderName || "DamnEditor";
   refreshProjectSelect();
 }
-function deleteProject() {
-  if (projects.length <= 1) { alert("Keep at least one project."); return; }
-  const project = projects.find(item => item.id === activeProjectId);
-  if (!project || !confirm(`Delete project "${project.name}"?`)) return;
-  saveDraft();
-  projects = projects.filter(item => item.id !== activeProjectId);
-  loadProject(projects[0].id);
+async function saveDraft() {
+  if (!activeProjectId) {
+    try { localStorage.setItem("damneditor:recovery-draft:v1", JSON.stringify({ files: currentFiles() })); } catch (_) {}
+    return;
+  }
+  if (!storageReady) return;
+  const projectId = activeProjectId;
+  const files = currentFiles();
+  saveChain = saveChain.catch(() => {}).then(() =>
+    nativeRequest("write-project", { projectId, files })
+  ).then(() => {
+    if (activeProjectId === projectId) setSaveStatus("Saved to " + projectId);
+  }).catch(error => setSaveStatus(error.message, true));
+  return saveChain;
+}
+async function loadProject(projectId) {
+  if (!storageReady || !projects.includes(projectId)) return;
+  if (activeProjectId && projectId !== activeProjectId) await saveDraft();
+  try {
+    const result = await nativeRequest("read-project", { projectId });
+    const files = result.files;
+    if (!validFiles(files)) throw new Error("Project files are incomplete.");
+    activeProjectId = projectId;
+    Object.keys(files).forEach(language => {
+      editorViews[language].dispatch({
+        changes: { from: 0, to: editorViews[language].state.doc.length, insert: files[language] }
+      });
+    });
+    updateProjectTitle();
+    refreshProjectSelect();
+    renderPreview();
+    setSaveStatus("Opened " + projectId);
+  } catch (error) {
+    setSaveStatus(error.message, true);
+  }
+}
+function nextProjectId() {
+  for (let number = 1; number <= 99; number++) {
+    const id = "project-" + String(number).padStart(2, "0");
+    if (!projects.includes(id)) return id;
+  }
+  return null;
+}
+async function createProject() {
+  if (!storageReady) {
+    alert("Choose a storage folder first.");
+    document.querySelector("#projects-dialog").showModal();
+    return;
+  }
+  await saveDraft();
+  const projectId = nextProjectId();
+  if (!projectId) { alert("All 99 project slots are occupied."); return; }
+  try {
+    await nativeRequest("create-project", { projectId, ...emptyFiles });
+    await listProjects();
+    await loadProject(projectId);
+  } catch (error) { alert(error.message); }
+}
+async function chooseStorageFolder() {
+  try {
+    await nativeRequest("choose-folder");
+    storageReady = true;
+    await listProjects();
+    if (!projects.length) {
+      const projectId = "project-01";
+      await nativeRequest("create-project", { projectId, ...currentFiles() });
+      await listProjects();
+      await loadProject(projectId);
+      setSaveStatus("Created project-01 in selected folder");
+    } else {
+      const preferred = projects.includes(activeProjectId) ? activeProjectId : projects[0];
+      await loadProject(preferred);
+    }
+  } catch (error) {
+    setSaveStatus(error.message, true);
+    alert(error.message);
+  }
+}
+async function duplicateProject() {
+  if (!activeProjectId) return;
+  await saveDraft();
+  const targetId = nextProjectId();
+  if (!targetId) { alert("All 99 project slots are occupied."); return; }
+  try {
+    await nativeRequest("duplicate-project", { projectId: activeProjectId, targetId });
+    await listProjects();
+    await loadProject(targetId);
+  } catch (error) { alert(error.message); }
+}
+async function moveProject() {
+  if (!activeProjectId) return;
+  const targetId = prompt("Move / rename folder to (project-01 ... project-99):", activeProjectId);
+  if (!targetId || targetId === activeProjectId) return;
+  if (!/^project-(0[1-9]|[1-9][0-9])$/.test(targetId)) {
+    alert("Use project-01 through project-99.");
+    return;
+  }
+  await saveDraft();
+  try {
+    await nativeRequest("move-project", { projectId: activeProjectId, targetId });
+    activeProjectId = targetId;
+    await listProjects();
+    await loadProject(targetId);
+  } catch (error) { alert(error.message); }
+}
+async function deleteProject() {
+  if (!activeProjectId || !confirm("Delete folder " + activeProjectId + " and all its contents?")) return;
+  const deletedId = activeProjectId;
+  try {
+    await nativeRequest("delete-project", { projectId: deletedId });
+    activeProjectId = "";
+    await listProjects();
+    if (projects.length) await loadProject(projects[0]);
+    else await createProject();
+  } catch (error) { alert(error.message); }
 }
 function exportProject() {
-  saveDraft();
-  const project = projects.find(item => item.id === activeProjectId);
-  if (!project) return;
-  const content = JSON.stringify({ format: "damn-editor-project", version: 1, project }, null, 2);
-  const filename = project.name.replace(/[^a-z0-9-_]/gi, "_") + ".damnproject.json";
-
+  if (!activeProjectId) return;
+  const content = JSON.stringify({
+    format: "damn-editor-backup",
+    version: 1,
+    projectId: activeProjectId,
+    files: currentFiles()
+  }, null, 2);
   if (window.DamnEditorNative?.postMessage) {
     window.DamnEditorNative.postMessage(JSON.stringify({
       type: "export-project",
-      filename,
+      filename: activeProjectId + "-backup.json",
       content
     }));
-    setSaveStatus("Choose where to save the project");
-    return;
+    setSaveStatus("Choose where to save backup");
   }
-
-  const blob = new Blob([content], { type: "application/json" });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 function importProject(file) {
   if (!file) return;
   const reader = new FileReader();
-  reader.onload = () => {
+  reader.onload = async () => {
     try {
       const data = JSON.parse(reader.result);
-      if (data.format !== "damn-editor-project" || !validFiles(data.project?.files)) throw new Error("Invalid project file");
-      const id = "p-" + Date.now().toString(36);
-      projects.push({ id, name: String(data.project.name || file.name.replace(/\.damnproject\.json$/i, "")), files: data.project.files, updatedAt: new Date().toISOString() });
-      loadProject(id);
-    } catch (_) { alert("Cannot import: invalid DamnEditor project file."); }
+      const files = data.files || data.project?.files;
+      if (!validFiles(files)) throw new Error("Invalid backup");
+      if (!storageReady) throw new Error("Choose a storage folder first.");
+      const projectId = nextProjectId();
+      if (!projectId) throw new Error("All 99 project slots are occupied.");
+      await nativeRequest("create-project", { projectId, ...files });
+      await listProjects();
+      await loadProject(projectId);
+    } catch (error) { alert("Import failed: " + error.message); }
   };
   reader.readAsText(file);
 }
 function scheduleSave() {
   setSaveStatus("Unsaved changes");
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(saveDraft, 500);
+  saveTimer = setTimeout(saveDraft, 450);
 }
-window.addEventListener("pagehide", saveDraft);
-
+window.addEventListener("pagehide", () => {
+  if (activeProjectId && storageReady) {
+    const payload = JSON.stringify({ type: "storage", action: "write-project", id: "pagehide", projectId: activeProjectId, files: currentFiles() });
+    window.DamnEditorNative?.postMessage(payload);
+  }
+});
+async function initializeStorage() {
+  try {
+    const status = await nativeRequest("storage-status");
+    storageReady = status.configured === true;
+    if (storageReady) {
+      await listProjects();
+      if (projects.length) await loadProject(projects.includes(activeProjectId) ? activeProjectId : projects[0]);
+      else {
+        await nativeRequest("create-project", { projectId: "project-01", ...legacyFiles });
+        await listProjects();
+        await loadProject("project-01");
+      }
+    } else {
+      setSaveStatus("Choose a storage folder");
+      refreshProjectSelect();
+    }
+  } catch (error) {
+    setSaveStatus(error.message, true);
+  }
+}
 function renderPreview() {
   const htmlCode = activeCode("html");
   const cssCode = activeCode("css");
@@ -515,52 +645,141 @@ const dictionary = {
 };
 let dictionaryLanguage = "html";
 const dictionaryDialog = document.querySelector("#dictionary-dialog");
+const cssColorNames = `aliceblue antiquewhite aqua aquamarine azure beige bisque black blanchedalmond blue blueviolet brown burlywood cadetblue chartreuse chocolate coral cornflowerblue cornsilk crimson cyan darkblue darkcyan darkgoldenrod darkgray darkgreen darkgrey darkkhaki darkmagenta darkolivegreen darkorange darkorchid darkred darksalmon darkseagreen darkslateblue darkslategray darkslategrey darkturquoise darkviolet deeppink deepskyblue dimgray dimgrey dodgerblue firebrick floralwhite forestgreen fuchsia gainsboro ghostwhite gold goldenrod gray green greenyellow grey honeydew hotpink indianred indigo ivory khaki lavender lavenderblush lawngreen lemonchiffon lightblue lightcoral lightcyan lightgoldenrodyellow lightgray lightgreen lightgrey lightpink lightsalmon lightseagreen lightskyblue lightslategray lightslategrey lightsteelblue lightyellow lime limegreen linen magenta maroon mediumaquamarine mediumblue mediumorchid mediumpurple mediumseagreen mediumslateblue mediumspringgreen mediumturquoise mediumvioletred midnightblue mintcream mistyrose moccasin navajowhite navy oldlace olive olivedrab orange orangered orchid palegoldenrod palegreen paleturquoise palevioletred papayawhip peachpuff peru pink plum powderblue purple rebeccapurple red rosybrown royalblue saddlebrown salmon sandybrown seagreen seashell sienna silver skyblue slateblue slategray slategrey snow springgreen steelblue tan teal thistle tomato turquoise violet wheat white whitesmoke yellow yellowgreen`.split(" ");
+const colorSyntax = [
+  ["#RRGGBB", "Format HEX enam digit untuk merah, hijau, dan biru."],
+  ["#RGB", "Format HEX singkat; setiap digit digandakan, misalnya #09f menjadi #0099ff."],
+  ["#RRGGBBAA", "HEX delapan digit; dua digit terakhir menentukan alpha/transparansi."],
+  ["rgb(255 0 0)", "Menentukan warna memakai kanal merah, hijau, dan biru."],
+  ["rgba(255, 0, 0, 0.5)", "Format RGB dengan alpha; 0 transparan dan 1 opak."],
+  ["hsl(0 100% 50%)", "Hue, saturation, dan lightness; berguna untuk mengatur variasi warna."],
+  ["hsla(0, 100%, 50%, 0.5)", "Format HSL dengan alpha/transparansi."],
+  ["hwb(0 0% 0%)", "Hue, whiteness, blackness, dan alpha opsional."],
+  ["lab(50% 40 30)", "Warna dalam ruang CIELAB yang lebih berorientasi persepsi."],
+  ["lch(50% 60 30)", "Format LAB berbentuk silinder: lightness, chroma, hue."],
+  ["oklab(0.7 0.1 0.1)", "Ruang warna OKLab yang dirancang agar perubahan terasa lebih seragam secara visual."],
+  ["oklch(70% 0.15 200)", "Format OKLCH: lightness, chroma, dan hue."],
+  ["color(display-p3 1 0 0)", "Memilih warna dari ruang warna display-p3 pada perangkat yang mendukung."],
+  ["transparent", "Warna transparan sepenuhnya."],
+  ["currentColor", "Menggunakan nilai properti color elemen saat ini."]
+];
+function hexToRgb(hex) {
+  const value = hex.replace("#", "");
+  return [parseInt(value.slice(0,2),16), parseInt(value.slice(2,4),16), parseInt(value.slice(4,6),16)];
+}
+function rgbToHsl(r,g,b) {
+  r/=255; g/=255; b/=255;
+  const max=Math.max(r,g,b), min=Math.min(r,g,b), delta=max-min;
+  let h=0, s=0, l=(max+min)/2;
+  if(delta) {
+    s=delta/(1-Math.abs(2*l-1));
+    if(max===r) h=60*(((g-b)/delta)%6);
+    else if(max===g) h=60*((b-r)/delta+2);
+    else h=60*((r-g)/delta+4);
+  }
+  return [Math.round((h+360)%360),Math.round(s*100),Math.round(l*100)];
+}
+function updateColorValues() {
+  const hex=document.querySelector("#color-picker").value.toUpperCase();
+  const [r,g,b]=hexToRgb(hex);
+  const [h,s,l]=rgbToHsl(r,g,b);
+  document.querySelector("#color-hex").textContent=hex;
+  document.querySelector("#color-rgb").textContent=`rgb(${r}, ${g}, ${b})`;
+  document.querySelector("#color-hsl").textContent=`hsl(${h}, ${s}%, ${l}%)`;
+  document.querySelector("#color-preview").style.background=hex;
+}
+async function copyColor(value) {
+  try {
+    await navigator.clipboard.writeText(value);
+    setSaveStatus("Copied " + value);
+  } catch (_) {
+    const input=document.createElement("textarea");
+    input.value=value; document.body.append(input); input.select();
+    document.execCommand("copy"); input.remove();
+    setSaveStatus("Copied " + value);
+  }
+}
+function renderColorDictionary(query) {
+  const list=document.querySelector("#dictionary-list");
+  list.innerHTML="";
+  colorSyntax.filter(([syntax,description]) => (syntax+" "+description).toLowerCase().includes(query)).forEach(([syntax,description]) => {
+    const card=document.createElement("article"); card.className="dictionary-entry";
+    const code=document.createElement("code"); code.textContent=syntax;
+    const text=document.createElement("p"); text.textContent=description;
+    card.append(code,text); list.append(card);
+  });
+  const canvas=document.createElement("canvas");
+  const context=canvas.getContext("2d");
+  cssColorNames.forEach(name => {
+    if(!name.includes(query)) return;
+    context.fillStyle="#000000";
+    context.fillStyle=name;
+    const hex=context.fillStyle;
+    const card=document.createElement("article"); card.className="dictionary-entry color-entry";
+    const swatch=document.createElement("span"); swatch.className="color-swatch"; swatch.style.background=name;
+    const code=document.createElement("code"); code.textContent=name+" · "+hex;
+    const button=document.createElement("button"); button.type="button"; button.textContent="Copy";
+    button.addEventListener("click",()=>copyColor(hex));
+    card.append(swatch,code,button); list.append(card);
+  });
+  if(!list.children.length) list.innerHTML='<p class="dictionary-empty">No matching color found.</p>';
+}
 function renderDictionary() {
-  const query = document.querySelector("#dictionary-search").value.trim().toLowerCase();
-  const entries = dictionary[dictionaryLanguage].filter(([syntax, description]) =>
+  const query=document.querySelector("#dictionary-search").value.trim().toLowerCase();
+  const colorMode=dictionaryLanguage==="colors";
+  document.querySelector("#color-tools").hidden=!colorMode;
+  if(colorMode) { renderColorDictionary(query); return; }
+  const entries=dictionary[dictionaryLanguage].filter(([syntax,description]) =>
     syntax.toLowerCase().includes(query) || description.toLowerCase().includes(query)
   );
-  const list = document.querySelector("#dictionary-list");
-  list.innerHTML = "";
-  if (!entries.length) {
-    list.innerHTML = '<p class="dictionary-empty">No matching syntax found.</p>';
-    return;
-  }
-  entries.forEach(([syntax, description]) => {
-    const card = document.createElement("article");
-    card.className = "dictionary-entry";
-    const code = document.createElement("code");
-    code.textContent = syntax;
-    const text = document.createElement("p");
-    text.textContent = description;
-    card.append(code, text);
-    list.append(card);
+  const list=document.querySelector("#dictionary-list");
+  list.innerHTML="";
+  if(!entries.length) { list.innerHTML='<p class="dictionary-empty">No matching syntax found.</p>'; return; }
+  entries.forEach(([syntax,description]) => {
+    const card=document.createElement("article"); card.className="dictionary-entry";
+    const code=document.createElement("code"); code.textContent=syntax;
+    const text=document.createElement("p"); text.textContent=description;
+    card.append(code,text); list.append(card);
   });
 }
 document.querySelector("#dictionary-button").addEventListener("click", () => {
-  document.querySelector("#dictionary-search").value = "";
+  document.querySelector("#dictionary-search").value="";
   renderDictionary();
   dictionaryDialog.showModal();
 });
-document.querySelector("#close-dictionary").addEventListener("click", () => dictionaryDialog.close());
-document.querySelectorAll(".dictionary-tab").forEach(tab => tab.addEventListener("click", () => {
-  dictionaryLanguage = tab.dataset.dictionary;
-  document.querySelectorAll(".dictionary-tab").forEach(item => item.classList.toggle("active", item === tab));
+document.querySelector("#close-dictionary").addEventListener("click",()=>dictionaryDialog.close());
+document.querySelectorAll(".dictionary-tab").forEach(tab=>tab.addEventListener("click",()=>{
+  dictionaryLanguage=tab.dataset.dictionary;
+  document.querySelectorAll(".dictionary-tab").forEach(item=>item.classList.toggle("active",item===tab));
   renderDictionary();
 }));
-document.querySelector("#dictionary-search").addEventListener("input", renderDictionary);
+document.querySelector("#dictionary-search").addEventListener("input",renderDictionary);
+document.querySelector("#color-picker").addEventListener("input",updateColorValues);
+document.querySelector("#insert-color").addEventListener("click",()=>{
+  const value=document.querySelector("#color-picker").value.toUpperCase();
+  const view=editorViews.css;
+  view.dispatch(view.state.changeByRange(range=>({changes:{from:range.from,to:range.to,insert:value},range:EditorState.selection.single(range.from+value.length)})));
+  document.querySelector('[data-language="css"]').click();
+  scheduleSave(); schedulePreview(); dictionaryDialog.close();
+});
+updateColorValues();
 document.querySelector("#projects-button").addEventListener("click", () => document.querySelector("#projects-dialog").showModal());
 document.querySelector("#close-projects").addEventListener("click", () => document.querySelector("#projects-dialog").close());
+document.querySelector("#close-projects-bottom").addEventListener("click", () => document.querySelector("#projects-dialog").close());
 document.querySelector("#project-select").addEventListener("change", event => loadProject(event.target.value));
+document.querySelector("#open-project").addEventListener("click", () => loadProject(document.querySelector("#project-select").value));
 document.querySelector("#new-project").addEventListener("click", createProject);
-document.querySelector("#rename-project").addEventListener("click", renameProject);
+document.querySelector("#duplicate-project").addEventListener("click", duplicateProject);
+document.querySelector("#move-project").addEventListener("click", moveProject);
 document.querySelector("#delete-project").addEventListener("click", deleteProject);
+document.querySelector("#choose-storage-folder").addEventListener("click", chooseStorageFolder);
 document.querySelector("#export-project").addEventListener("click", exportProject);
 document.querySelector("#import-project").addEventListener("click", () => document.querySelector("#project-file").click());
 document.querySelector("#project-file").addEventListener("change", event => {
   importProject(event.target.files[0]);
   event.target.value = "";
 });
+
 
 
 const workspace = document.querySelector("#workspace");
@@ -592,3 +811,5 @@ window.addEventListener("orientationchange", () => {
 });
 
 renderPreview();
+
+initializeStorage();
