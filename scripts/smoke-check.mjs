@@ -25,6 +25,7 @@ assert.ok(html.includes('aria-controls="dictionary-panel"'), "Dictionary must be
 assert.ok(dictionary.includes("mountDictionary") && editor.includes("mountDictionary({ getEditor: () => editor })"), "Dictionary actions must connect to the CodeMirror editor");
 assert.ok(dictionaryData.includes("rebeccapurple") && dictionaryData.includes("font-size"), "Dictionary data must include CSS named colors");
 assert.ok(dictionary.includes("querySelectorAll") && dictionary.includes("dictionary-color-values") && dictionary.includes("dictionary-color-opacity"), "Dictionary must support category navigation, search, and color formats");
+assert.ok(dictionary.includes('search.addEventListener("input", render)') && dictionary.includes("view.dispatch") && dictionary.includes("navigator.clipboard") && dictionary.includes("Sisipkan"), "Dictionary must search, copy, and insert snippets into CodeMirror");
 assert.ok(css.includes(".dictionary-panel") && css.includes("@media(max-width:560px)"), "Dictionary panel must be responsive on phones");
 assert.ok(packageJson.includes("dictionary-test.mjs"), "CI must execute dictionary data tests");
 assert.ok(editor.includes("new EditorView("), "One CodeMirror editor must be mounted");
