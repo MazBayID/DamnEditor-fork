@@ -38,7 +38,7 @@ assert.ok(editor.includes("createSaveController") && editor.includes("saveContro
 assert.ok(editor.includes('nativeRequest("read-file"') && editor.includes("nativeRequest"), "Editor must use the native storage bridge");
 assert.ok(activity.includes('data.put("exists", exists)') && editor.includes("savedFileExists = result.exists === true"), "Empty saved files must remain distinguishable from missing files");
 assert.ok(editor.includes("recoveryContent !== null") && editor.includes("const initial = hasRecovery"), "Empty recovery drafts must be restored instead of replaced by starter content");
-assert.ok(editor.includes("/<head(?:" + String.fromCharCode(92) + "s"), "Preview diagnostics must match whitespace in head tags");
+assert.ok(activity.includes("injectPreviewDiagnostics") && activity.includes("Pattern.compile"), "Diagnostics must be injected into HTML project preview responses");
 assert.ok(editor.includes("event.source !== preview.contentWindow"), "Preview messages must come from the preview frame");
 assert.ok(controller.includes("revision !== targetRevision"), "Newer edits must not be lost when an older save fails");
 assert.ok(controller.includes("Math.min(retryMaxMs"), "Failed saves must use bounded automatic backoff retries");
