@@ -14,7 +14,7 @@ The first clean application milestone establishes:
 - A searchable Indonesian learning dictionary for HTML, CSS, JavaScript, and CSS colors.
 - A CSS color reference with 148 named colors, HEX/RGB/RGBA/HSL/HSLA output, opacity control, preview, copy, and direct insertion into the editor.
 
-The current storage adapter is intentionally an internal prototype. SAF-backed external projects, project/file navigation, relative asset loading, CSS/JavaScript separation, durable queued-save recovery, and the full Acode-derived feature adaptation remain later milestones. They are not marked complete. The dictionary is a learning/reference feature and is not an autocomplete replacement.
+The current storage adapter is intentionally an internal prototype. SAF-backed external projects, project/file navigation, relative asset loading, CSS/JavaScript separation, durable queued-save recovery, and the remaining project/file management and preview resource features remain later milestones. They are not marked complete. The dictionary is a learning/reference feature and is not an autocomplete replacement.
 
 ## Build
 
