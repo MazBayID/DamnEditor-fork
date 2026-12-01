@@ -254,7 +254,7 @@ public final class MainActivity extends Activity {
                 throw new SecurityException("Invalid project path");
             }
             cursor = new File(cursor, segment);
-            if (Files.exists(cursor.toPath()) && Files.isSymbolicLink(cursor.toPath())) {
+            if (Files.isSymbolicLink(cursor.toPath())) {
                 throw new SecurityException("Symbolic links are not allowed in the project");
             }
         }
