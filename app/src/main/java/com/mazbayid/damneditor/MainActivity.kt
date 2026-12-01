@@ -26,6 +26,7 @@ import android.webkit.WebResourceResponse
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import java.util.zip.ZipInputStream
+import java.util.concurrent.Executors
 
 class MainActivity : Activity() {
     private lateinit var webView: WebView
@@ -42,6 +43,7 @@ class MainActivity : Activity() {
     private val appOrigin = "https://appassets.androidplatform.net"
     private val prefs by lazy { getSharedPreferences("damn-editor-storage", MODE_PRIVATE) }
     private val treeUriKey = "project_tree_uri"
+    private val storageExecutor = Executors.newSingleThreadExecutor()
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
@@ -77,64 +79,77 @@ class MainActivity : Activity() {
             val id = pendingImportRequestId
             pendingImportReply = null
             pendingImportRequestId = null
-            if (resultCode != Activity.RESULT_OK || data?.data == null) {
+            val zipUri = data?.data
+            if (resultCode != Activity.RESULT_OK || zipUri == null) {
                 if (reply != null) replyProject(reply, id, false, error = "Import dibatalkan.")
                 return
             }
-            var createdProject: DocumentFile? = null
-            try {
-                val root = projectRoot() ?: throw IllegalStateException("Folder proyek belum dipilih.")
-                val targetId = nextAvailableProjectId(root) ?: throw IllegalStateException("Slot proyek sudah penuh.")
-                val target = root.createDirectory(targetId) ?: throw IllegalStateException("Gagal membuat proyek.")
-                createdProject = target
-                contentResolver.openInputStream(data.data!!)?.use { input ->
-                    ZipInputStream(input).use { zip ->
-                        var entry: ZipEntry?; var count=0; var total=0L
-                        while (zip.nextEntry.also { entry=it } != null) {
-                            val item=entry!!
-                            count++; require(count<=1500) { "ZIP berisi terlalu banyak item." }
-                            val raw=item.name.replace('\\','/')
-                            require(!raw.startsWith("/") && raw.split('/').none { it==".." || it.isBlank() && !raw.endsWith("/") }) { "ZIP memiliki path tidak aman." }
-                            if(item.isDirectory) {
-                                val directoryParts = raw.trimEnd('/').split('/')
-                                directoryParts.forEach { validateEntryName(it) }
-                                ensureDirectoryPath(target,raw.trimEnd('/'))
-                            } else {
-                                val parts=raw.split('/')
-                                require(parts.none { it.isBlank() || it=="." || it==".." }) { "Nama file ZIP tidak valid." }
-                                parts.forEach { validateEntryName(it) }
-                                val parentPath=parts.dropLast(1).joinToString("/")
-                                val parent=if(parentPath.isBlank()) target else ensureDirectoryPath(target,parentPath)
-                                val file=parent.createFile("application/octet-stream",parts.last()) ?: throw IllegalStateException("Gagal membuat file di ZIP.")
-                                contentResolver.openOutputStream(file.uri)?.use { output ->
-                                    val buffer=ByteArray(8192);var read:Int
-                                    while(zip.read(buffer).also { read=it }!=-1) { total+=read;require(total<=25L*1024*1024) { "ZIP terlalu besar (maksimum 25 MB)." };output.write(buffer,0,read) }
-                                } ?: throw IllegalStateException("Tidak dapat menulis file.")
+            storageExecutor.execute {
+                var createdProject: DocumentFile? = null
+                try {
+                    val root = projectRoot() ?: throw IllegalStateException("Folder proyek belum dipilih.")
+                    val targetId = nextAvailableProjectId(root) ?: throw IllegalStateException("Slot proyek sudah penuh.")
+                    val target = root.createDirectory(targetId) ?: throw IllegalStateException("Gagal membuat proyek.")
+                    createdProject = target
+                    contentResolver.openInputStream(zipUri)?.use { input ->
+                        ZipInputStream(input).use { zip ->
+                            var entry: ZipEntry?; var count = 0; var total = 0L
+                            while (zip.nextEntry.also { entry = it } != null) {
+                                val item = entry!!
+                                count++
+                                require(count <= 1500) { "ZIP berisi terlalu banyak item." }
+                                val raw = item.name.replace(92.toChar(), '/')
+                                require(!raw.startsWith("/") && raw.split('/').none { it == ".." || it.isBlank() && !raw.endsWith("/") }) { "ZIP memiliki path tidak aman." }
+                                if (item.isDirectory) {
+                                    val directoryParts = raw.trimEnd('/').split('/')
+                                    directoryParts.forEach { validateEntryName(it) }
+                                    ensureDirectoryPath(target, raw.trimEnd('/'))
+                                } else {
+                                    val parts = raw.split('/')
+                                    require(parts.none { it.isBlank() || it == "." || it == ".." }) { "Nama file ZIP tidak valid." }
+                                    parts.forEach { validateEntryName(it) }
+                                    val parentPath = parts.dropLast(1).joinToString("/")
+                                    val parent = if (parentPath.isBlank()) target else ensureDirectoryPath(target, parentPath)
+                                    val file = parent.createFile("application/octet-stream", parts.last())
+                                        ?: throw IllegalStateException("Gagal membuat file di ZIP.")
+                                    contentResolver.openOutputStream(file.uri)?.use { output ->
+                                        val buffer = ByteArray(8192)
+                                        var read: Int
+                                        while (zip.read(buffer).also { read = it } != -1) {
+                                            total += read
+                                            require(total <= 25L * 1024 * 1024) { "ZIP terlalu besar (maksimum 25 MB)." }
+                                            output.write(buffer, 0, read)
+                                        }
+                                    } ?: throw IllegalStateException("Tidak dapat menulis file.")
+                                }
+                                zip.closeEntry()
                             }
-                            zip.closeEntry()
                         }
-                    }
-                } ?: throw IllegalStateException("File ZIP tidak dapat dibaca.")
-                if(reply!=null) replyProject(reply,id,true,JSONObject().put("projectId",targetId))
-                Toast.makeText(this,"Project imported: $targetId",Toast.LENGTH_SHORT).show()
-            } catch(error:Exception) {
-                createdProject?.delete()
-                if(reply!=null) replyProject(reply,id,false,error=error.message ?: "Import ZIP gagal.")
-                Toast.makeText(this,"Import ZIP gagal",Toast.LENGTH_LONG).show()
+                    } ?: throw IllegalStateException("File ZIP tidak dapat dibaca.")
+                    if (reply != null) replyProject(reply, id, true, JSONObject().put("projectId", targetId))
+                    runOnUiThread { Toast.makeText(this, "Project imported: $targetId", Toast.LENGTH_SHORT).show() }
+                } catch (error: Exception) {
+                    createdProject?.delete()
+                    if (reply != null) replyProject(reply, id, false, error = error.message ?: "Import ZIP gagal.")
+                    runOnUiThread { Toast.makeText(this, "Import ZIP gagal", Toast.LENGTH_LONG).show() }
+                }
             }
             return
         }
         if (requestCode == exportRequestCode) {
             val bytes = pendingExportBytes
-                        pendingExportBytes = null
-            if (resultCode != Activity.RESULT_OK || data?.data == null || bytes == null) return
-            try {
-                contentResolver.openOutputStream(data.data!!)?.use { output ->
-                    output.write(bytes)
-                } ?: throw IllegalStateException("Unable to open destination")
-                Toast.makeText(this, "Project ZIP exported", Toast.LENGTH_SHORT).show()
-            } catch (_: Exception) {
-                Toast.makeText(this, "Export failed", Toast.LENGTH_LONG).show()
+            pendingExportBytes = null
+            val destination = data?.data
+            if (resultCode != Activity.RESULT_OK || destination == null || bytes == null) return
+            storageExecutor.execute {
+                try {
+                    contentResolver.openOutputStream(destination)?.use { output ->
+                        output.write(bytes)
+                    } ?: throw IllegalStateException("Unable to open destination")
+                    runOnUiThread { Toast.makeText(this, "Project ZIP exported", Toast.LENGTH_SHORT).show() }
+                } catch (_: Exception) {
+                    runOnUiThread { Toast.makeText(this, "Export failed", Toast.LENGTH_LONG).show() }
+                }
             }
         }
     }
@@ -387,15 +402,18 @@ class MainActivity : Activity() {
             val root = projectRoot() ?: throw IllegalStateException("Pilih folder penyimpanan DamnEditor terlebih dahulu.")
             when (action) {
                 "export-zip" -> {
-                    val project=requireProject(root,request.optString("projectId"))
-                    val bytes=zipProject(project)
-                    pendingExportBytes=bytes
-                    val intent=Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
-                        addCategory(Intent.CATEGORY_OPENABLE);type="application/zip"
-                        putExtra(Intent.EXTRA_TITLE,(project.name ?: "project")+"-backup.zip")
+                    val project = requireProject(root, request.optString("projectId"))
+                    val bytes = zipProject(project)
+                    runOnUiThread {
+                        pendingExportBytes = bytes
+                        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                            addCategory(Intent.CATEGORY_OPENABLE)
+                            type = "application/zip"
+                            putExtra(Intent.EXTRA_TITLE, (project.name ?: "project") + "-backup.zip")
+                        }
+                        startActivityForResult(intent, exportRequestCode)
+                        replyProject(reply, id, true, JSONObject().put("bytes", bytes.size))
                     }
-                    startActivityForResult(intent,exportRequestCode)
-                    replyProject(reply,id,true,JSONObject().put("bytes",bytes.size))
                 }
                 "import-zip" -> {
                     if(pendingImportReply!=null)throw IllegalStateException("Picker import sedang terbuka.")
@@ -574,7 +592,14 @@ class MainActivity : Activity() {
             try {
                 val request = JSONObject(message.data ?: return@addWebMessageListener)
                 when (request.optString("type")) {
-                    "storage" -> handleStorageMessage(request, replyProxy)
+                    "storage" -> {
+                        val action = request.optString("action")
+                        if (action == "choose-folder" || action == "import-zip") {
+                            handleStorageMessage(request, replyProxy)
+                        } else {
+                            storageExecutor.execute { handleStorageMessage(request, replyProxy) }
+                        }
+                    }
                 }
             } catch (_: Exception) {
                 Toast.makeText(this, "Native request failed", Toast.LENGTH_LONG).show()
@@ -654,6 +679,7 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        storageExecutor.shutdown()
         if (::webView.isInitialized) {
             (webView.parent as? ViewGroup)?.removeView(webView)
             webView.stopLoading()
