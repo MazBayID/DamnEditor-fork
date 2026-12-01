@@ -176,12 +176,12 @@ async function refreshFileTree() {
         entry.addEventListener("click",()=>{selectedExplorerPath=node.path;document.querySelectorAll(".tree-item").forEach(x=>x.classList.toggle("selected",x===entry));});
         row.append(entry);
         const actions=document.createElement("div");actions.className="tree-actions";
-        [["Rename","rename-entry"],["Copy","copy-entry"],["Delete","delete-entry"]].forEach(([label,op])=>{
+        [["Rename","rename-entry"],["Copy","copy-entry"],["Move","move-entry"],["Delete","delete-entry"]].forEach(([label,op])=>{
           const b=document.createElement("button");b.type="button";b.textContent=label;
           b.addEventListener("click",async()=>{
             try{
               if(op==="rename-entry"){const name=prompt("Nama baru:",node.name);if(!name||name===node.name)return;await nativeRequest(op,{projectId:activeProjectId,path:node.path,newName:name});}
-              else if(op==="copy-entry"){const name=prompt("Nama salinan:",node.name+" copy");if(!name)return;const parent=node.path.includes("/")?node.path.slice(0,node.path.lastIndexOf("/")):"";await nativeRequest(op,{projectId:activeProjectId,path:node.path,targetPath:parent,targetName:name});}
+              else if(op==="copy-entry"||op==="move-entry"){const name=prompt(op==="move-entry"?"Nama tujuan:":"Nama salinan:",op==="move-entry"?node.name:node.name+" copy");if(!name)return;const parent=node.path.includes("/")?node.path.slice(0,node.path.lastIndexOf("/")):"";await nativeRequest(op,{projectId:activeProjectId,path:node.path,targetPath:parent,targetName:name});}
               else{if(!confirm("Hapus "+node.path+"?"))return;await nativeRequest(op,{projectId:activeProjectId,path:node.path});}
               await refreshFileTree();
             }catch(error){alert(error.message);}
