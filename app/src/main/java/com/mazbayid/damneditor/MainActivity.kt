@@ -89,7 +89,7 @@ class MainActivity : Activity() {
                         while (zip.nextEntry.also { entry=it } != null) {
                             val item=entry!!
                             count++; require(count<=1500) { "ZIP berisi terlalu banyak item." }
-                            val raw=item.name.replace('\\\\','/')
+                            val raw=item.name.replace('\\','/')
                             require(!raw.startsWith("/") && raw.split('/').none { it==".." || it.isBlank() && !raw.endsWith("/") }) { "ZIP memiliki path tidak aman." }
                             if(item.isDirectory) ensureDirectoryPath(target,raw.trimEnd('/'))
                             else {
@@ -449,7 +449,6 @@ class MainActivity : Activity() {
                 val request = JSONObject(message.data ?: return@addWebMessageListener)
                 when (request.optString("type")) {
                     "storage" -> handleStorageMessage(request, replyProxy)
-                                  }
                 }
             } catch (_: Exception) {
                 Toast.makeText(this, "Native request failed", Toast.LENGTH_LONG).show()
