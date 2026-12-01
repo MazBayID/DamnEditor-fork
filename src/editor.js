@@ -412,7 +412,8 @@ async function runExplorerAction(action) {
   const node = contextExplorerNode;
   if (!node) return;
   try {
-    await saveDraft();
+    const saved = await saveDraft();
+    if (saved === false) throw new Error("File belum tersimpan. Periksa izin penyimpanan lalu coba lagi.");
     if (action === "rename-entry") {
       const name = prompt("Nama baru:", node.name);
       if (!name || name === node.name) return;
@@ -440,12 +441,14 @@ async function openProjectFile(path, size=0, mime="text/plain"){
   const supported=/\.(html?|css|js|mjs|cjs|ts|jsx|tsx|json|md|txt|xml|svg|php|py|ya?ml|toml|sql|csv|sh|java|kt|c|cpp|h|hpp)$/i.test(path) || /^text\//i.test(mime) || /json|xml|svg/i.test(mime);
   if(!supported) throw new Error("File ini bukan format teks yang didukung editor.");
   if(size>2*1024*1024) throw new Error("File lebih besar dari 2 MB. Untuk menjaga performa, file ini tidak dibuka di editor.");
-  if(!activeProjectId)throw new Error("Open a project first.");
+  const requestedProjectId = activeProjectId;
+  if(!requestedProjectId)throw new Error("Open a project first.");
   flushActiveFile();
   const existing = openFileTabs.find(item => item.path === path);
   if (existing) { await activateOpenFile(path); return; }
   await saveDraft();
-  const projectId = activeProjectId;
+  if (requestedProjectId !== activeProjectId) return;
+  const projectId = requestedProjectId;
   const data=await nativeRequest("read-file",{projectId,path});
   if (projectId !== activeProjectId) return;
   const language=languageForPath(path);
@@ -498,7 +501,11 @@ async function saveDraft() {
     nativeRequest("write-project", { projectId, files }).then(async()=>{ for (const file of customFiles) await nativeRequest("write-file",{projectId,path:file.path,content:file.content}); if(activeFilePath && activeFilePath!==corePaths[activeLanguage]) await nativeRequest("write-file",{projectId,path:activeFilePath,content:activeCode(activeLanguage)}); })
   ).then(() => {
     if (activeProjectId === projectId) setSaveStatus("Saved to " + projectId);
-  }).catch(error => setSaveStatus(error.message, true));
+    return true;
+  }).catch(error => {
+    setSaveStatus(error.message, true);
+    return false;
+  });
   return saveChain;
 }
 async function loadProject(projectId) {
