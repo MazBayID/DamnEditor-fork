@@ -435,7 +435,7 @@ function renderPreview() {
 }
 function schedulePreview() { clearTimeout(previewTimer); previewTimer = setTimeout(renderPreview, 250); }
 
-document.querySelectorAll(".tab").forEach(tab => tab.addEventListener("click", () => {
+document.querySelectorAll(".tab").forEach(tab => tab.addEventListener("click", async () => {\n  await saveDraft();
   activeFilePath = "";
   activeLanguage = tab.dataset.language;
   Object.entries(editorViews).forEach(([language, view]) => {
