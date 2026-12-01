@@ -48,6 +48,7 @@ assert.ok(packageJson.includes("save-controller-test.mjs"), "CI must execute sav
 assert.ok(css.includes(".files-panel") && css.includes(".project-file"), "Project file explorer must have responsive styling");
 assert.ok(activity.includes("WebViewCompat.addWebMessageListener"), "The native bridge must use the origin-restricted message API");
 assert.ok(activity.includes("if (!isMainFrame) return;"), "The native bridge must reject iframe messages");
+assert.ok(activity.includes("shouldOverrideUrlLoading") && activity.includes('"appassets.androidplatform.net".equals(request.getUrl().getHost())'), "Preview subframes must not navigate to the privileged editor origin");
 assert.ok(!activity.includes("addJavascriptInterface"), "The privileged bridge must not be exposed to user preview frames");
 assert.ok(html.includes('sandbox="allow-scripts'), "User preview must remain sandboxed");
 assert.ok(editor.includes("recoveryStorageKey(entryPath)") && editor.includes("recoveryStorageKey(path)"), "Each project file must have its own recovery draft");
