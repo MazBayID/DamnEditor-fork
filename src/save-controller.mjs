@@ -17,6 +17,7 @@ export function createSaveController({
   let disposed = false;
   let timer = null;
   let retryAttempt = 0;
+  let activeFlush = null;
 
   function schedule(delay) {
     if (disposed) return;
@@ -28,13 +29,15 @@ export function createSaveController({
   }
 
   async function flush() {
-    if (disposed || saving || savedRevision === revision) return;
+    if (disposed || savedRevision === revision) return;
+    if (saving) return activeFlush;
 
     const targetRevision = revision;
     const content = getContent();
     saving = true;
     onStatus?.("saving", "Saving");
 
+    const operation = (async () => {
     try {
       await write(content, targetRevision);
       savedRevision = Math.max(savedRevision, targetRevision);
@@ -59,7 +62,11 @@ export function createSaveController({
       schedule(delay);
     } finally {
       saving = false;
+      activeFlush = null;
     }
+    })();
+    activeFlush = operation;
+    return operation;
   }
 
   function markDirty() {
@@ -70,9 +77,11 @@ export function createSaveController({
     schedule(debounceMs);
   }
 
-  function flushNow() {
+  async function flushNow() {
     clearTimeout(timer);
     timer = null;
+    if (activeFlush) await activeFlush;
+    if (disposed || savedRevision === revision) return;
     return flush();
   }
 
