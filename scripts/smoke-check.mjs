@@ -31,6 +31,9 @@ assert.ok(editor.includes("if (await saveDraft() === false) return false;"), "Fa
 assert.ok(activity.includes("onRenderProcessGone"), "WebView renderer termination must be handled");
 assert.ok(activity.includes("readTextLimited(it, 2 * 1024 * 1024)"), "Core project reads must be bounded");
 assert.ok(activity.includes("allowFileAccess = false"), "WebView file access must remain disabled");
+assert.ok(activity.includes("Executors.newSingleThreadExecutor()"), "Storage I/O must use a background executor");
+assert.ok(activity.includes("storageExecutor.execute { handleStorageMessage(request, replyProxy) }"), "Native storage requests must not block the UI thread");
+assert.ok(activity.includes("storageExecutor.shutdown()"), "Storage executor must be closed with the Activity");
 
 const manifestPackage = JSON.parse(pkg);
 assert.equal(manifestPackage.scripts.test, "node scripts/smoke-check.mjs");
