@@ -118,7 +118,10 @@ for (const language of Object.keys(initialCode)) {
 
 const fileNames = { html: "index.html", css: "style.css", javascript: "script.js" };
 let activeLanguage = "html";
-let activeFilePath = "";\nlet coreFiles = { ...restored };\nconst corePaths = { html: "index.html", css: "style.css", javascript: "script.js" };\nfunction languageForPath(path) { const ext=(path.split(".").pop()||"").toLowerCase(); return ext==="css"?"css":(["js","mjs","cjs","ts","jsx","tsx"].includes(ext)?"javascript":"html"); }
+let activeFilePath = "";
+let coreFiles = { ...restored };
+const corePaths = { html: "index.html", css: "style.css", javascript: "script.js" };
+function languageForPath(path) { const ext=(path.split(".").pop()||"").toLowerCase(); return ext==="css"?"css":(["js","mjs","cjs","ts","jsx","tsx"].includes(ext)?"javascript":"html"); }
 let previewTimer;
 let saveTimer;
 let saveChain = Promise.resolve();
@@ -230,7 +233,8 @@ async function listProjects() {
   document.querySelector("#storage-location").dataset.folder = result.folderName || "DamnEditor";
   refreshProjectSelect();
 }
-async function saveDraft() {\n  syncActiveCode();
+async function saveDraft() {
+  syncActiveCode();
   if (!activeProjectId) {
     try { localStorage.setItem("damneditor:recovery-draft:v1", JSON.stringify({ files: currentFiles() })); } catch (_) {}
     return;
@@ -437,14 +441,16 @@ function renderPreview() {
 }
 function schedulePreview() { clearTimeout(previewTimer); previewTimer = setTimeout(renderPreview, 250); }
 
-document.querySelectorAll(".tab").forEach(tab => tab.addEventListener("click", async () => {\n  await saveDraft();
+document.querySelectorAll(".tab").forEach(tab => tab.addEventListener("click", async () => {
+  await saveDraft();
   activeFilePath = "";
   activeLanguage = tab.dataset.language;
   Object.entries(editorViews).forEach(([language, view]) => {
     view.dom.parentElement.classList.toggle("hidden", language !== activeLanguage);
   });
   document.querySelectorAll(".tab").forEach(item => item.classList.toggle("active", item === tab));
-  document.querySelector("#file-label").textContent = fileNames[activeLanguage];\n  document.querySelector("#file-label").title = fileNames[activeLanguage];
+  document.querySelector("#file-label").textContent = fileNames[activeLanguage];
+  document.querySelector("#file-label").title = fileNames[activeLanguage];
   editorViews[activeLanguage].focus();
 }));
 
