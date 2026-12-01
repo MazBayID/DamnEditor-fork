@@ -438,7 +438,7 @@ function renderPreview() {
   if (jsCode) {
     const script = previewDocument.createElement("script");
     script.dataset.damnEditorInjected = "javascript";
-    script.textContent = jsCode.replace(/<\\/script/gi, "<\\\\/script");
+    script.textContent = jsCode.replace(/<\/script/gi, "<\\/script");
     previewDocument.body.append(script);
   }
   const doctype = previewDocument.doctype ? "<!DOCTYPE " + previewDocument.doctype.name + ">" : "<!DOCTYPE html>";
