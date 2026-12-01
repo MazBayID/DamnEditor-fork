@@ -20,11 +20,12 @@ const starter = `<!doctype html>
 </html>
 `;
 
-const native = window.DamnEditorNative;
 const saveState = document.querySelector("#save-state");
 const saveLabel = document.querySelector("#save-label");
 const preview = document.querySelector("#preview");
 const previewError = document.querySelector("#preview-error");
+const pendingRequests = new Map();
+let requestSequence = 0;
 let saveTimer = 0;
 let previewTimer = 0;
 let revision = 0;
@@ -32,6 +33,36 @@ let savedRevision = 0;
 let savingRevision = -1;
 let saving = false;
 let editor;
+
+window.DamnEditorNative.addEventListener("message", event => {
+  try {
+    const response = JSON.parse(event.data);
+    const pending = pendingRequests.get(response.id);
+    if (!pending) return;
+    pendingRequests.delete(response.id);
+    clearTimeout(pending.timeout);
+    if (response.ok) pending.resolve(response.data || {});
+    else pending.reject(new Error(response.error || "Storage operation failed"));
+  } catch (_) {}
+});
+
+function nativeRequest(action, payload = {}) {
+  return new Promise((resolve, reject) => {
+    const id = "request-" + (++requestSequence);
+    const timeout = setTimeout(() => {
+      pendingRequests.delete(id);
+      reject(new Error("Storage request timed out"));
+    }, 20000);
+    pendingRequests.set(id, { resolve, reject, timeout });
+    try {
+      window.DamnEditorNative.postMessage(JSON.stringify({ id, action, ...payload }));
+    } catch (error) {
+      clearTimeout(timeout);
+      pendingRequests.delete(id);
+      reject(error);
+    }
+  });
+}
 
 function setSaveStatus(status, message) {
   saveState.className = "save-state" + (status === "saving" ? " saving" : status === "error" ? " error" : "");
@@ -79,12 +110,9 @@ function saveLatest() {
   saving = true;
   savingRevision = targetRevision;
   setSaveStatus("saving", "Saving");
-  try {
-    if (!native) throw new Error("Native storage bridge unavailable");
-    native.saveFile(entryPath, content, targetRevision);
-  } catch (_) {
-    window.onNativeSaveResult(targetRevision, false);
-  }
+  nativeRequest("save-file", { path: entryPath, content, revision: targetRevision })
+    .then(() => window.onNativeSaveResult(targetRevision, true))
+    .catch(() => window.onNativeSaveResult(targetRevision, false));
 }
 
 window.onNativeSaveResult = (targetRevision, success) => {
@@ -116,36 +144,44 @@ window.addEventListener("message", event => {
   }
 });
 
-let savedContent = "";
-try { savedContent = native?.readFile(entryPath) || ""; } catch (_) {}
-let recoveryContent = "";
-try { recoveryContent = localStorage.getItem("damneditor:recovery:index.html") || ""; } catch (_) {}
-const initial = recoveryContent || savedContent || starter;
+async function initializeEditor() {
+  let savedContent = "";
+  try {
+    const result = await nativeRequest("read-file", { path: entryPath });
+    savedContent = result.content || "";
+  } catch (error) {
+    setSaveStatus("error", "Storage unavailable");
+    updatePreviewError(error.message);
+  }
+  let recoveryContent = "";
+  try { recoveryContent = localStorage.getItem("damneditor:recovery:index.html") || ""; } catch (_) {}
+  const initial = recoveryContent || savedContent || starter;
 
-editor = new EditorView({
-  state: EditorState.create({
-    doc: initial,
-    extensions: [
-      basicSetup,
-      html(),
-      EditorView.lineWrapping,
-      EditorView.updateListener.of(update => {
-        if (!update.docChanged) return;
-        revision += 1;
-        setSaveStatus("saving", "Unsaved changes");
-        try { localStorage.setItem("damneditor:recovery:index.html", getDocument()); } catch (_) {}
-        scheduleSave();
-        schedulePreview();
-      })
-    ]
-  }),
-  parent: document.querySelector("#editor-host")
-});
+  editor = new EditorView({
+    state: EditorState.create({
+      doc: initial,
+      extensions: [
+        basicSetup,
+        html(),
+        EditorView.lineWrapping,
+        EditorView.updateListener.of(update => {
+          if (!update.docChanged) return;
+          revision += 1;
+          setSaveStatus("saving", "Unsaved changes");
+          try { localStorage.setItem("damneditor:recovery:index.html", getDocument()); } catch (_) {}
+          scheduleSave();
+          schedulePreview();
+        })
+      ]
+    }),
+    parent: document.querySelector("#editor-host")
+  });
 
-renderPreview();
-if (recoveryContent && recoveryContent !== savedContent) {
-  revision = 1;
-  scheduleSave(0);
+  renderPreview();
+  if (recoveryContent && recoveryContent !== savedContent) {
+    revision = 1;
+    scheduleSave(0);
+  }
 }
 
 const workspace = document.querySelector("#workspace");
@@ -180,7 +216,9 @@ window.addEventListener("pagehide", () => {
   if (savedRevision !== revision) saveLatest();
 });
 window.addEventListener("beforeunload", () => {
-  if (savedRevision !== revision) {
+  if (editor && savedRevision !== revision) {
     try { localStorage.setItem("damneditor:recovery:index.html", getDocument()); } catch (_) {}
   }
 });
+
+initializeEditor();
