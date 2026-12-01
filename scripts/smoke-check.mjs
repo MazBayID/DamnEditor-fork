@@ -17,14 +17,14 @@ const [html, css, editor, controller, controllerTests, activity, manifest, gradl
 
 const ids = html.split('id="').slice(1).map(part => part.split('"')[0]);
 assert.equal(ids.length, new Set(ids).size, "HTML IDs must be unique");
-for (const id of ["editor-host", "preview", "splitter", "save-state", "preview-error", "dictionary-toggle", "dictionary-panel", "dictionary-tabs", "dictionary-search", "dictionary-list", "dictionary-detail", "dictionary-color-picker", "dictionary-color-format"]) {
+for (const id of ["editor-host", "preview", "splitter", "save-state", "preview-error", "dictionary-toggle", "dictionary-panel", "dictionary-tabs", "dictionary-search", "dictionary-list", "dictionary-detail", "dictionary-color-picker", "dictionary-color-format", "dictionary-color-opacity"]) {
   assert.ok(ids.includes(id), `Missing required element #${id}`);
 }
 assert.ok(html.includes('src="editor.bundle.js"'), "HTML must load the CodeMirror bundle");
 assert.ok(html.includes('aria-controls="dictionary-panel"'), "Dictionary must be reachable from the workspace");
 assert.ok(dictionary.includes("mountDictionary") && editor.includes("mountDictionary({ getEditor: () => editor })"), "Dictionary actions must connect to the CodeMirror editor");
-assert.ok(dictionaryData.includes("rebeccapurple") && dictionaryData.includes("font-size") === false, "Dictionary data must include CSS named colors");
-assert.ok(dictionary.includes("querySelectorAll") && dictionary.includes("dictionary-color-values"), "Dictionary must support category navigation, search, and color formats");
+assert.ok(dictionaryData.includes("rebeccapurple") && dictionaryData.includes("font-size"), "Dictionary data must include CSS named colors");
+assert.ok(dictionary.includes("querySelectorAll") && dictionary.includes("dictionary-color-values") && dictionary.includes("dictionary-color-opacity"), "Dictionary must support category navigation, search, and color formats");
 assert.ok(css.includes(".dictionary-panel") && css.includes("@media(max-width:560px)"), "Dictionary panel must be responsive on phones");
 assert.ok(packageJson.includes("dictionary-test.mjs"), "CI must execute dictionary data tests");
 assert.ok(editor.includes("new EditorView("), "One CodeMirror editor must be mounted");
