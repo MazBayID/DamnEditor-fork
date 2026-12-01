@@ -88,3 +88,38 @@ iframe { flex: 1; width: 100%; min-height: 0; border: 0; background: white; }
   .dictionary-dialog { max-height: calc(100dvh - 16px); }
   .dictionary-list { max-height: calc(100dvh - 190px); }
 }
+
+
+/* Storage Manager */
+.dialog-title-row { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.dialog-title-row h2 { margin:0 0 10px; }
+.storage-location { margin:0 0 12px; color:#94a3b8; font-size:11px; overflow-wrap:anywhere; }
+.storage-primary, .insert-color-button { width:100%; border:1px solid #24516a; border-radius:8px; padding:10px; background:#123047; color:#7dd3fc; font-size:12px; font-weight:700; margin-bottom:12px; }
+.storage-label { display:block; margin:8px 0 6px; color:#94a3b8; font-size:11px; }
+.storage-dialog { max-height:90dvh; overflow:auto; }
+.storage-dialog .project-actions button { min-width:0; }
+.storage-dialog .dialog-close-icon { flex:0 0 32px; }
+.storage-dialog .dialog-close { width:100%; }
+
+/* CSS color reference */
+.dictionary-tabs { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); }
+.color-tools { padding:10px; margin-bottom:10px; border:1px solid #26344d; border-radius:10px; background:#0d1425; }
+.color-picker-row { display:flex; align-items:center; gap:10px; color:#aab7ca; font-size:12px; }
+.color-picker-row input[type="color"] { width:42px; height:34px; border:1px solid #334155; border-radius:7px; padding:2px; background:#172238; }
+.color-preview { flex:1; height:28px; border-radius:6px; border:1px solid #475569; background:#38bdf8; }
+.color-values { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; margin:10px 0; }
+.color-values > div { min-width:0; padding:7px; border-radius:7px; background:#172238; }
+.color-values small { display:block; margin-bottom:4px; color:#8492aa; font-size:9px; }
+.color-values code { display:block; color:#7dd3fc; font-size:10px; overflow-wrap:anywhere; }
+.insert-color-button { margin:0; }
+.color-hint { margin:8px 0 0; color:#8492aa; font-size:10px; line-height:1.4; }
+.color-entry { display:grid; grid-template-columns:34px minmax(0,1fr) auto; align-items:center; gap:10px; }
+.color-swatch { width:32px; height:32px; border:1px solid #64748b66; border-radius:7px; }
+.color-entry code { margin:0; }
+.color-entry button { border:1px solid #334155; border-radius:6px; padding:6px 8px; background:#172238; color:#cbd5e1; font-size:10px; }
+@media(max-width:420px) {
+  .topbar { gap:5px; }
+  .brand { font-size:11px; }
+  .toolbar-button { padding:6px 5px; font-size:9px; }
+  .color-values { grid-template-columns:1fr; }
+}
