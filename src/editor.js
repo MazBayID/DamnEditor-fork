@@ -1,4 +1,4 @@
-import { basicSetup } from "@codemirror/commands";
+import { basicSetup } from "codemirror";
 import { EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { html } from "@codemirror/lang-html";
