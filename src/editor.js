@@ -41,6 +41,17 @@ button { padding: 10px 14px; border: 0; border-radius: 9px; background: #38bdf8;
 });`
 };
 
+const storageKey = "damneditor:draft:v1";
+const defaults = initialCode;
+let restored = defaults;
+try {
+  const saved = JSON.parse(localStorage.getItem(storageKey) || "null");
+  if (saved && saved.files && typeof saved.files.html === "string" &&
+      typeof saved.files.css === "string" && typeof saved.files.javascript === "string") {
+    restored = saved.files;
+  }
+} catch (_) {}
+
 const langExtensions = { html: html(), css: css(), javascript: javascript() };
 const editorTheme = EditorView.theme({
   "&": { height: "100%", backgroundColor: "#0d1425", color: "#dbeafe", fontSize: "12px" },
@@ -58,9 +69,9 @@ for (const language of Object.keys(initialCode)) {
   const host = document.querySelector(`#editor-${language}`);
   editorViews[language] = new EditorView({
     state: EditorState.create({
-      doc: initialCode[language],
+      doc: restored[language],
       extensions: [basicSetup, langExtensions[language], editorTheme, EditorView.updateListener.of(update => {
-        if (update.docChanged) schedulePreview();
+        if (update.docChanged) { schedulePreview(); scheduleSave(); }
       })]
     }),
     parent: host
@@ -69,9 +80,37 @@ for (const language of Object.keys(initialCode)) {
 
 const fileNames = { html: "index.html", css: "styles.css", javascript: "script.js" };
 let activeLanguage = "html";
-let previewTimer;
+let previewTimer;\nlet saveTimer;
 
 function activeCode(language) { return editorViews[language].state.doc.toString(); }
+
+function setSaveStatus(message, isError = false) {
+  const status = document.querySelector("#save-status");
+  status.textContent = message;
+  status.classList.toggle("error", isError);
+}
+function saveDraft() {
+  try {
+    localStorage.setItem(storageKey, JSON.stringify({
+      version: 1,
+      updatedAt: new Date().toISOString(),
+      files: {
+        html: activeCode("html"),
+        css: activeCode("css"),
+        javascript: activeCode("javascript")
+      }
+    }));
+    setSaveStatus("Saved locally");
+  } catch (error) {
+    setSaveStatus("Storage unavailable", true);
+  }
+}
+function scheduleSave() {
+  setSaveStatus("Unsaved changes");
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(saveDraft, 500);
+}
+window.addEventListener("pagehide", saveDraft);
 
 function renderPreview() {
   const htmlCode = activeCode("html");
