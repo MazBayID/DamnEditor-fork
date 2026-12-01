@@ -308,6 +308,12 @@ function renderFileTree() {
         explorerBrowsePath = node.path;
         renderExplorerBreadcrumb();
         document.querySelector("#context-entry-name").textContent = node.name;
+        const protectedCore = !node.directory && Object.values(corePaths).includes(node.path);
+        ["rename-entry", "move-entry", "delete-entry"].forEach(action => {
+          const control = document.querySelector('[data-file-action="' + action + '"]');
+          control.disabled = protectedCore;
+          control.title = protectedCore ? "Built-in editor file is protected" : "";
+        });
         document.querySelector("#file-context-dialog").showModal();
       });
       row.append(entry, menu);
@@ -492,6 +498,7 @@ async function loadProject(projectId) {
     updateProjectTitle();
     refreshProjectSelect();
     renderPreview();
+    if (document.querySelector("#projects-dialog").open) document.querySelector("#projects-dialog").close();
     setSaveStatus("Opened " + projectId);
   } catch (error) {
     setSaveStatus(error.message, true);
@@ -1117,6 +1124,13 @@ document.querySelector("#files-close").addEventListener("click", () => document.
 const filesDialog = document.querySelector("#files-dialog");
 filesDialog.addEventListener("click", event => { if (event.target === filesDialog) filesDialog.close(); });
 document.querySelector("#files-refresh").addEventListener("click", refreshFileTree);
+document.querySelector("#files-project-title").addEventListener("click", async () => {
+  try {
+    await listProjects();
+    document.querySelector("#projects-dialog").showModal();
+  } catch (error) { alert(error.message); }
+});
+document.querySelector("#create-project").addEventListener("click", createProject);
 document.querySelector("#files-locate").addEventListener("click", async () => {
   if (!activeFilePath) return;
   explorerBrowsePath = activeFilePath;
