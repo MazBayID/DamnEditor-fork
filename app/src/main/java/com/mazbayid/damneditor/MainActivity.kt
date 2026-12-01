@@ -65,7 +65,7 @@ class MainActivity : Activity() {
                     } catch (_: Exception) {
                         fileChooserCallback = null
                         filePathCallback.onReceiveValue(null)
-                        false
+                        true
                     }
                 }
             }
