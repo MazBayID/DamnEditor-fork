@@ -39,6 +39,8 @@ const filesPanel = document.querySelector("#files-panel");
 const filesList = document.querySelector("#files-list");
 const filesFooter = document.querySelector("#files-footer");
 const currentFileName = document.querySelector("#current-file-name");
+const activeEditorFile = document.querySelector("#active-editor-file");
+const activeLanguage = document.querySelector("#active-language");
 const newFileForm = document.querySelector("#new-file-form");
 const newFileName = document.querySelector("#new-file-name");
 const pendingRequests = new Map();
@@ -317,6 +319,9 @@ async function openProjectFile(path) {
     const content = draft && draft !== savedContent ? draft : savedContent;
     entryPath = path;
     currentFileName.textContent = path;
+    activeEditorFile.textContent = path;
+    const extension = path.split(".").pop().toUpperCase();
+    activeLanguage.textContent = extension === "MJS" ? "JS" : extension;
     suppressEditorChange = true;
     editor.dispatch({
       changes: { from: 0, to: editor.state.doc.length, insert: content },
