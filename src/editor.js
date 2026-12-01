@@ -320,8 +320,9 @@ async function openProjectFile(path) {
     entryPath = path;
     currentFileName.textContent = path;
     activeEditorFile.textContent = path;
-    const extension = path.split(".").pop().toUpperCase();
-    activeLanguage.textContent = extension === "MJS" ? "JS" : extension;
+    const extension = path.split(".").pop().toLowerCase();
+    activeLanguage.textContent = extension === "css" ? "CSS"
+      : extension === "js" || extension === "mjs" ? "JavaScript" : "HTML";
     suppressEditorChange = true;
     editor.dispatch({
       changes: { from: 0, to: editor.state.doc.length, insert: content },
