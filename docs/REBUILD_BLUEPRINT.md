@@ -41,7 +41,7 @@ Start from a clean implementation rather than layering new features on the previ
 ## Design requirements
 - Reference-driven, familiar, proportionate UI—not invented layout experiments. Neutral standard developer-editor appearance; style only when user requests.
 - Mobile portrait workspace: editor and preview are both present, stacked vertically, with a touch-adjustable divider. Start with editor 55–60%, preview 40–45%; both have usable minimum sizes. On wider landscape/tablet, use side-by-side panes. Preserve split ratio.
-- Compact but understandable top bar; current project/file breadcrumb; horizontal tabs; file/sidebar access; coding-symbol/keyboard toolbar only when it helps. Avoid toolbar clutter and text overlap.
+- Compact but understandable top bar; current project/file breadcrumb; horizontal tabs; file/sidebar access; coding-symbol/keyboard toolbar only when it helps. Keep the searchable learning dictionary in a separate, dismissible panel so it never crowds the primary workspace. Avoid toolbar clutter and text overlap.
 - File explorer should match established editor semantics: folder name tap navigates into folder; distinct caret expands/collapses; breadcrumb moves to parent/root; Locate reveals active file; recent files; search; clear context actions. Do not mix navigation with expand toggle.
 - Project Manager should use readable rows/cards with title, secondary path/status, and overflow actions. Text wraps/truncates deliberately, touch targets are generous, safe areas respected. No cramped rows or overlapping controls.
 - Light, dark, and system themes; standard typography and spacing; no cyberpunk styling by default.
@@ -49,7 +49,7 @@ Start from a clean implementation rather than layering new features on the previ
 ## Functional architecture
 1. Native Android shell: SAF directory selection and persisted permissions, project/file operations, ZIP import/export, lifecycle, typed native bridge. All bridge responses returned on UI thread, structured success/failure, timeouts handled, user-readable diagnostics.
 2. Workspace state: project root, active file, open tabs, editor buffers, dirty revision IDs, autosave queue, split position, sidebar state, theme/settings.
-3. Editor: CodeMirror 6 or a proven mobile editor. HTML/CSS/JS language mode, line numbers, indentation, bracket matching, autocomplete, find/replace, undo/redo, formatting, touch symbol keys and reliable IME.
+3. Editor: CodeMirror 6 or a proven mobile editor. HTML/CSS/JS language mode, line numbers, indentation, bracket matching, autocomplete, find/replace, undo/redo, formatting, touch symbol keys and reliable IME.\n   - Separate learning dictionary: searchable HTML/CSS/JavaScript/Colors reference with Indonesian explanations, syntax, examples and value alternatives. It is a learning tool, not merely autocomplete. Color reference includes named colors, HEX/RGB/RGBA/HSL/HSLA, picker, opacity, preview, copy and insert actions.
 4. File model: actual paths and extension; arbitrary assets; no phantom starter files; never normalize user filename by appending .txt. New project may include starter HTML/CSS/JS, all actual files.
 5. Preview: render assembled current document plus linked project CSS/JS, resolving relative image/font/script resources safely. Use a local virtual origin/resource loader; no broad file-access permissions. Capture console output and JS exceptions. Preview is always live.
 6. Save engine: versioned dirty buffers; serialized per-path writes; debounced autosave; flush on switch/background; show Saving/Saved/Failed; retry; recovery draft; never falsely mark saved on failure.
@@ -75,5 +75,5 @@ Start from a clean implementation rather than layering new features on the previ
 - [ ] Relative CSS/JS/images/fonts work from project tree.
 - [ ] Folder navigation, breadcrumb, Locate and tabs behave predictably.
 - [ ] Project Manager never overlaps text or controls at phone widths.
-- [ ] Existing icon and application identity retained.
+- [ ] Existing icon and application identity retained.\n- [ ] Dictionary search returns matching explanations; copy and insert actions work without breaking autosave/live preview.
 - [ ] Build tests pass and physical device tests are documented; don't claim device success from CI alone.
