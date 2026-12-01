@@ -168,6 +168,10 @@ function renderOpenFileTabs() {
     open.type = "button"; open.className = "open-file-tab-name"; open.textContent = tab.path.split("/").pop(); open.title = tab.path;
     open.addEventListener("click", async () => { try { await activateOpenFile(tab.path); } catch (error) { alert(error.message); } });
     const close = document.createElement("button");
+    const baseName = tab.path.split("/").pop();
+    const duplicateLabel = Object.values(corePaths).some(path => path.toLowerCase() === baseName.toLowerCase()) ||
+      openFileTabs.some(other => other !== tab && other.path.split("/").pop().toLowerCase() === baseName.toLowerCase());
+    open.textContent = duplicateLabel ? tab.path.split("/").slice(-2).join("/") : baseName;
     close.type = "button"; close.className = "open-file-tab-close"; close.textContent = "×"; close.title = "Close tab";
     close.addEventListener("click", async event => { event.stopPropagation(); if (await saveDraft() === false) { alert("File belum tersimpan. Tab tidak ditutup."); return; } flushActiveFile(); openFileTabs = openFileTabs.filter(x => x.path !== tab.path); if (activeFilePath === tab.path) { activeFilePath = ""; const language = activeLanguage; setEditorLanguage(language); explorerBrowsePath = corePaths[language]; selectedExplorerPath = corePaths[language]; editorView.dispatch({changes:{from:0,to:editorView.state.doc.length,insert:coreFiles[language]||""}}); document.querySelector("#file-label").textContent=corePaths[language]; document.querySelector("#file-label").title=corePaths[language]; } renderOpenFileTabs(); renderFileTree(); });
     item.append(open, close); host.append(item);
@@ -190,7 +194,12 @@ async function activateOpenFile(path) {
   document.querySelector("#file-label").textContent=tab.path;document.querySelector("#file-label").title=tab.path;
   renderOpenFileTabs(); renderFileTree(); editorView.focus();
 }
-function languageForPath(path) { const ext=(path.split(".").pop()||"").toLowerCase(); return ext==="css"?"css":(["js","mjs","cjs","ts","jsx","tsx"].includes(ext)?"javascript":"html"); }
+function languageForPath(path) {
+  const lower = path.toLowerCase();
+  if (/\.css(?:\.txt)?$/.test(lower)) return "css";
+  if (/\.(?:js|mjs|cjs|ts|jsx|tsx)(?:\.txt)?$/.test(lower)) return "javascript";
+  return "html";
+}
 let previewTimer;
 let saveTimer;
 let saveChain = Promise.resolve();
@@ -361,14 +370,36 @@ function renderFileTree() {
       const entry = document.createElement("button");
       entry.type = "button";
       entry.className = "tree-item" + (node.path === currentEditorFilePath() ? " current-file" : "");
-      entry.textContent = node.directory ? (expanded ? "▾ " : "▸ ") + "▰ " + node.name : fileIconForName(node.name) + " " + node.name;
+      entry.textContent = node.directory ? "▰ " + node.name : fileIconForName(node.name) + " " + node.name;
       entry.title = node.path;
-      entry.setAttribute("aria-label", (node.directory ? "Folder " : "File ") + node.name);
-      if (node.directory) entry.setAttribute("aria-expanded", String(expanded));
+      entry.setAttribute("aria-label", (node.directory ? "Open folder " : "Open file ") + node.name);
       entry.addEventListener("click", async () => {
         selectedExplorerPath = node.path;
         explorerBrowsePath = node.path;
         if (node.directory) {
+          collapsedTreeFolders.delete(node.path);
+          expandExplorerAncestors(node.path, true);
+          renderFileTree();
+          if (!node.loaded) await loadExplorerDirectory(node);
+        } else {
+          try {
+            await openProjectFile(node.path, node.size || 0, node.mime || "");
+            document.querySelector("#files-dialog").close();
+          } catch (error) { alert(error.message); }
+        }
+      });
+      if (node.directory) {
+        const toggle = document.createElement("button");
+        toggle.type = "button";
+        toggle.className = "tree-toggle";
+        toggle.textContent = expanded ? "▾" : "▸";
+        toggle.title = expanded ? "Collapse folder" : "Expand folder";
+        toggle.setAttribute("aria-label", toggle.title + " " + node.name);
+        toggle.setAttribute("aria-expanded", String(expanded));
+        toggle.addEventListener("click", async event => {
+          event.stopPropagation();
+          selectedExplorerPath = node.path;
+          explorerBrowsePath = node.path;
           if (collapsedTreeFolders.has(node.path)) {
             collapsedTreeFolders.delete(node.path);
             renderFileTree();
@@ -377,13 +408,9 @@ function renderFileTree() {
             collapsedTreeFolders.add(node.path);
             renderFileTree();
           }
-        } else {
-          try {
-            await openProjectFile(node.path, node.size || 0, node.mime || "");
-            document.querySelector("#files-dialog").close();
-          } catch (error) { alert(error.message); }
-        }
-      });
+        });
+        row.append(toggle);
+      }
       const menu = document.createElement("button");
       menu.type = "button";
       menu.className = "tree-more";
@@ -845,7 +872,7 @@ async function initializeStorage() {
 function renderPreview() {
   const activeCustom = activeFilePath && activeFilePath !== corePaths[activeLanguage]
     ? openFileTabs.find(item => item.path === activeFilePath) : null;
-  const isHtmlFile = activeCustom && /\.html?$/i.test(activeCustom.path);
+  const isHtmlFile = activeCustom && /\.html?(?:\.txt)?$/i.test(activeCustom.path);
   const htmlCode = isHtmlFile ? activeCode("html") : coreFiles.html || "";
   const cssCode = activeCustom?.language === "css" ? activeCode("css") : coreFiles.css || "";
   const jsCode = activeCustom?.language === "javascript" ? activeCode("javascript") : coreFiles.javascript || "";
