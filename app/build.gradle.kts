@@ -22,4 +22,5 @@ android {
 
 dependencies {
     implementation("androidx.webkit:webkit:1.18.0")
+    implementation("androidx.documentfile:documentfile:1.0.1")
 }
