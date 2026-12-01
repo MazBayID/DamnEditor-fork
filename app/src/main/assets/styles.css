@@ -264,3 +264,16 @@ body[data-theme="light"] .file-context-dialog > .danger-action { color: #be123c;
 
 /* The HTML hidden attribute must always win over explorer layout rules. */
 #file-explorer[hidden] { display: none !important; }
+
+
+.files-title-wrap .files-project-switch {
+  display: flex; align-items: center; gap: 7px; max-width: 100%;
+  padding: 0; border: 0; background: transparent; color: inherit;
+  font: inherit; font-size: 14px; font-weight: 650; text-align: left;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.files-title-wrap .files-project-switch span { color: #8c9bad; font-size: 13px; }
+.create-project-button { margin: 0 0 12px; }
+.file-context-dialog > [data-file-action]:disabled { opacity: .38; cursor: not-allowed; }
+body[data-theme="light"] .files-title-wrap .files-project-switch { color: #0f172a; }
+body[data-theme="light"] .files-title-wrap .files-project-switch span { color: #64748b; }
