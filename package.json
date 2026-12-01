@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "scripts": {
     "build": "esbuild src/editor.js --bundle --minify --format=iife --outfile=app/src/main/assets/editor.bundle.js",
-    "test": "node scripts/smoke-check.mjs"
+    "test": "node scripts/smoke-check.mjs && node scripts/save-controller-test.mjs"
   },
   "devDependencies": {
     "esbuild": "0.27.0"
