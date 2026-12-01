@@ -53,6 +53,7 @@ public final class MainActivity extends Activity {
         WebViewAssetLoader projectAssetLoader = new WebViewAssetLoader.Builder()
                 .setDomain("damneditor-preview.local")
                 .addPathHandler("/project/", path -> serveProjectFile(path))
+                .addPathHandler("/preview/", path -> serveStandalonePreview(path))
                 .build();
 
         webView = new WebView(this);
@@ -90,6 +91,46 @@ public final class MainActivity extends Activity {
 
         setContentView(webView);
         webView.loadUrl("https://appassets.androidplatform.net/assets/index.html");
+    }
+
+    private WebResourceResponse serveStandalonePreview(String requestedPath) {
+        try {
+            String path = Uri.decode(requestedPath);
+            if (path.startsWith("/")) path = path.substring(1);
+            File file = resolveSafeFile(path);
+            if (!file.isFile() || file.length() > 2 * 1024 * 1024) return notFoundResponse();
+            String lower = file.getName().toLowerCase(java.util.Locale.ROOT);
+            String baseDirectory = path.contains("/") ? path.substring(0, path.lastIndexOf('/') + 1) : "";
+            String baseUrl = "https://damneditor-preview.local/project/" + encodeProjectPath(baseDirectory);
+            String resourceUrl = "https://damneditor-preview.local/project/" + encodeProjectPath(path);
+            String html = "<!doctype html><html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><base href='" + baseUrl + "'>" + previewDiagnosticsScript();
+            if (lower.endsWith(".css")) {
+                html += "<link rel='stylesheet' href='" + resourceUrl + "'></head><body><main style='font:14px system-ui;padding:20px'><h2>CSS preview</h2><p>Style diterapkan pada halaman demonstrasi.</p><button>Button</button></main></body></html>";
+            } else if (lower.endsWith(".js") || lower.endsWith(".mjs")) {
+                String type = lower.endsWith(".mjs") ? " type='module'" : "";
+                html += "</head><body><main style='font:14px system-ui;padding:20px'><h2>JavaScript preview</h2><p>Script berjalan pada halaman demonstrasi.</p><button id='demo-button'>Button</button></main><script" + type + " src='" + resourceUrl + "'></script></body></html>";
+            } else {
+                return notFoundResponse();
+            }
+            return new WebResourceResponse("text/html", "UTF-8", 200, "OK",
+                    Collections.singletonMap("Cache-Control", "no-store"), new ByteArrayInputStream(html.getBytes(StandardCharsets.UTF_8)));
+        } catch (Exception ignored) {
+            return notFoundResponse();
+        }
+    }
+
+    private String encodeProjectPath(String path) {
+        String[] parts = path.split("/", -1);
+        StringBuilder encoded = new StringBuilder();
+        for (int i = 0; i < parts.length; i++) {
+            if (i > 0) encoded.append('/');
+            encoded.append(Uri.encode(parts[i]));
+        }
+        return encoded.toString();
+    }
+
+    private String previewDiagnosticsScript() {
+        return "<script>(function(){function send(level,args){var msg=Array.prototype.map.call(args,function(v){try{return typeof v==='string'?v:JSON.stringify(v)}catch(e){return String(v)}}).join(' ').slice(0,4000);parent.postMessage({type:'damneditor-console',level:level,message:msg,timestamp:Date.now()},'*')}['log','info','warn','error'].forEach(function(level){var original=console[level];console[level]=function(){send(level,arguments);if(original)original.apply(console,arguments)}});window.addEventListener('error',function(e){var m=e.message||'Script error';send('error',[m]);parent.postMessage({type:'damneditor-preview-error',message:m},'*')});window.addEventListener('unhandledrejection',function(e){var m=String(e.reason);send('error',['Unhandled promise rejection: '+m]);parent.postMessage({type:'damneditor-preview-error',message:m},'*')})})();</script>";
     }
 
     private WebResourceResponse serveProjectFile(String requestedPath) {
