@@ -116,60 +116,49 @@ const saveController = createSaveController({
   }
 });
 
-function renderPreview() {
-  if (!entryPath.toLowerCase().endsWith(".html")) {
-    previewError.hidden = true;
-    clearConsole();
-    preview.srcdoc = "<!doctype html><html><body style='font:14px system-ui;padding:24px;color:#444'><h3>HTML preview</h3><p>Live preview hanya tersedia saat membuka file HTML. File CSS dan JavaScript dapat diedit di sini; pengaitan relative asset akan ditambahkan pada tahap berikutnya.</p></body></html>";
-    return;
-  }
-  const source = getDocument();
-  const diagnostics = `<script>
-    (function() {
-      function send(level, values) {
-        var message = values.map(function(value) {
-          if (typeof value === "string") return value;
-          if (value instanceof Error) return value.name + ": " + value.message;
-          try {
-            var encoded = JSON.stringify(value);
-            return encoded === undefined ? String(value) : encoded;
-          } catch (_) { return String(value); }
-        }).join(" ");
-        parent.postMessage({type:"damneditor-console", level:level, message:message.slice(0, 4000), timestamp:Date.now()}, "*");
-      }
-      ["log", "info", "warn", "error"].forEach(function(level) {
-        var original = console[level];
-        console[level] = function() {
-          send(level, Array.prototype.slice.call(arguments));
-          if (original) original.apply(console, arguments);
-        };
-      });
-      window.addEventListener("error", function(event) {
-        var message = event.message || "Script error";
-        send("error", [message]);
-        parent.postMessage({type:"damneditor-preview-error", message:message}, "*");
-      });
-      window.addEventListener("unhandledrejection", function(event) {
-        var message = String(event.reason);
-        send("error", ["Unhandled promise rejection:", message]);
-        parent.postMessage({type:"damneditor-preview-error", message:message}, "*");
-      });
-    })();
-  </script>`;
-  let html = source;
-  const headPattern = /<head(?:\s[^>]*)?>/i;
-  if (headPattern.test(html)) {
-    html = html.replace(headPattern, match => match + diagnostics);
-  } else {
-    const doctype = html.match(/<!doctype[^>]*>/i);
-    const diagnosticHead = "<head>" + diagnostics + "</head>";
-    html = doctype
-      ? html.replace(doctype[0], doctype[0] + diagnosticHead)
-      : diagnosticHead + html;
-  }
+let previewRenderToken = 0;
+
+function projectPreviewUrl(path, version) {
+  const encoded = path.split("/").map(encodeURIComponent).join("/");
+  return "https://damneditor-preview.local/project/" + encoded + "?v=" + version;
+}
+
+async function renderPreview() {
+  const token = ++previewRenderToken;
   previewError.hidden = true;
   clearConsole();
-  preview.srcdoc = html;
+  try {
+    await saveController.flushNow();
+    const snapshot = saveController.getSnapshot();
+    if (token !== previewRenderToken) return;
+    if (snapshot.savedRevision !== snapshot.revision) {
+      updatePreviewError("Preview menunggu file berhasil disimpan.");
+      return;
+    }
+  } catch (error) {
+    if (token !== previewRenderToken) return;
+    updatePreviewError("Preview tidak dapat diperbarui: " + (error.message || "Save failed"));
+    return;
+  }
+
+  const url = projectPreviewUrl(entryPath, token);
+  const extension = entryPath.split(".").pop().toLowerCase();
+  if (extension === "html" || extension === "htm") {
+    preview.src = url;
+    return;
+  }
+
+  const directory = entryPath.includes("/") ? entryPath.slice(0, entryPath.lastIndexOf("/") + 1) : "";
+  const baseUrl = projectPreviewUrl(directory + "index.html", token).replace(/index\\.html\\?v=.*$/, "");
+  let documentHtml = "<!doctype html><html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><base href='" + baseUrl + "'>";
+  if (extension === "css") {
+    documentHtml += "<link rel='stylesheet' href='" + url + "'></head><body><main style='font:14px system-ui;padding:20px'><h2>CSS preview</h2><p>Style diterapkan pada halaman demonstrasi.</p><button>Button</button></main></body></html>";
+  } else if (extension === "js" || extension === "mjs") {
+    documentHtml += "</head><body><main style='font:14px system-ui;padding:20px'><h2>JavaScript preview</h2><p>Script berjalan pada halaman demonstrasi.</p><button id='demo-button'>Button</button></main><script src='" + url + "'></script></body></html>";
+  } else {
+    documentHtml += "</head><body><p>Preview belum tersedia untuk jenis file ini.</p></body></html>";
+  }
+  if (token === previewRenderToken) preview.srcdoc = documentHtml;
 }
 
 function schedulePreview() {
