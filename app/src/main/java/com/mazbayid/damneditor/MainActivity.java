@@ -5,6 +5,8 @@ import android.os.Bundle;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.webkit.WebResourceResponse;
+import android.net.Uri;
 
 import androidx.webkit.WebViewAssetLoader;
 import androidx.webkit.WebMessageCompat;
@@ -16,6 +18,8 @@ import org.json.JSONArray;
 
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.ByteArrayInputStream;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
@@ -44,7 +48,8 @@ public final class MainActivity extends Activity {
         ensureStarterFile();
 
         WebViewAssetLoader assetLoader = new WebViewAssetLoader.Builder()
-                .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))
+                .setDomain("damneditor-preview.local")
+                .addPathHandler("/project/", path -> serveProjectFile(path))
                 .build();
 
         webView = new WebView(this);
@@ -80,6 +85,71 @@ public final class MainActivity extends Activity {
 
         setContentView(webView);
         webView.loadUrl("https://appassets.androidplatform.net/assets/index.html");
+    }
+
+    private WebResourceResponse serveProjectFile(String requestedPath) {
+        try {
+            String path = Uri.decode(requestedPath);
+            if (path.startsWith("/")) path = path.substring(1);
+            File file = resolveSafeFile(path);
+            if (!file.isFile()) return notFoundResponse();
+            if (file.length() > 10 * 1024 * 1024) return notFoundResponse();
+            String mime = mimeTypeFor(file.getName());
+            InputStream stream;
+            if ("text/html".equals(mime)) {
+                String html = new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
+                html = injectPreviewDiagnostics(html);
+                stream = new ByteArrayInputStream(html.getBytes(StandardCharsets.UTF_8));
+            } else {
+                stream = Files.newInputStream(file.toPath());
+            }
+            java.util.Map<String, String> headers = new java.util.HashMap<>();
+            headers.put("Cache-Control", "no-store, no-cache, must-revalidate");
+            headers.put("X-Content-Type-Options", "nosniff");
+            return new WebResourceResponse(mime, "UTF-8", 200, "OK", headers, stream);
+        } catch (Exception ignored) {
+            return notFoundResponse();
+        }
+    }
+
+    private WebResourceResponse notFoundResponse() {
+        return new WebResourceResponse("text/plain", "UTF-8", 404, "Not Found",
+                Collections.singletonMap("Cache-Control", "no-store"),
+                new ByteArrayInputStream(new byte[0]));
+    }
+
+    private String mimeTypeFor(String filename) {
+        String lower = filename.toLowerCase(java.util.Locale.ROOT);
+        if (lower.endsWith(".html") || lower.endsWith(".htm")) return "text/html";
+        if (lower.endsWith(".css")) return "text/css";
+        if (lower.endsWith(".js") || lower.endsWith(".mjs")) return "application/javascript";
+        if (lower.endsWith(".json")) return "application/json";
+        if (lower.endsWith(".svg")) return "image/svg+xml";
+        if (lower.endsWith(".png")) return "image/png";
+        if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) return "image/jpeg";
+        if (lower.endsWith(".gif")) return "image/gif";
+        if (lower.endsWith(".webp")) return "image/webp";
+        if (lower.endsWith(".ico")) return "image/x-icon";
+        if (lower.endsWith(".woff")) return "font/woff";
+        if (lower.endsWith(".woff2")) return "font/woff2";
+        if (lower.endsWith(".ttf")) return "font/ttf";
+        if (lower.endsWith(".otf")) return "font/otf";
+        if (lower.endsWith(".xml")) return "application/xml";
+        if (lower.endsWith(".txt")) return "text/plain";
+        return "application/octet-stream";
+    }
+
+    private String injectPreviewDiagnostics(String html) {
+        String script = "<script>(function(){function send(level,args){var msg=Array.prototype.map.call(args,function(v){try{return typeof v==='string'?v:JSON.stringify(v)}catch(e){return String(v)}}).join(' ').slice(0,4000);parent.postMessage({type:'damneditor-console',level:level,message:msg,timestamp:Date.now()},'*')}['log','info','warn','error'].forEach(function(level){var original=console[level];console[level]=function(){send(level,arguments);if(original)original.apply(console,arguments)}});window.addEventListener('error',function(e){var m=e.message||'Script error';send('error',[m]);parent.postMessage({type:'damneditor-preview-error',message:m},'*')});window.addEventListener('unhandledrejection',function(e){var m=String(e.reason);send('error',['Unhandled promise rejection: '+m]);parent.postMessage({type:'damneditor-preview-error',message:m},'*')})})();</script>";
+        java.util.regex.Pattern head = java.util.regex.Pattern.compile("<head(?:\\s[^>]*)?>", java.util.regex.Pattern.CASE_INSENSITIVE);
+        java.util.regex.Matcher matcher = head.matcher(html);
+        if (matcher.find()) return matcher.replaceFirst(java.util.regex.Matcher.quoteReplacement(matcher.group() + script));
+        int doctype = html.toLowerCase(java.util.Locale.ROOT).indexOf("<!doctype");
+        if (doctype >= 0) {
+            int end = html.indexOf('>', doctype);
+            if (end >= 0) return html.substring(0, end + 1) + "<head>" + script + "</head>" + html.substring(end + 1);
+        }
+        return "<head>" + script + "</head>" + html;
     }
 
     private void ensureStarterFile() {
