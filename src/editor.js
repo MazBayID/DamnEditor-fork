@@ -44,7 +44,13 @@ button { padding: 10px 14px; border: 0; border-radius: 9px; background: #38bdf8;
 const projectsKey = "damneditor:projects:v1";
 const activeProjectKey = "damneditor:active-project:v1";
 const defaults = initialCode;
-const emptyFiles = { html: "<!doctype html>\\n<html>\\n<head><meta charset=\\"utf-8\\"><meta name=\\"viewport\\" content=\\"width=device-width, initial-scale=1\\"><title>New project</title></head>\\n<body>\\n  <h1>Hello, world!</h1>\\n</body>\\n</html>", css: "", javascript: "" };
+const emptyFiles = { html: `<!doctype html>
+<html>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>New project</title></head>
+<body>
+  <h1>Hello, world!</h1>
+</body>
+</html>`, css: "", javascript: "" };
 let projects = [];
 let activeProjectId = "default";
 let restored = defaults;
