@@ -26,6 +26,11 @@ const saveState = document.querySelector("#save-state");
 const saveLabel = document.querySelector("#save-label");
 const preview = document.querySelector("#preview");
 const previewError = document.querySelector("#preview-error");
+const consoleToggle = document.querySelector("#console-toggle");
+const consolePanel = document.querySelector("#preview-console");
+const consoleOutput = document.querySelector("#console-output");
+const consoleCount = document.querySelector("#console-count");
+const consoleEntries = [];
 const pendingRequests = new Map();
 let requestSequence = 0;
 let previewTimer = 0;
@@ -89,12 +94,36 @@ const saveController = createSaveController({
 function renderPreview() {
   const source = getDocument();
   const diagnostics = `<script>
-    window.addEventListener("error", function(event) {
-      parent.postMessage({type:"damneditor-preview-error", message:event.message || "Script error"}, "*");
-    });
-    window.addEventListener("unhandledrejection", function(event) {
-      parent.postMessage({type:"damneditor-preview-error", message:String(event.reason)}, "*");
-    });
+    (function() {
+      function send(level, values) {
+        var message = values.map(function(value) {
+          if (typeof value === "string") return value;
+          if (value instanceof Error) return value.name + ": " + value.message;
+          try {
+            var encoded = JSON.stringify(value);
+            return encoded === undefined ? String(value) : encoded;
+          } catch (_) { return String(value); }
+        }).join(" ");
+        parent.postMessage({type:"damneditor-console", level:level, message:message.slice(0, 4000), timestamp:Date.now()}, "*");
+      }
+      ["log", "info", "warn", "error"].forEach(function(level) {
+        var original = console[level];
+        console[level] = function() {
+          send(level, Array.prototype.slice.call(arguments));
+          if (original) original.apply(console, arguments);
+        };
+      });
+      window.addEventListener("error", function(event) {
+        var message = event.message || "Script error";
+        send("error", [message]);
+        parent.postMessage({type:"damneditor-preview-error", message:message}, "*");
+      });
+      window.addEventListener("unhandledrejection", function(event) {
+        var message = String(event.reason);
+        send("error", ["Unhandled promise rejection:", message]);
+        parent.postMessage({type:"damneditor-preview-error", message:message}, "*");
+      });
+    })();
   </script>`;
   let html = source;
   const headPattern = /<head(?:\s[^>]*)?>/i;
@@ -108,6 +137,7 @@ function renderPreview() {
       : diagnosticHead + html;
   }
   previewError.hidden = true;
+  clearConsole();
   preview.srcdoc = html;
 }
 
@@ -121,9 +151,51 @@ function updatePreviewError(message) {
   previewError.hidden = false;
 }
 
+function clearConsole() {
+  consoleEntries.length = 0;
+  consoleCount.textContent = "0";
+  consoleOutput.replaceChildren();
+  const empty = document.createElement("div");
+  empty.className = "console-empty";
+  empty.textContent = "No messages yet.";
+  consoleOutput.append(empty);
+}
+
+function addConsoleEntry(level, message, timestamp) {
+  const safeLevel = ["log", "info", "warn", "error"].includes(level) ? level : "log";
+  const entry = { level: safeLevel, message: String(message || "").slice(0, 4000), timestamp: Number(timestamp) || Date.now() };
+  consoleEntries.push(entry);
+  if (consoleEntries.length > 200) consoleEntries.shift();
+  consoleCount.textContent = String(consoleEntries.length);
+  if (consoleOutput.querySelector(".console-empty")) consoleOutput.replaceChildren();
+  const row = document.createElement("div");
+  row.className = "console-entry " + entry.level;
+  const time = document.createElement("span");
+  time.className = "console-time";
+  time.textContent = new Date(entry.timestamp).toLocaleTimeString();
+  const text = document.createElement("span");
+  text.textContent = entry.message;
+  row.append(time, text);
+  consoleOutput.append(row);
+  consoleOutput.scrollTop = consoleOutput.scrollHeight;
+}
+
+function setConsoleOpen(open) {
+  consolePanel.hidden = !open;
+  consoleToggle.setAttribute("aria-expanded", String(open));
+}
+
+consoleToggle.addEventListener("click", () => setConsoleOpen(consolePanel.hidden));
+document.querySelector("#console-close").addEventListener("click", () => setConsoleOpen(false));
+document.querySelector("#console-clear").addEventListener("click", clearConsole);
+clearConsole();
+
 window.addEventListener("message", event => {
-  if (event.source !== preview.contentWindow) return;
-  if (event.data?.type === "damneditor-preview-error") {
+  if (event.source !== preview.contentWindow || !event.data || typeof event.data !== "object") return;
+  if (event.data.type === "damneditor-console") {
+    if (!["log", "info", "warn", "error"].includes(event.data.level)) return;
+    addConsoleEntry(event.data.level, event.data.message, event.data.timestamp);
+  } else if (event.data.type === "damneditor-preview-error") {
     updatePreviewError(event.data.message || "Preview error");
   }
 });
