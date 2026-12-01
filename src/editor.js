@@ -389,20 +389,25 @@ newFileForm.addEventListener("submit", event => {
 
 async function initializeEditor() {
   let savedContent = "";
+  let savedFileExists = false;
   try {
     const result = await nativeRequest("read-file", { path: entryPath });
-    savedContent = result.content || "";
+    savedContent = typeof result.content === "string" ? result.content : "";
+    savedFileExists = result.exists === true;
   } catch (error) {
     setSaveStatus("error", "Storage unavailable");
     updatePreviewError(error.message);
   }
 
-  let recoveryContent = "";
+  let recoveryContent = null;
   try {
-    recoveryContent = localStorage.getItem(recoveryStorageKey(entryPath)) || "";
+    recoveryContent = localStorage.getItem(recoveryStorageKey(entryPath));
   } catch (_) {}
 
-  const initial = recoveryContent || savedContent || starter;
+  const hasRecovery = recoveryContent !== null;
+  const initial = hasRecovery
+    ? recoveryContent
+    : savedFileExists ? savedContent : starter;
   editor = new EditorView({
     state: EditorState.create({
       doc: initial,
@@ -422,9 +427,9 @@ async function initializeEditor() {
 
   renderPreview();
   mountDictionary({ getEditor: () => editor });
-  if (recoveryContent && recoveryContent !== savedContent) {
+  if (hasRecovery && recoveryContent !== savedContent) {
     saveController.markDirty();
-  } else if (recoveryContent) {
+  } else if (hasRecovery) {
     try { localStorage.removeItem(recoveryStorageKey(entryPath)); } catch (_) {}
   }
 }
