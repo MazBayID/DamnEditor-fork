@@ -140,7 +140,7 @@ function renderOpenFileTabs() {
     open.addEventListener("click", () => activateOpenFile(tab.path));
     const close = document.createElement("button");
     close.type = "button"; close.className = "open-file-tab-close"; close.textContent = "×"; close.title = "Close tab";
-    close.addEventListener("click", async event => { event.stopPropagation(); await saveDraft(); flushActiveFile(); openFileTabs = openFileTabs.filter(x => x.path !== tab.path); if (activeFilePath === tab.path) { activeFilePath = ""; const language = activeLanguage; editorViews[language].dispatch({changes:{from:0,to:editorViews[language].state.doc.length,insert:coreFiles[language]||""}}); document.querySelector("#file-label").textContent=corePaths[language]; } renderOpenFileTabs(); });
+    close.addEventListener("click", async event => { event.stopPropagation(); await saveDraft(); flushActiveFile(); openFileTabs = openFileTabs.filter(x => x.path !== tab.path); if (activeFilePath === tab.path) { activeFilePath = ""; const language = activeLanguage; explorerBrowsePath = corePaths[language]; selectedExplorerPath = corePaths[language]; editorViews[language].dispatch({changes:{from:0,to:editorViews[language].state.doc.length,insert:coreFiles[language]||""}}); document.querySelector("#file-label").textContent=corePaths[language]; document.querySelector("#file-label").title=corePaths[language]; } renderOpenFileTabs(); renderFileTree(); });
     item.append(open, close); host.append(item);
   });
 }
@@ -207,6 +207,8 @@ let collapsedTreeFolders = new Set();
 let explorerTree = [];
 let contextExplorerNode = null;
 
+function currentEditorFilePath() { return activeFilePath || corePaths[activeLanguage]; }
+
 function fileIconForName(name) {
   const extension = (name.split(".").pop() || "").toLowerCase();
   const icons = { html: "🌐", htm: "🌐", css: "🎨", js: "JS", mjs: "JS", cjs: "JS", ts: "TS", jsx: "JS", tsx: "TS", json: "{}", md: "M↓", txt: "≡", xml: "◇", svg: "◇", png: "▧", jpg: "▧", jpeg: "▧", gif: "▧", webp: "▧", py: "PY", java: "J", kt: "K", c: "C", cpp: "C+", h: "H", hpp: "H+", sql: "DB", yaml: "Y", yml: "Y", toml: "T", sh: "⌘", zip: "ZIP" };
@@ -235,7 +237,7 @@ function renderExplorerBreadcrumb() {
     renderFileTree();
   });
   host.append(root);
-  const pathValue = explorerBrowsePath !== null ? explorerBrowsePath : (activeFilePath || selectedExplorerPath);
+  const pathValue = explorerBrowsePath !== null ? explorerBrowsePath : (currentEditorFilePath() || selectedExplorerPath);
   const parts = pathValue.split("/").filter(Boolean);
   let path = "";
   parts.forEach(part => {
@@ -263,20 +265,24 @@ function renderFileTree() {
   if (!host) return;
   host.innerHTML = "";
   const query = (document.querySelector("#files-search")?.value || "").trim().toLowerCase();
-  function hasMatch(node) {
-    if (node.name.toLowerCase().includes(query) || node.path.toLowerCase().includes(query)) return true;
-    return node.directory && (node.children || []).some(hasMatch);
+  const matchingPaths = new Set();
+  function markMatches(node) {
+    const ownMatch = node.name.toLowerCase().includes(query) || node.path.toLowerCase().includes(query);
+    const childMatch = node.directory && (node.children || []).some(markMatches);
+    if (ownMatch || childMatch) matchingPaths.add(node.path);
+    return ownMatch || childMatch;
   }
+  if (query) explorerTree.forEach(markMatches);
   function render(nodes, parent) {
     nodes.forEach(node => {
-      if (query && !hasMatch(node)) return;
+      if (query && !matchingPaths.has(node.path)) return;
       const row = document.createElement("div");
       row.className = "tree-row" + (node.path === selectedExplorerPath ? " selected" : "");
       row.dataset.path = node.path;
       const expanded = query || !collapsedTreeFolders.has(node.path);
       const entry = document.createElement("button");
       entry.type = "button";
-      entry.className = "tree-item" + (node.path === activeFilePath ? " current-file" : "");
+      entry.className = "tree-item" + (node.path === currentEditorFilePath() ? " current-file" : "");
       entry.textContent = node.directory ? (expanded ? "▾ " : "▸ ") + "▰ " + node.name : fileIconForName(node.name) + " " + node.name;
       entry.title = node.path;
       entry.setAttribute("aria-label", (node.directory ? "Folder " : "File ") + node.name);
@@ -676,6 +682,8 @@ document.querySelectorAll(".tab").forEach(tab => tab.addEventListener("click", a
   await saveDraft();
   activeFilePath = "";
   activeLanguage = tab.dataset.language;
+  explorerBrowsePath = corePaths[activeLanguage];
+  selectedExplorerPath = corePaths[activeLanguage];
   const cached = coreFiles[activeLanguage] ?? "";
   if (editorViews[activeLanguage].state.doc.toString() !== cached) editorViews[activeLanguage].dispatch({ changes: { from: 0, to: editorViews[activeLanguage].state.doc.length, insert: cached } });
   Object.entries(editorViews).forEach(([language, view]) => {
@@ -684,6 +692,7 @@ document.querySelectorAll(".tab").forEach(tab => tab.addEventListener("click", a
   document.querySelectorAll(".tab").forEach(item => item.classList.toggle("active", item === tab));
   document.querySelector("#file-label").textContent = fileNames[activeLanguage];
   document.querySelector("#file-label").title = fileNames[activeLanguage];
+  renderFileTree();
   editorViews[activeLanguage].focus();
 }));
 
@@ -1139,12 +1148,13 @@ document.querySelector("#files-project-title").addEventListener("click", async (
 });
 document.querySelector("#create-project").addEventListener("click", createProject);
 document.querySelector("#files-locate").addEventListener("click", async () => {
-  if (!activeFilePath) return;
-  explorerBrowsePath = activeFilePath;
-  selectedExplorerPath = activeFilePath;
-  expandExplorerAncestors(activeFilePath);
+  const currentPath = currentEditorFilePath();
+  if (!currentPath) return;
+  explorerBrowsePath = currentPath;
+  selectedExplorerPath = currentPath;
+  expandExplorerAncestors(currentPath);
   await refreshFileTree();
-  [...document.querySelectorAll(".tree-row")].find(row => row.dataset.path === activeFilePath)?.scrollIntoView({ block: "center", behavior: "smooth" });
+  [...document.querySelectorAll(".tree-row")].find(row => row.dataset.path === currentPath)?.scrollIntoView({ block: "center", behavior: "smooth" });
 });
 document.querySelector("#files-search").addEventListener("input", renderFileTree);
 document.querySelector("#context-close").addEventListener("click", () => document.querySelector("#file-context-dialog").close());
