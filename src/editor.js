@@ -109,7 +109,7 @@ for (const language of Object.keys(initialCode)) {
     state: EditorState.create({
       doc: restored[language],
       extensions: [basicSetup, langExtensions[language], editorTheme, EditorView.updateListener.of(update => {
-        if (update.docChanged) { if (!activeFilePath || activeFilePath === corePaths[language]) coreFiles[language] = update.state.doc.toString(); schedulePreview(); scheduleSave(); }
+        if (update.docChanged) { const text = update.state.doc.toString(); if (!activeFilePath || activeFilePath === corePaths[language]) coreFiles[language] = text; else { const opened = openFileTabs.find(item => item.path === activeFilePath); if (opened) opened.content = text; } schedulePreview(); scheduleSave(); }
       })]
     }),
     parent: host
@@ -121,6 +121,40 @@ let activeLanguage = "html";
 let activeFilePath = "";
 let coreFiles = { ...restored };
 const corePaths = { html: "index.html", css: "style.css", javascript: "script.js" };
+let openFileTabs = [];
+function flushActiveFile() {
+  if (activeFilePath && activeFilePath !== corePaths[activeLanguage]) {
+    const tab = openFileTabs.find(item => item.path === activeFilePath);
+    if (tab) tab.content = activeCode(activeLanguage);
+  } else coreFiles[activeLanguage] = activeCode(activeLanguage);
+}
+function renderOpenFileTabs() {
+  const host = document.querySelector("#open-file-tabs");
+  if (!host) return;
+  host.innerHTML = "";
+  openFileTabs.forEach(tab => {
+    const item = document.createElement("div");
+    item.className = "open-file-tab" + (tab.path === activeFilePath ? " active" : "");
+    const open = document.createElement("button");
+    open.type = "button"; open.className = "open-file-tab-name"; open.textContent = tab.path.split("/").pop(); open.title = tab.path;
+    open.addEventListener("click", () => activateOpenFile(tab.path));
+    const close = document.createElement("button");
+    close.type = "button"; close.className = "open-file-tab-close"; close.textContent = "×"; close.title = "Close tab";
+    close.addEventListener("click", async event => { event.stopPropagation(); await saveDraft(); flushActiveFile(); openFileTabs = openFileTabs.filter(x => x.path !== tab.path); if (activeFilePath === tab.path) { activeFilePath = ""; const language = activeLanguage; editorViews[language].dispatch({changes:{from:0,to:editorViews[language].state.doc.length,insert:coreFiles[language]||""}}); document.querySelector("#file-label").textContent=corePaths[language]; } renderOpenFileTabs(); });
+    item.append(open, close); host.append(item);
+  });
+}
+async function activateOpenFile(path) {
+  flushActiveFile();
+  const tab = openFileTabs.find(item => item.path === path);
+  if (!tab) return;
+  activeLanguage = tab.language; activeFilePath = tab.path;
+  editorViews[activeLanguage].dispatch({changes:{from:0,to:editorViews[activeLanguage].state.doc.length,insert:tab.content}});
+  Object.entries(editorViews).forEach(([language,view])=>view.dom.parentElement.classList.toggle("hidden",language!==activeLanguage));
+  document.querySelectorAll(".tab").forEach(item=>item.classList.toggle("active",item.dataset.language===activeLanguage));
+  document.querySelector("#file-label").textContent=tab.path;document.querySelector("#file-label").title=tab.path;
+  renderOpenFileTabs(); editorViews[activeLanguage].focus();
+}
 function languageForPath(path) { const ext=(path.split(".").pop()||"").toLowerCase(); return ext==="css"?"css":(["js","mjs","cjs","ts","jsx","tsx"].includes(ext)?"javascript":"html"); }
 let previewTimer;
 let saveTimer;
@@ -203,9 +237,13 @@ async function openProjectFile(path, size=0, mime="text/plain"){
   if(!supported) throw new Error("File ini bukan format teks yang didukung editor.");
   if(size>2*1024*1024) throw new Error("File lebih besar dari 2 MB. Untuk menjaga performa, file ini tidak dibuka di editor.");
   if(!activeProjectId)throw new Error("Open a project first.");
+  flushActiveFile();
+  const existing = openFileTabs.find(item => item.path === path);
+  if (existing) { await activateOpenFile(path); return; }
   await saveDraft();
   const data=await nativeRequest("read-file",{projectId:activeProjectId,path});
   const language=languageForPath(path);
+  openFileTabs.push({path,language,content:data.content||""});
   activeLanguage=language;activeFilePath=path;
   editorViews[language].dispatch({changes:{from:0,to:editorViews[language].state.doc.length,insert:data.content||""}});
   document.querySelectorAll(".code-editor").forEach((el,i)=>el.classList.toggle("hidden",["html","css","javascript"][i]!==language));
@@ -213,6 +251,7 @@ async function openProjectFile(path, size=0, mime="text/plain"){
   document.querySelector("#file-label").textContent=path;
   document.querySelector("#file-label").title=path;
   editorViews[language].focus();
+  renderOpenFileTabs();
   setSaveStatus("Opened "+path);
 }
 function refreshProjectSelect() {
@@ -244,9 +283,11 @@ async function saveDraft() {
   }
   if (!storageReady) return;
   const projectId = activeProjectId;
+  flushActiveFile();
   const files = currentFiles();
+  const customFiles = openFileTabs.map(tab => ({path:tab.path,content:tab.content}));
   saveChain = saveChain.catch(() => {}).then(() =>
-    nativeRequest("write-project", { projectId, files }).then(async()=>{ if(activeFilePath && activeFilePath!==corePaths[activeLanguage]) await nativeRequest("write-file",{projectId,path:activeFilePath,content:activeCode(activeLanguage)}); })
+    nativeRequest("write-project", { projectId, files }).then(async()=>{ for (const file of customFiles) await nativeRequest("write-file",{projectId,path:file.path,content:file.content}); if(activeFilePath && activeFilePath!==corePaths[activeLanguage]) await nativeRequest("write-file",{projectId,path:activeFilePath,content:activeCode(activeLanguage)}); })
   ).then(() => {
     if (activeProjectId === projectId) setSaveStatus("Saved to " + projectId);
   }).catch(error => setSaveStatus(error.message, true));
@@ -260,6 +301,9 @@ async function loadProject(projectId) {
     const files = result.files;
     if (!validFiles(files)) throw new Error("Project files are incomplete.");
     activeProjectId = projectId;
+    openFileTabs = [];
+    activeFilePath = "";
+    renderOpenFileTabs();
     Object.keys(files).forEach(language => {
       editorViews[language].dispatch({
         changes: { from: 0, to: editorViews[language].state.doc.length, insert: files[language] }
@@ -429,6 +473,7 @@ function renderPreview() {
 function schedulePreview() { clearTimeout(previewTimer); previewTimer = setTimeout(renderPreview, 250); }
 
 document.querySelectorAll(".tab").forEach(tab => tab.addEventListener("click", async () => {
+  flushActiveFile();
   await saveDraft();
   activeFilePath = "";
   activeLanguage = tab.dataset.language;
