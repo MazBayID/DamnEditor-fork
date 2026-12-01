@@ -2,6 +2,7 @@ import { basicSetup } from "codemirror";
 import { EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { html } from "@codemirror/lang-html";
+import { createSaveController } from "./save-controller.mjs";
 
 const entryPath = "index.html";
 const starter = `<!doctype html>
@@ -26,12 +27,7 @@ const preview = document.querySelector("#preview");
 const previewError = document.querySelector("#preview-error");
 const pendingRequests = new Map();
 let requestSequence = 0;
-let saveTimer = 0;
 let previewTimer = 0;
-let revision = 0;
-let savedRevision = 0;
-let savingRevision = -1;
-let saving = false;
 let editor;
 
 window.DamnEditorNative.addEventListener("message", event => {
@@ -73,6 +69,22 @@ function getDocument() {
   return editor.state.doc.toString();
 }
 
+const saveController = createSaveController({
+  write: (content, revision) => nativeRequest("save-file", {
+    path: entryPath,
+    content,
+    revision
+  }),
+  getContent: getDocument,
+  onStatus: setSaveStatus,
+  onRecovery: content => {
+    try {
+      if (content === null) localStorage.removeItem("damneditor:recovery:index.html");
+      else localStorage.setItem("damneditor:recovery:index.html", content);
+    } catch (_) {}
+  }
+});
+
 function renderPreview() {
   const source = getDocument();
   const diagnostics = `<script>
@@ -82,12 +94,17 @@ function renderPreview() {
     window.addEventListener("unhandledrejection", function(event) {
       parent.postMessage({type:"damneditor-preview-error", message:String(event.reason)}, "*");
     });
-  <\/script>`;
+  <\\/script>`;
   let html = source;
-  if (/<head(?:\\s[^>]*)?>/i.test(html)) {
-    html = html.replace(/<head(?:\\s[^>]*)?>/i, match => match + diagnostics);
+  const headPattern = /<head(?:\s[^>]*)?>/i;
+  if (headPattern.test(html)) {
+    html = html.replace(headPattern, match => match + diagnostics);
   } else {
-    html = diagnostics + html;
+    const doctype = html.match(/<!doctype[^>]*>/i);
+    const diagnosticHead = "<head>" + diagnostics + "</head>";
+    html = doctype
+      ? html.replace(doctype[0], doctype[0] + diagnosticHead)
+      : diagnosticHead + html;
   }
   previewError.hidden = true;
   preview.srcdoc = html;
@@ -98,47 +115,13 @@ function schedulePreview() {
   previewTimer = setTimeout(renderPreview, 180);
 }
 
-function scheduleSave(delay = 400) {
-  clearTimeout(saveTimer);
-  saveTimer = setTimeout(saveLatest, delay);
-}
-
-function saveLatest() {
-  if (saving || savedRevision === revision) return;
-  const targetRevision = revision;
-  const content = getDocument();
-  saving = true;
-  savingRevision = targetRevision;
-  setSaveStatus("saving", "Saving");
-  nativeRequest("save-file", { path: entryPath, content, revision: targetRevision })
-    .then(() => window.onNativeSaveResult(targetRevision, true))
-    .catch(() => window.onNativeSaveResult(targetRevision, false));
-}
-
-window.onNativeSaveResult = (targetRevision, success) => {
-  if (targetRevision !== savingRevision) return;
-  saving = false;
-  savingRevision = -1;
-  if (success) {
-    savedRevision = Math.max(savedRevision, targetRevision);
-    if (savedRevision === revision) {
-      try { localStorage.removeItem("damneditor:recovery:index.html"); } catch (_) {}
-      setSaveStatus("saved", "Saved");
-    } else {
-      setSaveStatus("saving", "Saving");
-      scheduleSave(0);
-    }
-  } else {
-    setSaveStatus("error", "Save failed");
-    try { localStorage.setItem("damneditor:recovery:index.html", getDocument()); } catch (_) {}
-  }
-};
-
 function updatePreviewError(message) {
   previewError.textContent = message;
   previewError.hidden = false;
 }
+
 window.addEventListener("message", event => {
+  if (event.source !== preview.contentWindow) return;
   if (event.data?.type === "damneditor-preview-error") {
     updatePreviewError(event.data.message || "Preview error");
   }
@@ -153,10 +136,13 @@ async function initializeEditor() {
     setSaveStatus("error", "Storage unavailable");
     updatePreviewError(error.message);
   }
-  let recoveryContent = "";
-  try { recoveryContent = localStorage.getItem("damneditor:recovery:index.html") || ""; } catch (_) {}
-  const initial = recoveryContent || savedContent || starter;
 
+  let recoveryContent = "";
+  try {
+    recoveryContent = localStorage.getItem("damneditor:recovery:index.html") || "";
+  } catch (_) {}
+
+  const initial = recoveryContent || savedContent || starter;
   editor = new EditorView({
     state: EditorState.create({
       doc: initial,
@@ -166,10 +152,7 @@ async function initializeEditor() {
         EditorView.lineWrapping,
         EditorView.updateListener.of(update => {
           if (!update.docChanged) return;
-          revision += 1;
-          setSaveStatus("saving", "Unsaved changes");
-          try { localStorage.setItem("damneditor:recovery:index.html", getDocument()); } catch (_) {}
-          scheduleSave();
+          saveController.markDirty();
           schedulePreview();
         })
       ]
@@ -179,8 +162,10 @@ async function initializeEditor() {
 
   renderPreview();
   if (recoveryContent && recoveryContent !== savedContent) {
-    revision = 1;
-    scheduleSave(0);
+    saveController.markDirty();
+  } else if (recoveryContent) {
+    saveController.getSnapshot();
+    try { localStorage.removeItem("damneditor:recovery:index.html"); } catch (_) {}
   }
 }
 
@@ -212,11 +197,10 @@ splitter.addEventListener("keydown", event => {
 });
 
 window.addEventListener("pagehide", () => {
-  clearTimeout(saveTimer);
-  if (savedRevision !== revision) saveLatest();
+  void saveController.flushNow();
 });
 window.addEventListener("beforeunload", () => {
-  if (editor && savedRevision !== revision) {
+  if (editor) {
     try { localStorage.setItem("damneditor:recovery:index.html", getDocument()); } catch (_) {}
   }
 });
