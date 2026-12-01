@@ -202,7 +202,8 @@ function refreshProjectSelect() {
     option.textContent = projectId;
     select.append(option);
   });
-  select.value = activeProjectId;\n  refreshFileTree();
+  select.value = activeProjectId;
+  refreshFileTree();
   document.querySelector("#storage-location").textContent = storageReady
     ? "Connected folder · " + (document.querySelector("#storage-location").dataset.folder || "DamnEditor")
     : "Choose a folder in shared Android storage to keep real project files.";
