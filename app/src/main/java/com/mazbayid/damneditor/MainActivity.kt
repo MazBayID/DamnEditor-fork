@@ -114,7 +114,7 @@ class MainActivity : Activity() {
             if (resultCode != Activity.RESULT_OK || data?.data == null || bytes == null) return
             try {
                 contentResolver.openOutputStream(data.data!!)?.use { output ->
-                    output.write(bytes))
+                    output.write(bytes)
                 } ?: throw IllegalStateException("Unable to open destination")
                 Toast.makeText(this, "Project ZIP exported", Toast.LENGTH_SHORT).show()
             } catch (_: Exception) {
