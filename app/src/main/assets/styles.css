@@ -18,6 +18,11 @@ body{display:flex;flex-direction:column}
 .preview-pane{flex:1 1 auto}
 .pane-heading{height:34px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 11px;background:var(--surface-2);border-bottom:1px solid var(--border);font-size:12px;font-weight:550}
 .language-label{color:var(--muted);font-size:10px;letter-spacing:.06em}
+.code-tools{display:flex;align-items:center;gap:4px;flex:none;overflow-x:auto;padding:5px 7px;border-bottom:1px solid var(--border);background:var(--surface-2);scrollbar-width:thin}
+.code-tools button{flex:none;min-width:32px;height:30px;border:1px solid var(--border);border-radius:6px;padding:0 8px;background:var(--surface);color:var(--text);font:12px ui-monospace,SFMono-Regular,Consolas,monospace}
+.code-tools button:active{background:var(--accent);color:#fff}
+.code-tools-divider{width:1px;height:22px;flex:none;margin:0 3px;background:var(--border)}
+@media(max-width:360px){.code-tools{gap:3px;padding:4px}.code-tools button{min-width:29px;height:28px;padding:0 6px}}
 .live-label{display:flex;align-items:center;gap:6px;color:var(--good);font-size:11px}
 .live-label span{width:6px;height:6px;border-radius:50%;background:var(--good)}
 .editor-host{flex:1;min-height:0;overflow:hidden}
