@@ -438,15 +438,20 @@ async function initializeStorage() {
   }
 }
 function renderPreview() {
-  const htmlCode = coreFiles.html || "";
-  const cssCode = coreFiles.css || "";
-  const jsCode = coreFiles.javascript || "";
+  const activeCustom = activeFilePath && activeFilePath !== corePaths[activeLanguage]
+    ? openFileTabs.find(item => item.path === activeFilePath) : null;
+  const isHtmlFile = activeCustom && /\.html?$/i.test(activeCustom.path);
+  const htmlCode = isHtmlFile ? activeCode("html") : coreFiles.html || "";
+  const cssCode = activeCustom?.language === "css" ? activeCode("css") : coreFiles.css || "";
+  const jsCode = activeCustom?.language === "javascript" ? activeCode("javascript") : coreFiles.javascript || "";
+  const previewPath = isHtmlFile ? activeCustom.path : "index.html";
+  const previewDirectory = previewPath.includes("/") ? previewPath.slice(0,previewPath.lastIndexOf("/") + 1) : "";
   const parser = new DOMParser();
   const previewDocument = parser.parseFromString(htmlCode, "text/html");
   if (activeProjectId) {
     previewDocument.querySelectorAll("base").forEach(base => base.remove());
     const projectBase=previewDocument.createElement("base");
-    projectBase.href="https://appassets.androidplatform.net/project-assets/"+encodeURIComponent(activeProjectId)+"/";
+    projectBase.href="https://appassets.androidplatform.net/project-assets/"+encodeURIComponent(activeProjectId)+"/"+previewDirectory.split("/").filter(Boolean).map(encodeURIComponent).join("/")+(previewDirectory?"/":"");
     previewDocument.head.prepend(projectBase);
   }
   if (!previewDocument.head.querySelector('meta[name="viewport"]')) {
