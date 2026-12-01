@@ -929,7 +929,8 @@ function setTheme(theme){
 setTheme(localStorage.getItem("damneditor:theme")==="light"?"light":"dark");
 themeToggle.addEventListener("click",()=>setTheme(document.body.dataset.theme==="light"?"dark":"light"));
 document.querySelector("#projects-button").addEventListener("click", () => document.querySelector("#projects-dialog").showModal());
-document.querySelector("#files-open").addEventListener("click",()=>{refreshFileTree();document.querySelector("#files-dialog").showModal();});\ndocument.querySelector("#files-close").addEventListener("click",()=>document.querySelector("#files-dialog").close());\ndocument.querySelector("#files-refresh").addEventListener("click",refreshFileTree);
+document.querySelector("#files-open").addEventListener("click",()=>{refreshFileTree();document.querySelector("#files-dialog").showModal();});
+document.querySelector("#files-close").addEventListener("click",()=>document.querySelector("#files-dialog").close());\ndocument.querySelector("#files-refresh").addEventListener("click",refreshFileTree);
 document.querySelector("#close-projects").addEventListener("click", () => document.querySelector("#projects-dialog").close());
 document.querySelector("#close-projects-bottom").addEventListener("click", () => document.querySelector("#projects-dialog").close());
 document.querySelector("#project-select").addEventListener("change", event => loadProject(event.target.value));
