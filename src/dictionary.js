@@ -274,7 +274,11 @@ export function mountDictionary({ getEditor }) {
       if (customColor) renderCustomColorDetail(picker.value);
       else renderColorDetail(selectedColor);
     } else {
-      selectedEntry = dictionaryEntries.find(entry => entry.category === category) || null;
+      const query = search.value.trim().toLowerCase();
+      selectedEntry = dictionaryEntries.find(entry => entry.category === category &&
+        [entry.name, entry.group, entry.description, entry.syntax, ...(entry.alternatives || [])]
+          .join(" ").toLowerCase().includes(query)
+      ) || null;
       renderList();
       renderEntryDetail(selectedEntry);
     }
