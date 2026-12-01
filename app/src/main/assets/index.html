@@ -10,7 +10,23 @@
 <body>
   <header class="topbar">
     <div class="brand"><span class="brand-mark">D</span><span>DamnEditor</span></div>
-    <div class="project-name">Untitled project</div>
+    <div class="project-name" id="project-name">Untitled project</div>
+    <button class="toolbar-button" id="new-project" type="button">+ New</button>
+    <button class="toolbar-button" id="projects-button" type="button">Projects</button>
+    <input id="project-file" type="file" accept=".json,.damnproject.json,application/json" hidden />
+    <dialog id="projects-dialog" class="project-dialog">
+      <h2>Projects</h2>
+      <select id="project-select" aria-label="Select project"></select>
+      <div class="project-actions">
+        <button id="rename-project" type="button">Rename</button>
+        <button id="delete-project" type="button">Delete</button>
+      </div>
+      <div class="project-actions">
+        <button id="export-project" type="button">Export JSON</button>
+        <button id="import-project" type="button">Import JSON</button>
+      </div>
+      <button id="close-projects" class="dialog-close" type="button">Close</button>
+    </dialog>
     <button id="run-button" class="run-button" type="button" aria-label="Run preview">▶ Run</button>
   </header>
 
