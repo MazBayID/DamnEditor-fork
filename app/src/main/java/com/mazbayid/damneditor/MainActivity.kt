@@ -752,20 +752,26 @@ class MainActivity : Activity() {
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) return
         WebViewCompat.addWebMessageListener(webView, "DamnEditorNative", setOf(appOrigin)) { _, message, sourceOrigin, isMainFrame, replyProxy ->
             if (!isMainFrame || sourceOrigin.toString() != appOrigin) return@addWebMessageListener
+            val request = try {
+                JSONObject(message.data ?: throw IllegalArgumentException("Permintaan editor kosong."))
+            } catch (error: Exception) {
+                replyProject(replyProxy, "", false, error = error.message ?: "Permintaan editor tidak valid.")
+                return@addWebMessageListener
+            }
+            val requestId = request.optString("id")
+            if (request.optString("type") != "storage") {
+                replyProject(replyProxy, requestId, false, error = "Jenis permintaan editor tidak didukung.")
+                return@addWebMessageListener
+            }
             try {
-                val request = JSONObject(message.data ?: return@addWebMessageListener)
-                when (request.optString("type")) {
-                    "storage" -> {
-                        val action = request.optString("action")
-                        if (action == "choose-folder" || action == "import-zip") {
-                            handleStorageMessage(request, replyProxy)
-                        } else {
-                            storageExecutor.execute { handleStorageMessage(request, replyProxy) }
-                        }
-                    }
+                val action = request.optString("action")
+                if (action == "choose-folder" || action == "import-zip") {
+                    handleStorageMessage(request, replyProxy)
+                } else {
+                    storageExecutor.execute { handleStorageMessage(request, replyProxy) }
                 }
-            } catch (_: Exception) {
-                Toast.makeText(this, "Native request failed", Toast.LENGTH_LONG).show()
+            } catch (error: Exception) {
+                replyProject(replyProxy, requestId, false, error = error.message ?: "Permintaan penyimpanan gagal.")
             }
         }
     }
