@@ -36,7 +36,7 @@ assert.ok(activity.includes("storageExecutor.execute { handleStorageMessage(requ
 assert.ok(activity.includes("storageExecutor.shutdown()"), "Storage executor must be closed with the Activity");
 assert.ok(activity.includes("private fun listDirectory("), "File explorer must list one directory at a time");
 assert.ok(activity.includes("private fun searchDirectory("), "Project search must be explicitly bounded");
-assert.ok(activity.includes("visited[0] <= 3000"), "Search traversal must be bounded");
+assert.ok(activity.includes("visited[0] >= 3000"), "Search traversal must be bounded");
 assert.ok(activity.includes('"list-directory" ->'), "Lazy folder expansion must have a native directory action");
 assert.ok(activity.includes('"search-tree" ->'), "File search must query the project tree on demand");
 assert.ok(!activity.includes("node.put(\"children\", listTree(entry"), "File listing must not recursively expand every folder");
