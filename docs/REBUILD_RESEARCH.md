@@ -44,3 +44,28 @@ Before adopting any library or source code, inspect its repository, license, dep
 - Manifest uses the same `@drawable/app_logo` for both normal and round launcher icon.
 - Rebuild must preserve applicationId and this icon source/copy behavior; do not redesign or replace the icon.
 - Current Android baseline: compile/target SDK 36, min SDK 26, Java 17, versionName 0.1.0. Reassess SDK/compatibility deliberately; identity and icon are explicit preservation requirements.
+
+## Base source decision (2026-12-01)
+**Selected base: Acode-Foundation/Acode, official main repository** — https://github.com/Acode-Foundation/Acode
+- Verified repository README and package manifest directly. Public repository, MIT license; Android/iOS editor app built as web application inside native WebView with native bridge. CodeMirror 6 extensions and language support are dependencies. Repository has tests and build scripts.
+- This is the most credible, complete starting point among the candidates inspected. We will fork/adapt the source as the base rather than reimplement a mobile IDE from scratch or combine multiple small projects.
+- Preserve Acode's copyright and MIT license notices; preserve third-party notices for any retained dependencies/assets. Check each dependency's license and compatibility before distributing.
+- Avoid carrying features that do not serve DamnEditor (terminal, remote FTP/SSH, plugin store, AI agents, broad language IDE capabilities) unless explicitly requested. Focus the app on HTML/CSS/JS website workflow.
+- Keep DamnEditor application ID/package identity and launcher icon asset from our existing project; replace Acode branding/identity in the UI as required, not the retained license notices.
+
+## DamnEditor HTML document modes
+**Default mode: single HTML file.** On project/file creation, start with one index.html document. The UI must not show CSS/JS file tabs, split-file toggles or options by default. CSS and JavaScript can be authored inside the HTML (<style> and <script>), and live preview + autosave operate on this file.
+
+**Optional separation action:** From the HTML document/workspace menu, user may choose a clearly named action such as "Pisahkan CSS & JavaScript" (Separate CSS & JavaScript). This action extracts inline style/script into actual style.css and script.js, updates HTML references, and creates a multi-file project. It must preview the change, handle existing files without overwriting silently, be reversible through undo/backup, and keep autosave/live preview working. After separation, CSS and JS become normal project files/tabs; the option can be available as a project action to combine back when safe.
+
+## Keep DamnEditor language dictionary
+Retain and integrate DamnEditor's existing HTML/CSS/JavaScript language dictionary/completion vocabulary (the project-specific dictionary), not replace it wholesale with Acode's defaults. Before migration, inventory the exact dictionary data and behavior from the current repo, preserve source terms/entries and mapping, then adapt it to the chosen editor's completion API. Acode's broader language support can remain infrastructure but must not erase our dictionary's semantics or prioritization.
+
+## Updated implementation path
+1. Verify upstream Acode commit/version, license, dependency licenses, Android buildability and test suite; fork/branch and record upstream revision.
+2. Inventory DamnEditor icon/package identity and its existing HTML/CSS/JS dictionary/autocomplete data; export these into migration fixtures/tests.
+3. Replace Acode app identity/assets with DamnEditor identity while preserving the existing DamnEditor launcher icon and Android applicationId.
+4. Strip or disable non-goal features to produce a focused mobile HTML IDE.
+5. Build default single-file HTML mode with integrated editor + always-live preview + autosave.
+6. Implement optional CSS/JS separation and combine workflow safely.
+7. Adapt file/project manager UX and language dictionary; test all acceptance criteria on CI and device.
