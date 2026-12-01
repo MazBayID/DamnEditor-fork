@@ -113,3 +113,6 @@ body{display:flex;flex-direction:column}
 .dictionary-opacity-control input{width:64px;accent-color:var(--accent)}
 .dictionary-opacity-control output{min-width:26px;color:#e8eaf0;font:10px ui-monospace,monospace}
 @media(max-width:560px){.dictionary-opacity-control{gap:3px}.dictionary-opacity-control input{width:42px}}
+
+@media(max-width:560px){.dictionary-color-tools{flex-wrap:wrap}.dictionary-color-input-wrap{min-width:110px}.dictionary-opacity-control{flex:1;justify-content:flex-end}}
+@media(max-width:360px){.topbar{gap:7px}.document-meta .project-name,.document-meta .separator{display:none}.dictionary-color-tools select{max-width:68px}}
