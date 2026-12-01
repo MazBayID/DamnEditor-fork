@@ -1,6 +1,5 @@
 package com.mazbayid.damneditor
 
-import android.app.Activity
 import android.os.Bundle
 import android.webkit.WebChromeClient
 import android.webkit.WebSettings
@@ -8,7 +7,6 @@ import android.webkit.WebView
 import android.webkit.ValueCallback
 import android.net.Uri
 import android.content.Intent
-import android.app.Activity
 import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewClientCompat
 
