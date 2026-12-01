@@ -19,6 +19,8 @@ import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import java.io.FileNotFoundException
 import java.io.ByteArrayOutputStream
+import java.net.URLConnection
+import android.webkit.WebResourceResponse
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import java.util.zip.ZipInputStream
@@ -199,6 +201,21 @@ class MainActivity : Activity() {
             if (index < parts.lastIndex) require(current.isDirectory) { "Bukan folder: $part" }
         }
         return current
+    }
+
+    private fun interceptProjectAsset(uri: Uri): WebResourceResponse? {
+        val parts=uri.pathSegments
+        if(parts.size<3 || parts[0]!="project-assets") return null
+        return try {
+            val projectId=parts[1]
+            val relative=parts.drop(2).joinToString("/")
+            val root=projectRoot() ?: return null
+            val file=resolveEntry(requireProject(root,projectId),relative)
+            if(file.isDirectory) return null
+            val mime=file.type ?: URLConnection.guessContentTypeFromName(file.name ?: relative) ?: "application/octet-stream"
+            val stream=contentResolver.openInputStream(file.uri) ?: return null
+            WebResourceResponse(mime, if(mime.startsWith("text/") || mime.contains("javascript") || mime.contains("json") || mime.contains("xml")) "UTF-8" else null, stream)
+        } catch(_:Exception) { null }
     }
 
     private fun listTree(folder: DocumentFile, prefix: String = ""): JSONArray {
@@ -465,8 +482,10 @@ class MainActivity : Activity() {
                 mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
             }
             webViewClient = object : WebViewClientCompat() {
-                override fun shouldInterceptRequest(view: WebView, request: android.webkit.WebResourceRequest) =
-                    assetLoader.shouldInterceptRequest(request.url)
+                override fun shouldInterceptRequest(view: WebView, request: android.webkit.WebResourceRequest): WebResourceResponse? {
+                    val projectAsset = interceptProjectAsset(request.url)
+                    return projectAsset ?: assetLoader.shouldInterceptRequest(request.url)
+                }
             }
             webChromeClient = object : WebChromeClient() {
                 override fun onShowFileChooser(view: WebView, filePathCallback: ValueCallback<Array<Uri>>, fileChooserParams: FileChooserParams): Boolean {
