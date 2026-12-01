@@ -199,7 +199,7 @@ async function refreshFileTree() {
   }catch(error){host.innerHTML='<p class="explorer-empty"></p>';host.firstChild.textContent=error.message;}
 }
 async function openProjectFile(path, size=0, mime="text/plain"){
-  const supported=/\\\\.(html?|css|js|mjs|cjs|ts|jsx|tsx|json|md|txt|xml|svg|php|py|ya?ml|toml|sql|csv|sh|java|kt|c|cpp|h|hpp)$/i.test(path) || /^text\\\\//i.test(mime) || /json|xml|svg/i.test(mime);
+  const supported=/\.(html?|css|js|mjs|cjs|ts|jsx|tsx|json|md|txt|xml|svg|php|py|ya?ml|toml|sql|csv|sh|java|kt|c|cpp|h|hpp)$/i.test(path) || /^text\//i.test(mime) || /json|xml|svg/i.test(mime);
   if(!supported) throw new Error("File ini bukan format teks yang didukung editor.");
   if(size>2*1024*1024) throw new Error("File lebih besar dari 2 MB. Untuk menjaga performa, file ini tidak dibuka di editor.");
   if(!activeProjectId)throw new Error("Open a project first.");
