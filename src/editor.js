@@ -418,26 +418,31 @@ async function initializeStorage() {
   }
 }
 function renderPreview() {
-  const htmlCode = activeCode("html");
-  const cssCode = activeCode("css");
-  const jsCode = activeCode("javascript").replace(/<\/script/gi, "<\\/script");
-  let source;
-  if (/<!doctype\s+html|<html[\s>]/i.test(htmlCode)) {
-    source = htmlCode;
-    const styleTag = `<style>\n${cssCode}\n</style>`;
-    const scriptTag = `<script>\n${jsCode}\n</script>`;
-    if (/<\/head>/i.test(source)) source = source.replace(/<\/head>/i, styleTag + "</head>");
-    else source = source.replace(/<html[^>]*>/i, match => match + "<head>" + styleTag + "</head>");
-    if (/<\/body>/i.test(source)) source = source.replace(/<\/body>/i, scriptTag + "</body>");
-    else source += scriptTag;
-  } else {
-    source = `<!DOCTYPE html>
-<html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>${cssCode}</style></head>
-<body>${htmlCode}<script>${jsCode}</script></body>
-</html>`;
+  const htmlCode = coreFiles.html || "";
+  const cssCode = coreFiles.css || "";
+  const jsCode = coreFiles.javascript || "";
+  const parser = new DOMParser();
+  const previewDocument = parser.parseFromString(htmlCode, "text/html");
+  if (!previewDocument.head.querySelector('meta[name="viewport"]')) {
+    const viewport = previewDocument.createElement("meta");
+    viewport.name = "viewport";
+    viewport.content = "width=device-width, initial-scale=1";
+    previewDocument.head.append(viewport);
   }
-  document.querySelector("#preview").srcdoc = source;
+  if (cssCode) {
+    const style = previewDocument.createElement("style");
+    style.dataset.damnEditorInjected = "css";
+    style.textContent = cssCode;
+    previewDocument.head.append(style);
+  }
+  if (jsCode) {
+    const script = previewDocument.createElement("script");
+    script.dataset.damnEditorInjected = "javascript";
+    script.textContent = jsCode.replace(/<\\/script/gi, "<\\\\/script");
+    previewDocument.body.append(script);
+  }
+  const doctype = previewDocument.doctype ? "<!DOCTYPE " + previewDocument.doctype.name + ">" : "<!DOCTYPE html>";
+  document.querySelector("#preview").srcdoc = doctype + previewDocument.documentElement.outerHTML;
 }
 function schedulePreview() { clearTimeout(previewTimer); previewTimer = setTimeout(renderPreview, 250); }
 
