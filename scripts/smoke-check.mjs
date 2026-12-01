@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 
-const [html, css, editor, controller, controllerTests, activity, manifest, gradle, packageJson] = await Promise.all([
+const [html, css, editor, controller, controllerTests, activity, manifest, gradle, packageJson, dictionary, dictionaryData] = await Promise.all([
   readFile("app/src/main/assets/index.html", "utf8"),
   readFile("app/src/main/assets/styles.css", "utf8"),
   readFile("src/editor.js", "utf8"),
@@ -10,15 +10,23 @@ const [html, css, editor, controller, controllerTests, activity, manifest, gradl
   readFile("app/src/main/java/com/mazbayid/damneditor/MainActivity.java", "utf8"),
   readFile("app/src/main/AndroidManifest.xml", "utf8"),
   readFile("app/build.gradle.kts", "utf8"),
-  readFile("package.json", "utf8")
+  readFile("package.json", "utf8"),
+  readFile("src/dictionary.js", "utf8"),
+  readFile("src/dictionary-data.js", "utf8")
 ]);
 
 const ids = html.split('id="').slice(1).map(part => part.split('"')[0]);
 assert.equal(ids.length, new Set(ids).size, "HTML IDs must be unique");
-for (const id of ["editor-host", "preview", "splitter", "save-state", "preview-error"]) {
+for (const id of ["editor-host", "preview", "splitter", "save-state", "preview-error", "dictionary-toggle", "dictionary-panel", "dictionary-tabs", "dictionary-search", "dictionary-list", "dictionary-detail", "dictionary-color-picker", "dictionary-color-format"]) {
   assert.ok(ids.includes(id), `Missing required element #${id}`);
 }
 assert.ok(html.includes('src="editor.bundle.js"'), "HTML must load the CodeMirror bundle");
+assert.ok(html.includes('aria-controls="dictionary-panel"'), "Dictionary must be reachable from the workspace");
+assert.ok(dictionary.includes("mountDictionary") && editor.includes("mountDictionary({ getEditor: () => editor })"), "Dictionary actions must connect to the CodeMirror editor");
+assert.ok(dictionaryData.includes("rebeccapurple") && dictionaryData.includes("font-size") === false, "Dictionary data must include CSS named colors");
+assert.ok(dictionary.includes("querySelectorAll") && dictionary.includes("dictionary-color-values"), "Dictionary must support category navigation, search, and color formats");
+assert.ok(css.includes(".dictionary-panel") && css.includes("@media(max-width:560px)"), "Dictionary panel must be responsive on phones");
+assert.ok(packageJson.includes("dictionary-test.mjs"), "CI must execute dictionary data tests");
 assert.ok(editor.includes("new EditorView("), "One CodeMirror editor must be mounted");
 assert.equal(editor.split("new EditorView(").length - 1, 1, "Only one editor instance is allowed");
 assert.ok(editor.includes("schedulePreview") && editor.includes("setTimeout(renderPreview, 180)"), "Preview must refresh automatically");
