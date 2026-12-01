@@ -383,6 +383,7 @@ async function runExplorerAction(action) {
   const node = contextExplorerNode;
   if (!node) return;
   try {
+    await saveDraft();
     if (action === "rename-entry") {
       const name = prompt("Nama baru:", node.name);
       if (!name || name === node.name) return;
