@@ -122,7 +122,7 @@ let saveChain = Promise.resolve();
 let nativeRequestId = 0;
 const nativePending = new Map();
 
-window.DamnEditorNative?.addEventListener("message", event => {
+window.DamnEditorNative?.addEventListener?.("message", event => {
   try {
     const response = JSON.parse(event.data);
     const pending = nativePending.get(response.id);
