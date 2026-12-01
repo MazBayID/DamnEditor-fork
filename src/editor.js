@@ -178,7 +178,7 @@ async function refreshFileTree() {
       nodes.forEach(node=>{
         const row=document.createElement("div");row.className="tree-row";
         const entry=document.createElement("button");entry.type="button";entry.className="tree-item";entry.textContent=(node.directory?"▸ ":"▤ ")+node.name;entry.title=node.path;
-        entry.addEventListener("click",async()=>{selectedExplorerPath=node.path;document.querySelectorAll(".tree-item").forEach(x=>x.classList.toggle("selected",x===entry));if(!node.directory){try{await openProjectFile(node.path);}catch(error){alert(error.message);}}});
+        entry.addEventListener("click",async()=>{selectedExplorerPath=node.path;document.querySelectorAll(".tree-item").forEach(x=>x.classList.toggle("selected",x===entry));if(!node.directory){try{await openProjectFile(node.path,node.size||0,node.mime||"");}catch(error){alert(error.message);}}});
         row.append(entry);
         const actions=document.createElement("div");actions.className="tree-actions";
         [["Rename","rename-entry"],["Copy","copy-entry"],["Move","move-entry"],["Delete","delete-entry"]].forEach(([label,op])=>{
