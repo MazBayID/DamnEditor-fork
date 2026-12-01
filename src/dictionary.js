@@ -265,15 +265,14 @@ export function mountDictionary({ getEditor }) {
   }
 
   function render() {
-    renderList();
     renderColorTools();
     if (category === "Colors") {
+      renderList();
       if (customColor) renderCustomColorDetail(picker.value);
       else renderColorDetail(selectedColor);
-    }
-    else {
-      const first = dictionaryEntries.find(entry => entry.category === category);
-      selectedEntry = first || null;
+    } else {
+      selectedEntry = dictionaryEntries.find(entry => entry.category === category) || null;
+      renderList();
       renderEntryDetail(selectedEntry);
     }
   }
