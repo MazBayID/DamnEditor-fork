@@ -199,7 +199,7 @@ document.querySelector("#console-clear").addEventListener("click", clearConsole)
 clearConsole();
 
 window.addEventListener("message", event => {
-  if (event.source !== preview.contentWindow || !event.data || typeof event.data !== "object") return;
+  if (event.source !== preview.contentWindow || event.origin !== "https://damneditor-preview.local" || !event.data || typeof event.data !== "object") return;
   if (event.data.type === "damneditor-console") {
     if (!["log", "info", "warn", "error"].includes(event.data.level)) return;
     addConsoleEntry(event.data.level, event.data.message, event.data.timestamp);
