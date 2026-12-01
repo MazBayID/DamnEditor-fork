@@ -51,18 +51,17 @@
     </nav>
     <input id="dictionary-search" class="dictionary-search" type="search" placeholder="Search syntax, color or description..." />
     <section id="color-tools" class="color-tools" hidden>
-      <div class="color-picker-row">
-        <label for="color-picker">Color picker</label>
-        <input id="color-picker" type="color" value="#38bdf8" />
-        <span id="color-preview" class="color-preview"></span>
-      </div>
-      <div class="color-values">
-        <div><small>HEX</small><code id="color-hex">#38BDF8</code></div>
-        <div><small>RGB</small><code id="color-rgb">rgb(56, 189, 248)</code></div>
-        <div><small>HSL</small><code id="color-hsl">hsl(198, 93%, 60%)</code></div>
+      <div class="picker-heading"><span>COLOR PICKER</span><span id="color-preview" class="color-preview"></span></div>
+      <canvas id="color-plane" class="color-plane" width="360" height="220" aria-label="Choose saturation and brightness"></canvas>
+      <label class="hue-label" for="hue-slider">HUE</label>
+      <input id="hue-slider" class="hue-slider" type="range" min="0" max="360" value="198" aria-label="Hue" />
+      <div class="hex-row">
+        <label for="hex-input">HEX</label>
+        <input id="hex-input" class="hex-input" value="#38BDF8" maxlength="7" spellcheck="false" inputmode="text" />
+        <button id="copy-hex" type="button" class="copy-hex-button">Copy</button>
       </div>
       <button id="insert-color" class="insert-color-button" type="button">Insert HEX into CSS</button>
-      <p class="color-hint">Tap a swatch to copy its HEX value. Select a color above to convert formats.</p>
+      <p class="color-hint">Pilih warna pada bidang, geser hue, atau masukkan HEX secara manual. Semua warna RGB tersedia.</p>
     </section>
     <div id="dictionary-list" class="dictionary-list"></div>
   </dialog>
