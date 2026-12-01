@@ -117,10 +117,8 @@ class MainActivity : Activity() {
             return
         }
         if (requestCode == exportRequestCode) {
-            val content = pendingExportContent
             val bytes = pendingExportBytes
-            pendingExportContent = null
-            pendingExportBytes = null
+                        pendingExportBytes = null
             if (resultCode != Activity.RESULT_OK || data?.data == null || bytes == null) return
             try {
                 contentResolver.openOutputStream(data.data!!)?.use { output ->
