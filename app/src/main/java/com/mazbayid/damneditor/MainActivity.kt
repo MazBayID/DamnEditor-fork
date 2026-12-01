@@ -1,5 +1,6 @@
 package com.mazbayid.damneditor
 
+import android.app.Activity
 import android.os.Bundle
 import android.webkit.WebChromeClient
 import android.webkit.WebSettings
