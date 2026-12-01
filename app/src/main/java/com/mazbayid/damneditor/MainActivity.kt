@@ -279,9 +279,9 @@ class MainActivity : Activity() {
 
     private fun listDirectory(folder: DocumentFile, prefix: String = ""): JSONArray {
         val result = JSONArray()
-        folder.listFiles()
+        val entries = folder.listFiles()
             .sortedWith(compareBy<DocumentFile>({ !it.isDirectory }, { (it.name ?: "").lowercase() }))
-            .forEach { entry ->
+        entries.take(250).forEach { entry ->
                 val name = entry.name ?: return@forEach
                 val isDirectory = entry.isDirectory
                 val path = if (prefix.isEmpty()) name else "$prefix/$name"
@@ -293,6 +293,10 @@ class MainActivity : Activity() {
                 }
                 result.put(node)
             }
+        if (entries.size > 250) {
+            result.put(JSONObject().put("name", "More than 250 items — use search").put("path", "")
+                .put("directory", false).put("notice", true))
+        }
         return result
     }
 
