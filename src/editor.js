@@ -510,7 +510,13 @@ async function saveDraft() {
 }
 async function loadProject(projectId) {
   if (!storageReady || !projects.includes(projectId)) return;
-  if (activeProjectId && projectId !== activeProjectId) await saveDraft();
+  if (activeProjectId) {
+    const saved = await saveDraft();
+    if (saved === false) {
+      document.querySelector("#project-select").value = activeProjectId;
+      return;
+    }
+  }
   try {
     const result = await nativeRequest("read-project", { projectId });
     const files = result.files;
@@ -568,7 +574,10 @@ async function createProject() {
 async function chooseStorageFolder() {
   try {
     if (storageReady && activeProjectId && await saveDraft() === false) throw new Error("Project belum tersimpan. Pemilihan folder dibatalkan.");
+    const previousProjectId = activeProjectId;
     await nativeRequest("choose-folder");
+    activeProjectId = "";
+    updateProjectTitle();
     storageReady = true;
     await listProjects();
     if (!projects.length) {
@@ -578,7 +587,7 @@ async function chooseStorageFolder() {
       await loadProject(projectId);
       setSaveStatus("Created project-01 in selected folder");
     } else {
-      const preferred = projects.includes(activeProjectId) ? activeProjectId : projects[0];
+      const preferred = projects.includes(previousProjectId) ? previousProjectId : projects[0];
       await loadProject(preferred);
     }
   } catch (error) {
