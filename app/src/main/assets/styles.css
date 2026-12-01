@@ -216,7 +216,7 @@ body[data-theme="light"] .files-explorer .tree-children { border-color: #cbd5e1;
 .files-dialog[open] { transform: translateX(0); }
 .files-dialog::backdrop { background: rgba(2, 6, 16, .62); }
 .files-sidebar { height: 100%; min-height: 0; display: flex; flex-direction: column; }
-.files-view-header { position: static; flex: 0 0 62px; height: 62px; gap: 7px; padding: 0 12px; background: #171b22; border-bottom: 1px solid #2b323d; }
+.files-view-header { position: static; flex: 0 0 62px; height: 62px; min-width: 0; display: flex; align-items: center; gap: 7px; padding: 0 12px; background: #171b22; border-bottom: 1px solid #2b323d; }
 .files-title-wrap { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .files-title-wrap strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 650; }
 .files-title-wrap span { color: #7f8b9b; font-size: 9px; letter-spacing: .13em; }
@@ -236,7 +236,7 @@ body[data-theme="light"] .files-explorer .tree-children { border-color: #cbd5e1;
 .files-explorer .tree-item:active, .files-explorer .tree-more:active { background: #303b4a; }
 .files-explorer .tree-children { margin-left: 13px; padding-left: 9px; border-left: 1px solid #394452; }
 .files-explorer .tree-more { flex: 0 0 32px; width: 32px; height: 32px; border: 0; border-radius: 6px; background: transparent; color: #9aa8ba; font-size: 19px; }
-.files-create-row { flex: 0 0 58px; position: static; display: flex; gap: 8px; padding: 9px 12px; background: #171b22; border-top: 1px solid #2b323d; }
+.files-create-row { flex: 0 0 auto; min-height: 58px; position: static; display: flex; gap: 8px; padding: 9px 12px calc(9px + env(safe-area-inset-bottom)); background: #171b22; border-top: 1px solid #2b323d; }
 .files-create-row button { display: flex; justify-content: center; align-items: center; gap: 6px; min-width: 0; border: 1px solid #394452; border-radius: 7px; background: #222a35; color: #dbe5f2; padding: 8px; font-size: 11px; }
 .files-create-row button span { color: #7dd3fc; font-size: 16px; }
 .file-context-dialog { position: fixed; inset: auto 12px 12px; margin: auto auto 0; width: min(calc(100vw - 24px), 420px); padding: 10px; border: 1px solid #3a4553; border-radius: 12px; background: #202630; color: #e5eaf2; box-shadow: 0 16px 50px #0008; }
@@ -280,19 +280,17 @@ body[data-theme="light"] .files-title-wrap .files-project-switch { color: #0f172
 body[data-theme="light"] .files-title-wrap .files-project-switch::after { color: #64748b; }
 
 
-/* Stable mobile IDE layout: code first, preview on demand. */
+/* Mobile IDE: editor and live WebView remain visible in one workspace. */
 @media (max-width: 759px) {
-  .workspace { display: grid; grid-template-columns: minmax(0,1fr); grid-template-rows: minmax(0,1fr); }
-  .workspace > .editor-panel { display: flex; min-width: 0; }
-  .workspace > .preview-panel, .workspace > .resize-handle { display: none; }
-  .workspace.preview-mode > .editor-panel { display: none; }
-  .workspace.preview-mode > .preview-panel { display: flex; min-width: 0; }
-  .workspace.preview-mode > .resize-handle { display: none; }
+  .workspace { display: grid; grid-template-columns: minmax(0,1fr); grid-template-rows: minmax(0,1fr) 8px minmax(0,.8fr); }
+  .workspace > .editor-panel, .workspace > .preview-panel { display: flex; min-width: 0; }
+  .workspace > .resize-handle { display: block; min-height: 8px; cursor: row-resize; }
+  .workspace.preview-mode { grid-template-rows: minmax(0,.7fr) 8px minmax(0,1fr); }
   .tabs { display: none; }
   .open-file-tabs { min-height: 42px; max-height: 44px; flex: 0 0 44px; gap: 5px; padding: 5px 8px; }
   .open-file-tab { min-height: 32px; }
   .open-file-tab-name { font-size: 11px; padding: 7px 9px; }
-  .editor-panel { min-height: 0; }
+  .editor-panel, .preview-panel { min-height: 0; min-width: 0; }
   .code-area { min-height: 0; }
   .editor-footer { flex: 0 0 27px; }
   .preview-toggle { color: #7dd3fc; border-color: #24516a; }
@@ -453,3 +451,13 @@ body[data-theme="light"] .storage-dialog .project-open-button { background: #dbe
 
 .project-manager-header-actions { display: flex; align-items: center; gap: 7px; }
 .storage-dialog .project-manager-header-actions .dialog-close-icon { flex: 0 0 38px; }
+
+/* Keep Project Manager labels and actions readable on narrow Android screens. */
+.storage-dialog .dialog-title-row { min-width: 0; align-items: center; }
+.project-manager-heading { flex: 1 1 auto; min-width: 0; }
+.project-manager-heading h2 { overflow-wrap: anywhere; }
+.project-manager-header-actions { flex: 0 0 auto; }
+.storage-dialog .storage-primary,
+.storage-dialog .project-actions button { white-space: normal; overflow-wrap: anywhere; line-height: 1.3; }
+.files-title-wrap { flex: 1 1 auto; }
+.files-create-row button { flex: 1 1 0; white-space: normal; line-height: 1.25; }
