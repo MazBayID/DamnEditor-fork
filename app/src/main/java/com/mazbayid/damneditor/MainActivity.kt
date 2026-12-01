@@ -10,6 +10,7 @@ import android.view.ViewGroup
 import android.webkit.ValueCallback
 import android.net.Uri
 import android.content.Intent
+import android.provider.DocumentsContract
 import android.widget.Toast
 import org.json.JSONObject
 import org.json.JSONArray
@@ -172,6 +173,34 @@ class MainActivity : Activity() {
     }
 
     private fun validProjectId(id: String): Boolean = Regex("project-(0[1-9]|[1-9][0-9])").matches(id)
+
+    private fun listProjectIds(root: DocumentFile): JSONArray {
+        val names = mutableListOf<String>()
+        val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(
+            root.uri,
+            DocumentsContract.getTreeDocumentId(root.uri)
+        )
+        val projection = arrayOf(
+            DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+            DocumentsContract.Document.COLUMN_MIME_TYPE
+        )
+        val cursor = contentResolver.query(childrenUri, projection, null, null, null)
+            ?: throw IllegalStateException("Daftar proyek tidak dapat dibaca dari penyedia penyimpanan.")
+        cursor.use {
+            val nameColumn = it.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+            val mimeColumn = it.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_MIME_TYPE)
+            while (it.moveToNext()) {
+                val name = it.getString(nameColumn) ?: continue
+                val mime = it.getString(mimeColumn)
+                if (mime == DocumentsContract.Document.MIME_TYPE_DIR && validProjectId(name)) {
+                    names.add(name)
+                }
+            }
+        }
+        val result = JSONArray()
+        names.sorted().forEach { result.put(it) }
+        return result
+    }
 
     private fun requireProject(root: DocumentFile, id: String): DocumentFile {
         require(validProjectId(id)) { "Nama proyek tidak valid." }
@@ -560,9 +589,7 @@ class MainActivity : Activity() {
                     replyProject(reply, id, true)
                 }
                 "list-projects" -> {
-                    val items = JSONArray()
-                    root.listFiles().filter { it.isDirectory && validProjectId(it.name ?: "") }
-                        .sortedBy { it.name }.forEach { items.put(it.name) }
+                    val items = listProjectIds(root)
                     replyProject(reply, id, true, JSONObject().put("projects", items).put("folderName", root.name ?: "DamnEditor"))
                 }
                 "create-project" -> {
