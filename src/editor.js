@@ -1,4 +1,5 @@
 import { basicSetup } from "codemirror";
+import { undo, redo, openSearchPanel } from "@codemirror/commands";
 import { Compartment, EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { html } from "@codemirror/lang-html";
@@ -47,6 +48,23 @@ const pendingRequests = new Map();
 let requestSequence = 0;
 let previewTimer = 0;
 let editor;
+const codeTools = document.querySelector("#code-tools");
+codeTools.addEventListener("click", event => {
+  const button = event.target.closest("[data-code-insert]");
+  if (!button || !editor) return;
+  const insert = button.getAttribute("data-code-insert") || "";
+  const cursorOffset = Number(button.getAttribute("data-cursor-offset") || 0);
+  const selection = editor.state.selection.main;
+  const cursor = cursorOffset < 0 ? insert.length + cursorOffset : insert.length;
+  editor.dispatch({
+    changes: { from: selection.from, to: selection.to, insert },
+    selection: { anchor: selection.from + cursor }
+  });
+  editor.focus();
+});
+document.querySelector("#code-undo").addEventListener("click", () => { if (editor) undo(editor); editor?.focus(); });
+document.querySelector("#code-redo").addEventListener("click", () => { if (editor) redo(editor); editor?.focus(); });
+document.querySelector("#code-find").addEventListener("click", () => { if (editor) openSearchPanel(editor); editor?.focus(); });
 const languageCompartment = new Compartment();
 
 window.DamnEditorNative.addEventListener("message", event => {
