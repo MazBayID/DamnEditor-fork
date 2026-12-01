@@ -86,6 +86,7 @@ try {
   }
 } catch (_) {}
 let projects = [];
+let projectsLoaded = false;
 let activeProjectId = "";
 let projectLoadToken = 0;
 let storageReady = false;
@@ -624,6 +625,7 @@ function refreshProjectSelect() {
 async function listProjects() {
   const result = await nativeRequest("list-projects");
   projects = result.projects || [];
+  projectsLoaded = true;
   document.querySelector("#storage-location").dataset.folder = result.folderName || "DamnEditor";
   refreshProjectSelect();
 }
@@ -724,6 +726,7 @@ async function chooseStorageFolder() {
     if (storageReady && activeProjectId && await saveDraft() === false) throw new Error("Project belum tersimpan. Pemilihan folder dibatalkan.");
     const previousProjectId = activeProjectId;
     await nativeRequest("choose-folder");
+    projectsLoaded = false;
     activeProjectId = "";
     updateProjectTitle();
     storageReady = true;
@@ -1353,9 +1356,17 @@ filesDialog.addEventListener("click", event => { if (event.target === filesDialo
 document.querySelector("#files-refresh").addEventListener("click", refreshFileTree);
 document.querySelector("#files-project-title").addEventListener("click", async () => {
   try {
-    await listProjects();
+    if (!projectsLoaded) await listProjects();
+    else refreshProjectSelect();
     document.querySelector("#projects-dialog").showModal();
   } catch (error) { alert(error.message); }
+});
+document.querySelector("#refresh-projects").addEventListener("click", async () => {
+  const button = document.querySelector("#refresh-projects");
+  button.disabled = true;
+  try { await listProjects(); }
+  catch (error) { alert(error.message); }
+  finally { button.disabled = false; }
 });
 document.querySelector("#create-project").addEventListener("click", createProject);
 document.querySelector("#files-locate").addEventListener("click", async () => {
