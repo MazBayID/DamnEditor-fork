@@ -12,7 +12,7 @@ The first clean application milestone establishes:
 - A draggable divider (stacked on phones, side-by-side on wide landscape screens).
 - The existing Android application ID and launcher icon.
 - A searchable Indonesian learning dictionary for HTML, CSS, JavaScript, and CSS colors.
-- A CSS color reference with 148 named colors, HEX/RGB/RGBA/HSL/HSLA output, opacity control, preview, copy, and direct insertion into the editor.
+- A CSS color reference with 148 named colors, HEX/RGB/RGBA/HSL/HSLA output, opacity control, preview, copy, and direct insertion into the editor.\n- An initial internal project file explorer: list existing project files, create root-level files, open HTML/CSS/JS documents, and keep recovery drafts per file. CodeMirror switches syntax mode by extension.
 
 The current storage adapter is intentionally an internal prototype. SAF-backed external projects, project/file navigation, relative asset loading, CSS/JavaScript separation, durable queued-save recovery, and the remaining project/file management and preview resource features remain later milestones. They are not marked complete. The dictionary is a learning/reference feature and is not an autocomplete replacement.
 
