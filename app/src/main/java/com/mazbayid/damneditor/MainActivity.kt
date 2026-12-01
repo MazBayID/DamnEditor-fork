@@ -203,11 +203,11 @@ class MainActivity : Activity() {
                     val name = child.name ?: return@forEach
                     val target = destination.createFile(child.type ?: "application/octet-stream", name)
                         ?: throw IllegalStateException("Gagal menyalin file.")
-                    val input = contentResolver.openInputStream(child.uri)
-                        ?: throw IllegalStateException("Gagal membaca file sumber.")
-                    val output = contentResolver.openOutputStream(target.uri, "wt")
-                        ?: throw IllegalStateException("Gagal menulis file salinan.")
-                    input.use { sourceStream -> output.use { targetStream -> sourceStream.copyTo(targetStream) } }
+                    contentResolver.openInputStream(child.uri)?.use { sourceStream ->
+                        val output = contentResolver.openOutputStream(target.uri, "wt")
+                            ?: throw IllegalStateException("Gagal menulis file salinan.")
+                        output.use { targetStream -> sourceStream.copyTo(targetStream) }
+                    } ?: throw IllegalStateException("Gagal membaca file sumber.")
                 }
             }
         } catch (error: Exception) {
