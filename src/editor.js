@@ -201,7 +201,7 @@ function updateProjectTitle() {
   document.querySelector("#project-name").textContent = activeProjectId || "No project open";
 }
 let selectedExplorerPath = "";
-async function refreshFileTree() {
+let collapsedTreeFolders = new Set();\nasync function refreshFileTree() {
   const host=document.querySelector("#file-tree");if(!host)return;
   host.innerHTML="";
   if(!storageReady||!activeProjectId){host.innerHTML='<p class="explorer-empty">Select a storage folder and project.</p>';return;}
@@ -211,8 +211,8 @@ async function refreshFileTree() {
     function render(nodes,parent){
       nodes.forEach(node=>{
         const row=document.createElement("div");row.className="tree-row";
-        const entry=document.createElement("button");entry.type="button";entry.className="tree-item";entry.textContent=(node.directory?"▸ ":"▤ ")+node.name;entry.title=node.path;
-        entry.addEventListener("click",async()=>{selectedExplorerPath=node.path;document.querySelectorAll(".tree-item").forEach(x=>x.classList.toggle("selected",x===entry));if(!node.directory){try{await openProjectFile(node.path,node.size||0,node.mime||"");}catch(error){alert(error.message);}}});
+        const entry=document.createElement("button");entry.type="button";entry.className="tree-item";entry.textContent=(node.directory?(collapsedTreeFolders.has(node.path)?"▸ ":"▾ "):fileIconForName(node.name)+" ")+node.name;entry.title=node.path;
+        entry.addEventListener("click",async()=>{selectedExplorerPath=node.path;document.querySelectorAll(".tree-item").forEach(x=>x.classList.toggle("selected",x===entry));if(node.directory){collapsedTreeFolders.has(node.path)?collapsedTreeFolders.delete(node.path):collapsedTreeFolders.add(node.path);await refreshFileTree();}else{try{await openProjectFile(node.path,node.size||0,node.mime||"");document.querySelector("#files-dialog").close();}catch(error){alert(error.message);}}});
         row.append(entry);
         const actions=document.createElement("div");actions.className="tree-actions";
         [["Rename","rename-entry"],["Copy","copy-entry"],["Move","move-entry"],["Delete","delete-entry"]].forEach(([label,op])=>{
@@ -226,7 +226,7 @@ async function refreshFileTree() {
             }catch(error){alert(error.message);}
           });actions.append(b);
         });row.append(actions);parent.append(row);
-        if(node.directory&&node.children?.length){const sub=document.createElement("div");sub.className="tree-children";render(node.children,sub);parent.append(sub);}
+        if(node.directory&&node.children?.length&&!collapsedTreeFolders.has(node.path)){const sub=document.createElement("div");sub.className="tree-children";render(node.children,sub);parent.append(sub);}
       });
     }
     render(result.tree||[],host);if(!host.children.length)host.innerHTML='<p class="explorer-empty">Folder proyek kosong.</p>';
