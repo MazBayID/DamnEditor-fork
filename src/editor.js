@@ -761,7 +761,7 @@ function schedulePreview() { clearTimeout(previewTimer); previewTimer = setTimeo
 
 document.querySelectorAll(".tab").forEach(tab => tab.addEventListener("click", async () => {
   flushActiveFile();
-  await saveDraft();
+  if (await saveDraft() === false) return;
   activeFilePath = "";
   activeLanguage = tab.dataset.language;
   explorerBrowsePath = corePaths[activeLanguage];
@@ -774,6 +774,7 @@ document.querySelectorAll(".tab").forEach(tab => tab.addEventListener("click", a
   document.querySelectorAll(".tab").forEach(item => item.classList.toggle("active", item === tab));
   document.querySelector("#file-label").textContent = fileNames[activeLanguage];
   document.querySelector("#file-label").title = fileNames[activeLanguage];
+  renderOpenFileTabs();
   renderFileTree();
   editorViews[activeLanguage].focus();
 }));
