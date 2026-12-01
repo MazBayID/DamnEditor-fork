@@ -272,8 +272,8 @@ body[data-theme="light"] .file-context-dialog > .danger-action { color: #be123c;
   font: inherit; font-size: 14px; font-weight: 650; text-align: left;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.files-title-wrap .files-project-switch span { color: #8c9bad; font-size: 13px; }
+.files-title-wrap .files-project-switch::after { content: "⌄"; color: #8c9bad; font-size: 13px; }
 .create-project-button { margin: 0 0 12px; }
 .file-context-dialog > [data-file-action]:disabled { opacity: .38; cursor: not-allowed; }
 body[data-theme="light"] .files-title-wrap .files-project-switch { color: #0f172a; }
-body[data-theme="light"] .files-title-wrap .files-project-switch span { color: #64748b; }
+body[data-theme="light"] .files-title-wrap .files-project-switch::after { color: #64748b; }
