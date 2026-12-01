@@ -153,7 +153,7 @@ async function activateOpenFile(path) {
   Object.entries(editorViews).forEach(([language,view])=>view.dom.parentElement.classList.toggle("hidden",language!==activeLanguage));
   document.querySelectorAll(".tab").forEach(item=>item.classList.toggle("active",item.dataset.language===activeLanguage));
   document.querySelector("#file-label").textContent=tab.path;document.querySelector("#file-label").title=tab.path;
-  renderOpenFileTabs(); editorViews[activeLanguage].focus();
+  renderOpenFileTabs(); renderExplorerBreadcrumb(); editorViews[activeLanguage].focus();
 }
 function languageForPath(path) { const ext=(path.split(".").pop()||"").toLowerCase(); return ext==="css"?"css":(["js","mjs","cjs","ts","jsx","tsx"].includes(ext)?"javascript":"html"); }
 let previewTimer;
@@ -202,36 +202,144 @@ function updateProjectTitle() {
 }
 let selectedExplorerPath = "";
 let collapsedTreeFolders = new Set();
-async function refreshFileTree() {
-  const host=document.querySelector("#file-tree");if(!host)return;
-  host.innerHTML="";
-  if(!storageReady||!activeProjectId){host.innerHTML='<p class="explorer-empty">Select a storage folder and project.</p>';return;}
-  try{
-    const result=await nativeRequest("list-tree",{projectId:activeProjectId});
-    document.querySelector("#file-explorer").hidden=false;document.querySelector("#files-project-title").textContent=activeProjectId;
-    function render(nodes,parent){
-      nodes.forEach(node=>{
-        const row=document.createElement("div");row.className="tree-row";
-        const entry=document.createElement("button");entry.type="button";entry.className="tree-item";entry.textContent=(node.directory?(collapsedTreeFolders.has(node.path)?"▸ ":"▾ "):fileIconForName(node.name)+" ")+node.name;entry.title=node.path;
-        entry.addEventListener("click",async()=>{selectedExplorerPath=node.path;document.querySelectorAll(".tree-item").forEach(x=>x.classList.toggle("selected",x===entry));if(node.directory){collapsedTreeFolders.has(node.path)?collapsedTreeFolders.delete(node.path):collapsedTreeFolders.add(node.path);await refreshFileTree();}else{try{await openProjectFile(node.path,node.size||0,node.mime||"");document.querySelector("#files-dialog").close();}catch(error){alert(error.message);}}});
-        row.append(entry);
-        const actions=document.createElement("div");actions.className="tree-actions";
-        [["Rename","rename-entry"],["Copy","copy-entry"],["Move","move-entry"],["Delete","delete-entry"]].forEach(([label,op])=>{
-          const b=document.createElement("button");b.type="button";b.textContent=label;
-          b.addEventListener("click",async()=>{
-            try{
-              if(op==="rename-entry"){const name=prompt("Nama baru:",node.name);if(!name||name===node.name)return;await nativeRequest(op,{projectId:activeProjectId,path:node.path,newName:name});}
-              else if(op==="copy-entry"||op==="move-entry"){const name=prompt(op==="move-entry"?"Nama item tujuan:":"Nama salinan:",op==="move-entry"?node.name:node.name+" copy");if(!name)return;const parentDefault=node.path.includes("/")?node.path.slice(0,node.path.lastIndexOf("/")):"";const targetPath=prompt("Folder tujuan (kosong = root proyek):",parentDefault);if(targetPath===null)return;await nativeRequest(op,{projectId:activeProjectId,path:node.path,targetPath,targetName:name});}
-              else{if(!confirm("Hapus "+node.path+"?"))return;await nativeRequest(op,{projectId:activeProjectId,path:node.path});}
-              await refreshFileTree();
-            }catch(error){alert(error.message);}
-          });actions.append(b);
-        });row.append(actions);parent.append(row);
-        if(node.directory&&node.children?.length&&!collapsedTreeFolders.has(node.path)){const sub=document.createElement("div");sub.className="tree-children";render(node.children,sub);parent.append(sub);}
+let explorerTree = [];
+let contextExplorerNode = null;
+
+function renderExplorerBreadcrumb() {
+  const host = document.querySelector("#files-breadcrumb");
+  if (!host) return;
+  host.innerHTML = "";
+  const root = document.createElement("button");
+  root.type = "button"; root.textContent = activeProjectId || "Project";
+  root.addEventListener("click", () => {
+    selectedExplorerPath = "";
+    collapsedTreeFolders.clear();
+    renderFileTree();
+  });
+  host.append(root);
+  const parts = (activeFilePath || selectedExplorerPath).split("/").filter(Boolean);
+  let path = "";
+  parts.forEach((part, index) => {
+    const separator = document.createElement("span"); separator.textContent = "›"; separator.setAttribute("aria-hidden", "true"); host.append(separator);
+    path = path ? path + "/" + part : part;
+    const current = path;
+    const crumb = document.createElement("button");
+    crumb.type = "button"; crumb.textContent = part;
+    crumb.addEventListener("click", () => {
+      selectedExplorerPath = current;
+      collapsedTreeFolders.delete(current);
+      renderFileTree();
+    });
+    host.append(crumb);
+  });
+}
+
+function renderFileTree() {
+  const host = document.querySelector("#file-tree");
+  if (!host) return;
+  host.innerHTML = "";
+  const query = (document.querySelector("#files-search")?.value || "").trim().toLowerCase();
+  function render(nodes, parent) {
+    nodes.forEach(node => {
+      const matches = !query || node.name.toLowerCase().includes(query) || node.path.toLowerCase().includes(query);
+      const childMatches = node.directory && (node.children || []).some(child => {
+        const walk = item => item.name.toLowerCase().includes(query) || item.path.toLowerCase().includes(query) || (item.children || []).some(walk);
+        return walk(child);
       });
+      if (query && !matches && !childMatches) return;
+      const row = document.createElement("div");
+      row.className = "tree-row" + (node.path === selectedExplorerPath ? " selected" : "");
+      row.dataset.path = node.path;
+      const entry = document.createElement("button");
+      entry.type = "button";
+      entry.className = "tree-item" + (node.path === activeFilePath ? " current-file" : "");
+      entry.textContent = node.directory
+        ? (query || !collapsedTreeFolders.has(node.path) ? "▾ " : "▸ ") + "▰ " + node.name
+        : fileIconForName(node.name) + " " + node.name;
+      entry.title = node.path;
+      entry.addEventListener("click", async () => {
+        selectedExplorerPath = node.path;
+        if (node.directory) {
+          if (collapsedTreeFolders.has(node.path)) collapsedTreeFolders.delete(node.path);
+          else collapsedTreeFolders.add(node.path);
+          renderFileTree();
+        } else {
+          try {
+            await openProjectFile(node.path, node.size || 0, node.mime || "");
+            document.querySelector("#files-dialog").close();
+          } catch (error) { alert(error.message); }
+        }
+      });
+      const menu = document.createElement("button");
+      menu.type = "button"; menu.className = "tree-more";
+      menu.textContent = "⋮"; menu.title = "More actions"; menu.setAttribute("aria-label", "Actions for " + node.name);
+      menu.addEventListener("click", event => {
+        event.stopPropagation();
+        contextExplorerNode = node;
+        selectedExplorerPath = node.path;
+        document.querySelector("#context-entry-name").textContent = node.name;
+        document.querySelector("#file-context-dialog").showModal();
+      });
+      row.append(entry, menu);
+      parent.append(row);
+      if (node.directory && node.children?.length && (query || !collapsedTreeFolders.has(node.path))) {
+        const sub = document.createElement("div");
+        sub.className = "tree-children";
+        render(node.children, sub);
+        parent.append(sub);
+      }
+    });
+  }
+  render(explorerTree, host);
+  if (!host.children.length) {
+    const empty = document.createElement("p");
+    empty.className = "explorer-empty";
+    empty.textContent = query ? "No matching files." : "This project is empty.";
+    host.append(empty);
+  }
+  renderExplorerBreadcrumb();
+}
+
+async function refreshFileTree() {
+  const host = document.querySelector("#file-tree");
+  if (!host) return;
+  if (!storageReady || !activeProjectId) {
+    explorerTree = [];
+    host.textContent = "Connect storage and open a project.";
+    return;
+  }
+  try {
+    const result = await nativeRequest("list-tree", { projectId: activeProjectId });
+    explorerTree = result.tree || [];
+    document.querySelector("#file-explorer").hidden = false;
+    document.querySelector("#files-project-title").textContent = activeProjectId;
+    renderFileTree();
+  } catch (error) {
+    host.textContent = error.message;
+  }
+}
+
+async function runExplorerAction(action) {
+  const node = contextExplorerNode;
+  if (!node) return;
+  try {
+    if (action === "rename-entry") {
+      const name = prompt("Nama baru:", node.name);
+      if (!name || name === node.name) return;
+      await nativeRequest(action, { projectId: activeProjectId, path: node.path, newName: name });
+    } else if (action === "copy-entry" || action === "move-entry") {
+      const name = prompt(action === "move-entry" ? "Nama item tujuan:" : "Nama salinan:", action === "move-entry" ? node.name : node.name + " copy");
+      if (!name) return;
+      const parentDefault = node.path.includes("/") ? node.path.slice(0, node.path.lastIndexOf("/")) : "";
+      const targetPath = prompt("Folder tujuan (kosong = root proyek):", parentDefault);
+      if (targetPath === null) return;
+      await nativeRequest(action, { projectId: activeProjectId, path: node.path, targetPath, targetName: name });
+    } else if (action === "delete-entry") {
+      if (!confirm("Hapus " + node.path + "?")) return;
+      await nativeRequest(action, { projectId: activeProjectId, path: node.path });
     }
-    render(result.tree||[],host);if(!host.children.length)host.innerHTML='<p class="explorer-empty">Folder proyek kosong.</p>';
-  }catch(error){host.innerHTML='<p class="explorer-empty"></p>';host.firstChild.textContent=error.message;}
+    await refreshFileTree();
+  } catch (error) { alert(error.message); }
 }
 async function openProjectFile(path, size=0, mime="text/plain"){
   const supported=/\.(html?|css|js|mjs|cjs|ts|jsx|tsx|json|md|txt|xml|svg|php|py|ya?ml|toml|sql|csv|sh|java|kt|c|cpp|h|hpp)$/i.test(path) || /^text\//i.test(mime) || /json|xml|svg/i.test(mime);
@@ -246,6 +354,7 @@ async function openProjectFile(path, size=0, mime="text/plain"){
   const language=languageForPath(path);
   openFileTabs.push({path,language,content:data.content||""});
   activeLanguage=language;activeFilePath=path;
+  renderExplorerBreadcrumb();
   editorViews[language].dispatch({changes:{from:0,to:editorViews[language].state.doc.length,insert:data.content||""}});
   document.querySelectorAll(".code-editor").forEach((el,i)=>el.classList.toggle("hidden",["html","css","javascript"][i]!==language));
   document.querySelectorAll(".tab").forEach(tab=>tab.classList.toggle("active",tab.dataset.language===language));
@@ -929,9 +1038,29 @@ function setTheme(theme){
 }
 setTheme(localStorage.getItem("damneditor:theme")==="light"?"light":"dark");
 themeToggle.addEventListener("click",()=>setTheme(document.body.dataset.theme==="light"?"dark":"light"));
-document.querySelector("#project-structure").addEventListener("click",async()=>{if(!storageReady){await chooseStorageFolder();if(!storageReady)return;}await refreshFileTree();document.querySelector("#files-dialog").showModal();});
-document.querySelector("#files-close").addEventListener("click",()=>document.querySelector("#files-dialog").close());
-document.querySelector("#files-refresh").addEventListener("click",refreshFileTree);
+document.querySelector("#project-structure").addEventListener("click", async () => {
+  if (!storageReady) { await chooseStorageFolder(); if (!storageReady) return; }
+  await refreshFileTree();
+  document.querySelector("#files-dialog").showModal();
+});
+document.querySelector("#files-close").addEventListener("click", () => document.querySelector("#files-dialog").close());
+document.querySelector("#files-refresh").addEventListener("click", refreshFileTree);
+document.querySelector("#files-locate").addEventListener("click", async () => {
+  if (!activeFilePath) return;
+  const parts = activeFilePath.split("/").filter(Boolean);
+  let path = "";
+  parts.slice(0, -1).forEach(part => { path = path ? path + "/" + part : part; collapsedTreeFolders.delete(path); });
+  await refreshFileTree();
+  const target = [...document.querySelectorAll(".tree-row")].find(row => row.dataset.path === activeFilePath);
+  target?.scrollIntoView({ block: "center", behavior: "smooth" });
+});
+document.querySelector("#files-search").addEventListener("input", renderFileTree);
+document.querySelector("#context-close").addEventListener("click", () => document.querySelector("#file-context-dialog").close());
+document.querySelectorAll("[data-file-action]").forEach(button => button.addEventListener("click", async () => {
+  const action = button.dataset.fileAction;
+  document.querySelector("#file-context-dialog").close();
+  await runExplorerAction(action);
+}));
 document.querySelector("#close-projects").addEventListener("click", () => document.querySelector("#projects-dialog").close());
 document.querySelector("#close-projects-bottom").addEventListener("click", () => document.querySelector("#projects-dialog").close());
 document.querySelector("#project-select").addEventListener("change", event => loadProject(event.target.value));
@@ -944,8 +1073,30 @@ document.querySelector("#export-project").addEventListener("click", exportProjec
 document.querySelector("#import-project").addEventListener("click", async () => {
   try { const result=await nativeRequest("import-zip"); if(result.projectId){await listProjects();await loadProject(result.projectId);setSaveStatus("Imported "+result.projectId);} } catch(error){if(error.message!=="Import dibatalkan.")alert(error.message);} 
 });
-document.querySelector("#new-folder").addEventListener("click",async()=>{const name=prompt("Nama folder:");if(!name)return;const parent=selectedExplorerPath&&confirm("Buat di folder terpilih?")?selectedExplorerPath:"";try{await nativeRequest("create-entry",{projectId:activeProjectId,parentPath:parent,name,directory:true});refreshFileTree();}catch(e){alert(e.message);}});
-document.querySelector("#new-file").addEventListener("click",async()=>{const name=prompt("Nama file (contoh app.js):");if(!name)return;const parent=selectedExplorerPath&&confirm("Buat di folder terpilih?")?selectedExplorerPath:"";try{await nativeRequest("create-entry",{projectId:activeProjectId,parentPath:parent,name,directory:false});refreshFileTree();}catch(e){alert(e.message);}});
+async function createExplorerEntry(directory) {
+  if (!activeProjectId) { alert("Open a project first."); return; }
+  const name = prompt(directory ? "Nama folder:" : "Nama file (contoh app.js):");
+  if (!name) return;
+  let parent = "";
+  if (selectedExplorerPath) {
+    const selected = findExplorerNode(selectedExplorerPath, explorerTree);
+    parent = selected?.directory ? selected.path : selectedExplorerPath.includes("/") ? selectedExplorerPath.slice(0, selectedExplorerPath.lastIndexOf("/")) : "";
+  }
+  try {
+    await nativeRequest("create-entry", { projectId: activeProjectId, parentPath: parent, name, directory });
+    await refreshFileTree();
+  } catch (error) { alert(error.message); }
+}
+function findExplorerNode(path, nodes) {
+  for (const node of nodes) {
+    if (node.path === path) return node;
+    const found = node.children ? findExplorerNode(path, node.children) : null;
+    if (found) return found;
+  }
+  return null;
+}
+document.querySelector("#new-folder").addEventListener("click", () => createExplorerEntry(true));
+document.querySelector("#new-file").addEventListener("click", () => createExplorerEntry(false));
 
 
 
