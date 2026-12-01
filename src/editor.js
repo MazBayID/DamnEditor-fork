@@ -74,10 +74,12 @@ function validFiles(files) {
 }
 let legacyFiles = defaults;
 try {
+  const recoveryDraft = JSON.parse(localStorage.getItem("damneditor:recovery-draft:v1") || "null");
   const oldProjects = JSON.parse(localStorage.getItem(projectsKey) || "[]");
   const oldActiveId = localStorage.getItem(activeProjectKey);
   const oldActive = Array.isArray(oldProjects) ? oldProjects.find(item => item.id === oldActiveId) || oldProjects[0] : null;
-  if (validFiles(oldActive?.files)) legacyFiles = oldActive.files;
+  if (validFiles(recoveryDraft?.files)) legacyFiles = recoveryDraft.files;
+  else if (validFiles(oldActive?.files)) legacyFiles = oldActive.files;
   else {
     const oldDraft = JSON.parse(localStorage.getItem("damneditor:draft:v1") || "null");
     if (validFiles(oldDraft?.files)) legacyFiles = oldDraft.files;
