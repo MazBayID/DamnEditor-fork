@@ -151,8 +151,9 @@ function nativeRequest(action, payload = {}) {
 }
 
 function activeCode(language) { return editorViews[language].state.doc.toString(); }
-function currentFiles() {
-  return { html: activeCode("html"), css: activeCode("css"), javascript: activeCode("javascript") };
+function currentFiles() { return { ...coreFiles }; }
+function syncActiveCode() {
+  if (!activeFilePath || activeFilePath === corePaths[activeLanguage]) coreFiles[activeLanguage] = activeCode(activeLanguage);
 }
 function setSaveStatus(message, isError = false) {
   const status = document.querySelector("#save-status");
