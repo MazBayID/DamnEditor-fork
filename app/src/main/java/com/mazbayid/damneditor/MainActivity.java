@@ -12,6 +12,7 @@ import androidx.webkit.WebViewCompat;
 import androidx.webkit.WebViewFeature;
 
 import org.json.JSONObject;
+import org.json.JSONArray;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -20,6 +21,10 @@ import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.util.Collections;
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -113,6 +118,24 @@ public final class MainActivity extends Activity {
                     }
                     data.put("content", content);
                     ok = true;
+                } else if ("list-files".equals(action)) {
+                    data.put("files", listProjectFiles());
+                    ok = true;
+                } else if ("create-file".equals(action)) {
+                    String path = request.optString("path", "");
+                    String content = request.optString("content", "");
+                    if (content.getBytes(StandardCharsets.UTF_8).length > 2 * 1024 * 1024) {
+                        throw new IllegalArgumentException("File exceeds the 2 MB editor limit");
+                    }
+                    File file = resolveSafeFile(path);
+                    if (file.exists()) throw new IllegalArgumentException("A file with that name already exists");
+                    File parent = file.getParentFile();
+                    if (parent == null || (!parent.exists() && !parent.mkdirs())) {
+                        throw new IllegalStateException("Cannot create project folder");
+                    }
+                    writeAtomically(file, content);
+                    data.put("path", path);
+                    ok = true;
                 } else if ("save-file".equals(action)) {
                     String path = request.optString("path", "");
                     String content = request.optString("content", "");
@@ -125,17 +148,7 @@ public final class MainActivity extends Activity {
                     if (parent == null || (!parent.exists() && !parent.mkdirs())) {
                         throw new IllegalStateException("Cannot create project folder");
                     }
-                    File temporary = new File(parent, file.getName() + ".saving");
-                    try (FileOutputStream output = new FileOutputStream(temporary)) {
-                        output.write(content.getBytes(StandardCharsets.UTF_8));
-                        output.getFD().sync();
-                    }
-                    try {
-                        Files.move(temporary.toPath(), file.toPath(),
-                                StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-                    } catch (AtomicMoveNotSupportedException unsupported) {
-                        Files.move(temporary.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING);
-                    }
+                    writeAtomically(file, content);
                     data.put("revision", revision);
                     ok = true;
                 } else {
@@ -166,15 +179,86 @@ public final class MainActivity extends Activity {
         }
     }
 
+
+    private void writeAtomically(File file, String content) throws Exception {
+        File parent = file.getParentFile();
+        if (parent == null) throw new IllegalArgumentException("Invalid file location");
+        File temporary = new File(parent, file.getName() + ".saving");
+        try (FileOutputStream output = new FileOutputStream(temporary)) {
+            output.write(content.getBytes(StandardCharsets.UTF_8));
+            output.getFD().sync();
+        }
+        try {
+            Files.move(temporary.toPath(), file.toPath(),
+                    StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+        } catch (AtomicMoveNotSupportedException unsupported) {
+            Files.move(temporary.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING);
+        }
+    }
+
+    private JSONArray listProjectFiles() throws Exception {
+        JSONArray result = new JSONArray();
+        Set<String> visitedDirectories = new HashSet<>();
+        collectProjectFiles(projectDirectory, "", result, visitedDirectories, 0);
+        return result;
+    }
+
+    private void collectProjectFiles(File directory, String relativePath, JSONArray result,
+                                     Set<String> visitedDirectories, int depth) throws Exception {
+        if (depth > 8 || result.length() >= 300) return;
+        File canonicalDirectory = directory.getCanonicalFile();
+        String root = projectDirectory.getCanonicalPath() + File.separator;
+        String canonicalPath = canonicalDirectory.getCanonicalPath();
+        if (!canonicalPath.equals(projectDirectory.getCanonicalPath())
+                && !canonicalPath.startsWith(root)) return;
+        if (!visitedDirectories.add(canonicalPath)) return;
+
+        File[] children = directory.listFiles();
+        if (children == null) return;
+        Arrays.sort(children, Comparator.comparing(File::getName, String.CASE_INSENSITIVE_ORDER));
+        for (File child : children) {
+            if (result.length() >= 300) break;
+            if (Files.isSymbolicLink(child.toPath()) || child.getName().endsWith(".saving")) continue;
+            String childPath = relativePath.isEmpty()
+                    ? child.getName()
+                    : relativePath + "/" + child.getName();
+            File canonicalChild = child.getCanonicalFile();
+            if (!canonicalChild.getPath().startsWith(root)) continue;
+            if (child.isDirectory()) {
+                collectProjectFiles(child, childPath, result, visitedDirectories, depth + 1);
+            } else if (child.isFile()) {
+                JSONObject item = new JSONObject();
+                item.put("path", childPath);
+                item.put("name", child.getName());
+                item.put("size", child.length());
+                item.put("modified", child.lastModified());
+                result.put(item);
+            }
+        }
+    }
+
     private File resolveSafeFile(String relativePath) throws Exception {
         if (relativePath == null || relativePath.trim().isEmpty()) {
             throw new IllegalArgumentException("Empty file path");
         }
+        if (relativePath.length() > 240) throw new IllegalArgumentException("File path is too long");
         String normalized = relativePath.replace('\\', '/');
-        if (normalized.startsWith("/") || normalized.contains("../") || normalized.equals("..")) {
+        if (normalized.startsWith("/") || normalized.endsWith("/")) {
             throw new SecurityException("Invalid project path");
         }
-        File target = new File(projectDirectory, normalized).getCanonicalFile();
+        String[] segments = normalized.split("/", -1);
+        File cursor = projectDirectory;
+        for (String segment : segments) {
+            if (segment.isEmpty() || segment.equals(".") || segment.equals("..")
+                    || segment.indexOf(':') >= 0 || segment.indexOf(0) >= 0) {
+                throw new SecurityException("Invalid project path");
+            }
+            cursor = new File(cursor, segment);
+            if (Files.exists(cursor.toPath()) && Files.isSymbolicLink(cursor.toPath())) {
+                throw new SecurityException("Symbolic links are not allowed in the project");
+            }
+        }
+        File target = cursor.getCanonicalFile();
         String root = projectDirectory.getCanonicalPath() + File.separator;
         if (!target.getPath().startsWith(root)) throw new SecurityException("Path escapes project");
         return target;
