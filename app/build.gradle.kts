@@ -20,7 +20,7 @@ android {
     }
 
     sourceSets {
-        getByName("main").res.srcDir(layout.buildDirectory.dir("generated/damnEditorRes"))
+        getByName("main").res.srcDir("$buildDir/generated/damnEditorRes")
     }
 }
 
