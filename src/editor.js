@@ -858,6 +858,14 @@ document.querySelector("#insert-color").addEventListener("click",()=>{
   scheduleSave(); schedulePreview(); dictionaryDialog.close();
 });
 setPickerFromHex("#38BDF8");
+const themeToggle=document.querySelector("#theme-toggle");
+function setTheme(theme){
+  document.body.dataset.theme=theme;
+  themeToggle.textContent=theme==="light"?"Dark":"Light";
+  try{localStorage.setItem("damneditor:theme",theme);}catch(_){}
+}
+setTheme(localStorage.getItem("damneditor:theme")==="light"?"light":"dark");
+themeToggle.addEventListener("click",()=>setTheme(document.body.dataset.theme==="light"?"dark":"light"));
 document.querySelector("#projects-button").addEventListener("click", () => document.querySelector("#projects-dialog").showModal());
 document.querySelector("#close-projects").addEventListener("click", () => document.querySelector("#projects-dialog").close());
 document.querySelector("#close-projects-bottom").addEventListener("click", () => document.querySelector("#projects-dialog").close());
