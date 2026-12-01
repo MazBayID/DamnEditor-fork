@@ -109,7 +109,7 @@ for (const language of Object.keys(initialCode)) {
     state: EditorState.create({
       doc: restored[language],
       extensions: [basicSetup, langExtensions[language], editorTheme, EditorView.updateListener.of(update => {
-        if (update.docChanged) { if (!activeFilePath || activeFilePath === corePaths[Object.keys(editorViews).find(lang => editorViews[lang] === update.view)]) { /* update cache below via active editor */ } schedulePreview(); scheduleSave(); }
+        if (update.docChanged) { if (!activeFilePath || activeFilePath === corePaths[language]) coreFiles[language] = update.state.doc.toString(); schedulePreview(); scheduleSave(); }
       })]
     }),
     parent: host
@@ -228,7 +228,7 @@ async function listProjects() {
   document.querySelector("#storage-location").dataset.folder = result.folderName || "DamnEditor";
   refreshProjectSelect();
 }
-async function saveDraft() {
+async function saveDraft() {\n  syncActiveCode();
   if (!activeProjectId) {
     try { localStorage.setItem("damneditor:recovery-draft:v1", JSON.stringify({ files: currentFiles() })); } catch (_) {}
     return;
