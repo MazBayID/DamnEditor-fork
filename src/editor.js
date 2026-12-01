@@ -215,7 +215,7 @@ function nativeRequest(action, payload = {}) {
   return new Promise((resolve, reject) => {
     const timeoutMs = action === "choose-folder" ? 300000
       : ["import-zip", "export-zip", "copy-entry", "move-entry"].includes(action) ? 180000
-      : action === "list-tree" ? 60000 : 20000;
+      : ["list-tree", "list-directory", "search-tree", "list-projects"].includes(action) ? 60000 : 20000;
     const timeout = setTimeout(() => {
       nativePending.delete(id);
       reject(new Error("Storage request timed out."));
