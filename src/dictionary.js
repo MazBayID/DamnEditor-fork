@@ -271,8 +271,16 @@ export function mountDictionary({ getEditor }) {
     renderColorTools();
     if (category === "Colors") {
       renderList();
-      if (customColor) renderCustomColorDetail(picker.value);
-      else renderColorDetail(selectedColor);
+      if (customColor) {
+        renderCustomColorDetail(picker.value);
+      } else {
+        const query = search.value.trim().toLowerCase();
+        const match = Object.entries(namedColors).find(([name, hex]) =>
+          !query || name.includes(query) || hex.toLowerCase().includes(query)
+        );
+        if (match) renderColorDetail(match[0]);
+        else detail.replaceChildren(element("p", "dictionary-empty-detail", "Warna tidak ditemukan."));
+      }
     } else {
       const query = search.value.trim().toLowerCase();
       selectedEntry = dictionaryEntries.find(entry => entry.category === category &&
