@@ -165,7 +165,10 @@ function addConsoleEntry(level, message, timestamp) {
   const safeLevel = ["log", "info", "warn", "error"].includes(level) ? level : "log";
   const entry = { level: safeLevel, message: String(message || "").slice(0, 4000), timestamp: Number(timestamp) || Date.now() };
   consoleEntries.push(entry);
-  if (consoleEntries.length > 200) consoleEntries.shift();
+  if (consoleEntries.length > 200) {
+    consoleEntries.shift();
+    consoleOutput.firstElementChild?.remove();
+  }
   consoleCount.textContent = String(consoleEntries.length);
   if (consoleOutput.querySelector(".console-empty")) consoleOutput.replaceChildren();
   const row = document.createElement("div");
