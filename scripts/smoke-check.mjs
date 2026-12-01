@@ -27,7 +27,7 @@ assert.ok(editor.includes("new Compartment()"), "Editor language must be switche
 assert.ok(editor.includes("const editorView = new EditorView"), "The app must mount one CodeMirror editor");
 assert.equal(editor.split("new EditorView(").length - 1, 1, "Only one CodeMirror editor instance may be created");
 assert.ok(editor.includes("projectLoadToken"), "Project loading must be race guarded");
-assert.ok(editor.includes("if (await saveDraft() === false) return;"), "Failed saves must block tab switching");
+assert.ok(editor.includes("if (await saveDraft() === false) return false;"), "Failed saves must block tab switching");
 assert.ok(activity.includes("onRenderProcessGone"), "WebView renderer termination must be handled");
 assert.ok(activity.includes("readTextLimited(it, 2 * 1024 * 1024)"), "Core project reads must be bounded");
 assert.ok(activity.includes("allowFileAccess = false"), "WebView file access must remain disabled");
