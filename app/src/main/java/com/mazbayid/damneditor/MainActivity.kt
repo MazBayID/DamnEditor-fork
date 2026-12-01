@@ -5,6 +5,8 @@ import android.os.Bundle
 import android.webkit.WebChromeClient
 import android.webkit.WebSettings
 import android.webkit.WebView
+import android.webkit.RenderProcessGoneDetail
+import android.view.ViewGroup
 import android.webkit.ValueCallback
 import android.net.Uri
 import android.content.Intent
@@ -557,20 +559,40 @@ class MainActivity : Activity() {
         }
     }
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        webView = WebView(this).apply {
+    private fun createEditorWebView(): WebView {
+        return WebView(this).apply {
             settings.apply {
                 javaScriptEnabled = true
                 domStorageEnabled = true
                 allowFileAccess = false
                 allowContentAccess = false
                 mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                javaScriptCanOpenWindowsAutomatically = false
+                setSupportMultipleWindows(false)
             }
             webViewClient = object : WebViewClientCompat() {
                 override fun shouldInterceptRequest(view: WebView, request: android.webkit.WebResourceRequest): WebResourceResponse? {
                     val projectAsset = interceptProjectAsset(request.url)
                     return projectAsset ?: assetLoader.shouldInterceptRequest(request.url)
+                }
+
+                override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                    if (view !== webView) {
+                        view.destroy()
+                        return true
+                    }
+                    val parent = view.parent as? ViewGroup
+                    parent?.removeView(view)
+                    view.stopLoading()
+                    view.destroy()
+                    fileChooserCallback?.onReceiveValue(null)
+                    fileChooserCallback = null
+                    webView = createEditorWebView()
+                    installNativeMessageListener()
+                    setContentView(webView)
+                    webView.loadUrl("$appOrigin/assets/index.html")
+                    Toast.makeText(this@MainActivity, "Editor dipulihkan setelah WebView berhenti.", Toast.LENGTH_LONG).show()
+                    return true
                 }
             }
             webChromeClient = object : WebChromeClient() {
@@ -588,13 +610,32 @@ class MainActivity : Activity() {
                 }
             }
         }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        webView = createEditorWebView()
         installNativeMessageListener()
         setContentView(webView)
         webView.loadUrl("$appOrigin/assets/index.html")
     }
 
+    override fun onPause() {
+        if (::webView.isInitialized) webView.onPause()
+        super.onPause()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::webView.isInitialized) webView.onResume()
+    }
+
     override fun onDestroy() {
-        webView.destroy()
+        if (::webView.isInitialized) {
+            (webView.parent as? ViewGroup)?.removeView(webView)
+            webView.stopLoading()
+            webView.destroy()
+        }
         super.onDestroy()
     }
 }
