@@ -26,39 +26,9 @@
         <button class="tab" data-language="javascript" type="button">JS</button>
       </nav>
       <div class="code-area">
-        <textarea id="html-code" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="HTML source"><main class="card">
-  <p class="eyebrow">YOUR WORKSPACE</p>
-  <h1>Hello, web.</h1>
-  <p>Edit the code and see your changes here.</p>
-  <button id="hello">Test interaction</button>
-  <p id="message"></p>
-</main></textarea>
-        <textarea id="css-code" class="hidden" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="CSS source">:root {
-  font-family: system-ui, sans-serif;
-  color: #f4f6fb;
-  background: #111827;
-}
-
-body {
-  min-height: 100vh;
-  display: grid;
-  place-items: center;
-  margin: 0;
-}
-
-.card {
-  width: min(82%, 420px);
-  padding: 28px;
-  border: 1px solid #334155;
-  border-radius: 18px;
-  background: #1e293b;
-}
-
-.eyebrow { color: #38bdf8; letter-spacing: .16em; font-size: 12px; }
-button { padding: 10px 14px; border: 0; border-radius: 9px; background: #38bdf8; color: #082f49; }</textarea>
-        <textarea id="javascript-code" class="hidden" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="JavaScript source">document.querySelector("#hello").addEventListener("click", () => {
-  document.querySelector("#message").textContent = "JavaScript is running!";
-});</textarea>
+        <div id="editor-html" class="code-editor"></div>
+        <div id="editor-css" class="code-editor hidden"></div>
+        <div id="editor-javascript" class="code-editor hidden"></div>
       </div>
       <div class="editor-footer"><span id="cursor-status">Ready</span><span>UTF-8</span></div>
     </section>
@@ -70,6 +40,6 @@ button { padding: 10px 14px; border: 0; border-radius: 9px; background: #38bdf8;
       <iframe id="preview" title="Live webpage preview" sandbox="allow-scripts"></iframe>
     </section>
   </main>
-  <script src="app.js"></script>
+  <script src="editor.bundle.js"></script>
 </body>
 </html>
