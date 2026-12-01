@@ -262,15 +262,29 @@ class MainActivity : Activity() {
         } catch(_:Exception) { null }
     }
 
-    private fun listTree(folder: DocumentFile, prefix: String = ""): JSONArray {
+    private fun listTree(
+        folder: DocumentFile,
+        prefix: String = "",
+        depth: Int = 0,
+        counter: IntArray = intArrayOf(0)
+    ): JSONArray {
+        require(depth <= 32) { "Struktur folder terlalu dalam (maksimum 32 tingkat)." }
         val result = JSONArray()
-        folder.listFiles().sortedWith(compareBy<DocumentFile>({ !it.isDirectory }, { (it.name ?: "").lowercase() })).forEach { entry ->
-            val name = entry.name ?: return@forEach
-            val path = if (prefix.isEmpty()) name else "$prefix/$name"
-            val node = JSONObject().put("name", name).put("path", path).put("directory", entry.isDirectory)
-            if (entry.isDirectory) node.put("children", listTree(entry, path)) else node.put("size", entry.length()).put("mime", entry.type ?: "application/octet-stream")
-            result.put(node)
-        }
+        folder.listFiles()
+            .sortedWith(compareBy<DocumentFile>({ !it.isDirectory }, { (it.name ?: "").lowercase() }))
+            .forEach { entry ->
+                counter[0]++
+                require(counter[0] <= 5000) { "Proyek memiliki terlalu banyak item untuk ditampilkan sekaligus." }
+                val name = entry.name ?: return@forEach
+                val path = if (prefix.isEmpty()) name else "$prefix/$name"
+                val node = JSONObject().put("name", name).put("path", path).put("directory", entry.isDirectory)
+                if (entry.isDirectory) {
+                    node.put("children", listTree(entry, path, depth + 1, counter))
+                } else {
+                    node.put("size", entry.length()).put("mime", entry.type ?: "application/octet-stream")
+                }
+                result.put(node)
+            }
         return result
     }
 
@@ -321,7 +335,17 @@ class MainActivity : Activity() {
     }
 
     private fun zipProject(project: DocumentFile): ByteArray {
-        val output=ByteArrayOutputStream()
+        val maxZipBytes = 25L * 1024 * 1024
+        val output = object : ByteArrayOutputStream() {
+            override fun write(value: Int) {
+                require(size().toLong() + 1 <= maxZipBytes) { "Project ZIP melebihi 25 MB." }
+                super.write(value)
+            }
+            override fun write(buffer: ByteArray, offset: Int, length: Int) {
+                require(size().toLong() + length <= maxZipBytes) { "Project ZIP melebihi 25 MB." }
+                super.write(buffer, offset, length)
+            }
+        }
         ZipOutputStream(output).use { zip ->
             fun add(folder:DocumentFile,prefix:String) {
                 folder.listFiles().forEach { entry ->
@@ -337,7 +361,6 @@ class MainActivity : Activity() {
             }
             add(project,"")
         }
-        require(output.size()<=25*1024*1024) { "Project ZIP melebihi 25 MB." }
         return output.toByteArray()
     }
 
@@ -495,9 +518,9 @@ class MainActivity : Activity() {
                 "read-project" -> {
                     val folder = requireProject(root, request.optString("projectId"))
                     val files = JSONObject()
-                        .put("html", readText(folder, "index.html"))
-                        .put("css", readText(folder, "style.css"))
-                        .put("javascript", readText(folder, "script.js"))
+                        .put("html", folder.findFile("index.html")?.let { readTextLimited(it, 2 * 1024 * 1024) } ?: "")
+                        .put("css", folder.findFile("style.css")?.let { readTextLimited(it, 2 * 1024 * 1024) } ?: "")
+                        .put("javascript", folder.findFile("script.js")?.let { readTextLimited(it, 2 * 1024 * 1024) } ?: "")
                     replyProject(reply, id, true, JSONObject().put("projectId", folder.name).put("files", files))
                 }
                 "write-project" -> {
