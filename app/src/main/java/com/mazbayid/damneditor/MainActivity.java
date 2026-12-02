@@ -728,7 +728,19 @@ public final class MainActivity extends Activity {
             storageExecutor.execute(() -> {
                 try {
                     getContentResolver().takePersistableUriPermission(treeUri, flags);
-                    SafProjectStorage selected = SafProjectStorage.open(this, treeUri, projectDirectory);
+                    File migrationSeed = projectDirectory;
+                    File temporarySeed = null;
+                    if (sharedProjectStorage != null) {
+                        temporarySeed = new File(getCacheDir(), "damneditor-migration-" + UUID.randomUUID());
+                        sharedProjectStorage.copyProjectTo(temporarySeed);
+                        migrationSeed = temporarySeed;
+                    }
+                    SafProjectStorage selected;
+                    try {
+                        selected = SafProjectStorage.open(this, treeUri, migrationSeed);
+                    } finally {
+                        if (temporarySeed != null) deleteRecursively(temporarySeed);
+                    }
                     sharedProjectStorage = selected;
                     getSharedPreferences("damneditor-storage", MODE_PRIVATE).edit().putString("projects_tree_uri", treeUri.toString()).apply();
                     JSONObject result = new JSONObject();
