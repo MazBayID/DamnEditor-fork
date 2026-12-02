@@ -327,8 +327,16 @@ public final class MainActivity extends Activity {
     }
 
     private void ensureStarterFile() {
-        File entry = new File(projectDirectory, "index.html");
-        if (entry.exists()) return;
+        ensureStarterFile(projectDirectory);
+    }
+
+    private void ensureStarterFile(File directory) {
+        if (!directory.exists() && !directory.mkdirs()) throw new IllegalStateException("Cannot create project directory");
+        File entry = new File(directory, "index.html");
+        if (entry.exists()) {
+            if (!entry.isFile()) throw new IllegalStateException("index.html is not a file");
+            return;
+        }
         String starter = "<!doctype html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\">\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n  <title>My first page</title>\n</head>\n<body>\n  <h1>Hello, web.</h1>\n  <p>Start editing this page.</p>\n</body>\n</html>\n";
         try (FileOutputStream output = new FileOutputStream(entry)) {
             output.write(starter.getBytes(StandardCharsets.UTF_8));
@@ -370,9 +378,12 @@ public final class MainActivity extends Activity {
             try {
                 if ("storage-info".equals(action) && sharedProjectStorage == null) {
                     data.put("location", "Internal app storage · private fallback");
+                    data.put("projectName", projectDirectory.getName());
                     ok = true;
                 } else if (sharedProjectStorage != null) {
                     ok = handleSharedStorageAction(action, request, data);
+                } else if (isProjectManagementAction(action)) {
+                    ok = handleInternalProjectAction(action, request, data);
                 } else if ("read-file".equals(action)) {
                     String path = request.optString("path", "");
                     File file = resolveSafeFile(path);
@@ -744,8 +755,10 @@ public final class MainActivity extends Activity {
                     }
                     sharedProjectStorage = selected;
                     getSharedPreferences("damneditor-storage", MODE_PRIVATE).edit().putString("projects_tree_uri", treeUri.toString()).apply();
+                    getSharedPreferences("damneditor-storage", MODE_PRIVATE).edit().putString("active_project", selected.getProjectName()).apply();
                     JSONObject result = new JSONObject();
-                    result.put("location", selected.getProjectsName() + "/first-project");
+                    result.put("location", selected.getProjectsName() + "/" + selected.getProjectName());
+                    result.put("projectName", selected.getProjectName());
                     runOnUiThread(() -> finishSafRequest(true, result, null));
                 } catch (Exception error) {
                     runOnUiThread(() -> finishSafRequest(false, null, "Folder proyek tidak dapat digunakan: " + safeError(error)));
@@ -812,11 +825,12 @@ public final class MainActivity extends Activity {
 
 
     private void restoreSharedProjectStorage() {
-        String saved = getSharedPreferences("damneditor-storage", MODE_PRIVATE)
-                .getString("projects_tree_uri", null);
+        android.content.SharedPreferences preferences = getSharedPreferences("damneditor-storage", MODE_PRIVATE);
+        String saved = preferences.getString("projects_tree_uri", null);
         if (saved == null) return;
+        String activeProject = preferences.getString("active_project", "first-project");
         try {
-            sharedProjectStorage = SafProjectStorage.open(this, Uri.parse(saved), projectDirectory);
+            sharedProjectStorage = SafProjectStorage.open(this, Uri.parse(saved), projectDirectory, activeProject);
         } catch (Exception ignored) {
             sharedProjectStorage = null;
         }
@@ -843,7 +857,27 @@ public final class MainActivity extends Activity {
 
     private boolean handleSharedStorageAction(String action, JSONObject request, JSONObject data) throws Exception {
         if ("storage-info".equals(action)) {
-            data.put("location", sharedProjectStorage.getProjectsName() + "/first-project");
+            data.put("location", sharedProjectStorage.getProjectsName() + "/" + sharedProjectStorage.getProjectName());
+            data.put("projectName", sharedProjectStorage.getProjectName());
+        } else if ("list-projects".equals(action)) {
+            data.put("projects", sharedProjectStorage.listProjects());
+            data.put("projectName", sharedProjectStorage.getProjectName());
+        } else if ("create-project".equals(action)) {
+            String name = sharedProjectStorage.createProject(request.optString("name", ""));
+            sharedProjectStorage.openProject(name);
+            getSharedPreferences("damneditor-storage", MODE_PRIVATE).edit().putString("active_project", name).apply();
+            data.put("projectName", name);
+        } else if ("open-project".equals(action)) {
+            String name = sharedProjectStorage.openProject(request.optString("name", ""));
+            getSharedPreferences("damneditor-storage", MODE_PRIVATE).edit().putString("active_project", name).apply();
+            data.put("projectName", name);
+        } else if ("rename-project".equals(action)) {
+            String name = sharedProjectStorage.renameActiveProject(request.optString("name", ""));
+            getSharedPreferences("damneditor-storage", MODE_PRIVATE).edit().putString("active_project", name).apply();
+            data.put("projectName", name);
+        } else if ("delete-project".equals(action)) {
+            data.put("deletedFiles", sharedProjectStorage.deleteProject(request.optString("name", "")));
+            data.put("projectName", sharedProjectStorage.getProjectName());
         } else if ("read-file".equals(action)) {
             JSONObject read = sharedProjectStorage.readFile(request.optString("path", ""));
             data.put("exists", read.optBoolean("exists"));
@@ -875,6 +909,98 @@ public final class MainActivity extends Activity {
             throw new IllegalArgumentException("Aksi penyimpanan tidak didukung");
         }
         return true;
+    }
+
+    private boolean isProjectManagementAction(String action) {
+        return "list-projects".equals(action) || "create-project".equals(action)
+                || "open-project".equals(action) || "rename-project".equals(action)
+                || "delete-project".equals(action);
+    }
+
+    private boolean handleInternalProjectAction(String action, JSONObject request, JSONObject data) throws Exception {
+        File root = projectDirectory.getParentFile();
+        if (root == null || (!root.exists() && !root.mkdirs())) throw new IllegalStateException("Folder proyek internal tidak tersedia");
+        if ("list-projects".equals(action)) {
+            JSONArray projects = new JSONArray();
+            File[] children = root.listFiles();
+            if (children == null) throw new IllegalStateException("Daftar proyek tidak dapat dibaca");
+            Arrays.sort(children, Comparator.comparing(File::getName, String.CASE_INSENSITIVE_ORDER));
+            for (File child : children) {
+                if (!child.isDirectory() || Files.isSymbolicLink(child.toPath()) || child.getName().startsWith(".")) continue;
+                try { SafProjectStorage.validateProjectName(child.getName()); } catch (IllegalArgumentException ignored) { continue; }
+                JSONObject item = new JSONObject();
+                item.put("name", child.getName());
+                item.put("active", child.equals(projectDirectory));
+                projects.put(item);
+            }
+            data.put("projects", projects);
+            data.put("projectName", projectDirectory.getName());
+            return true;
+        }
+        String requested = request.optString("name", "");
+        String name = SafProjectStorage.validateProjectName(requested);
+        File target = new File(root, name).getCanonicalFile();
+        String rootPath = root.getCanonicalPath() + File.separator;
+        if (!target.getPath().startsWith(rootPath)) throw new SecurityException("Path proyek tidak valid");
+        if ("create-project".equals(action)) {
+            if (target.exists()) throw new IllegalArgumentException("Nama proyek sudah digunakan");
+            if (!target.mkdir()) throw new IllegalStateException("Tidak dapat membuat proyek");
+            try {
+                ensureStarterFile(target);
+                projectDirectory = target;
+            } catch (Exception error) {
+                deleteInternalProjectTree(target, root, new int[]{0}, 0);
+                throw error;
+            }
+            data.put("projectName", name);
+            return true;
+        }
+        if ("open-project".equals(action)) {
+            if (!target.isDirectory() || Files.isSymbolicLink(target.toPath())) throw new IllegalArgumentException("Proyek tidak ditemukan");
+            projectDirectory = target;
+            ensureStarterFile();
+            data.put("projectName", name);
+            return true;
+        }
+        if ("rename-project".equals(action)) {
+            File source = projectDirectory;
+            if (source.getName().equals(name)) {
+                data.put("projectName", name);
+                return true;
+            }
+            if (target.exists()) throw new IllegalArgumentException("Nama proyek sudah digunakan");
+            Files.move(source.toPath(), target.toPath());
+            projectDirectory = target;
+            data.put("projectName", name);
+            return true;
+        }
+        if ("delete-project".equals(action)) {
+            if (target.equals(projectDirectory)) throw new IllegalArgumentException("Buka proyek lain sebelum menghapus proyek aktif");
+            if (!target.isDirectory() || Files.isSymbolicLink(target.toPath())) throw new IllegalArgumentException("Proyek tidak ditemukan");
+            File[] children = root.listFiles();
+            int projectCount = 0;
+            if (children != null) for (File child : children) {
+                if (child.isDirectory() && !Files.isSymbolicLink(child.toPath()) && !child.getName().startsWith(".")) projectCount++;
+            }
+            if (projectCount <= 1) throw new IllegalArgumentException("Minimal satu proyek harus tetap tersedia");
+            deleteInternalProjectTree(target, root, new int[]{0}, 0);
+            data.put("projectName", projectDirectory.getName());
+            return true;
+        }
+        throw new IllegalArgumentException("Aksi proyek tidak didukung");
+    }
+
+    private void deleteInternalProjectTree(File target, File root, int[] count, int depth) throws Exception {
+        if (depth > 8 || ++count[0] > 300) throw new IllegalArgumentException("Proyek melebihi batas penghapusan");
+        if (Files.isSymbolicLink(target.toPath())) throw new SecurityException("Symbolic link tidak boleh dihapus melalui pengelola proyek");
+        String canonicalRoot = root.getCanonicalPath() + File.separator;
+        if (!target.getCanonicalPath().startsWith(canonicalRoot)) throw new SecurityException("Path proyek keluar dari direktori");
+        if (target.isDirectory()) {
+            File[] children = target.listFiles();
+            if (children == null) throw new IllegalStateException("Isi folder proyek tidak dapat dibaca");
+            for (File child : children) deleteInternalProjectTree(child, root, count, depth + 1);
+        }
+        if (!target.delete()) throw new IllegalStateException("Tidak dapat menghapus " + target.getName());
     }
 
     private void finishSafRequest(boolean ok, JSONObject data, String error) {
