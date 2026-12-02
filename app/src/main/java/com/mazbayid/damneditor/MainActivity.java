@@ -831,6 +831,7 @@ public final class MainActivity extends Activity {
             String activeProject = preferences.getString("active_project", "first-project");
             try {
                 sharedProjectStorage = SafProjectStorage.open(this, Uri.parse(saved), projectDirectory, activeProject);
+                preferences.edit().putString("active_project", sharedProjectStorage.getProjectName()).apply();
                 return;
             } catch (Exception ignored) {
                 sharedProjectStorage = null;
