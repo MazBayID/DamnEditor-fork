@@ -731,13 +731,13 @@ public final class MainActivity extends Activity {
                     getContentResolver().takePersistableUriPermission(treeUri, flags);
                     File migrationSeed = projectDirectory;
                     File temporarySeed = null;
-                    if (sharedProjectStorage != null) {
-                        temporarySeed = new File(getCacheDir(), "damneditor-migration-" + UUID.randomUUID());
-                        sharedProjectStorage.copyProjectTo(temporarySeed);
-                        migrationSeed = temporarySeed;
-                    }
                     SafProjectStorage selected;
                     try {
+                        if (sharedProjectStorage != null) {
+                            temporarySeed = new File(getCacheDir(), "damneditor-migration-" + UUID.randomUUID());
+                            sharedProjectStorage.copyProjectTo(temporarySeed);
+                            migrationSeed = temporarySeed;
+                        }
                         selected = SafProjectStorage.open(this, treeUri, migrationSeed);
                     } finally {
                         if (temporarySeed != null) deleteRecursively(temporarySeed);
