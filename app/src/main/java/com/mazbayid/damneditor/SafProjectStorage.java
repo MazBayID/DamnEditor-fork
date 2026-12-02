@@ -410,16 +410,19 @@ final class SafProjectStorage {
                 if (directory == null) throw new IllegalStateException("Tidak dapat menyalin folder " + child.getName());
                 copySeedDirectory(child, directory, depth + 1, count, total);
             } else if (child.isFile()) {
-                if (child.length() > 10L * 1024L * 1024L) throw new IllegalArgumentException("File terlalu besar untuk dipindahkan");
-                total[0] += child.length();
-                if (total[0] > 50L * 1024L * 1024L) throw new IllegalArgumentException("Ukuran proyek melebihi 50 MB");
                 DocumentFile file = target.createFile(mimeType(child.getName()), child.getName());
                 if (file == null) throw new IllegalStateException("Tidak dapat menyalin file " + child.getName());
                 try (InputStream input = new FileInputStream(child);
                      OutputStream output = resolver.openOutputStream(file.getUri(), "wt")) {
                     if (output == null) throw new IllegalStateException("Penyedia penyimpanan tidak dapat menulis file");
-                    byte[] buffer = new byte[8192]; int read;
-                    while ((read = input.read(buffer)) != -1) output.write(buffer, 0, read);
+                    byte[] buffer = new byte[8192]; int read; long fileBytes = 0L;
+                    while ((read = input.read(buffer)) != -1) {
+                        fileBytes += read;
+                        total[0] += read;
+                        if (fileBytes > 10L * 1024L * 1024L) throw new IllegalArgumentException("File terlalu besar untuk dipindahkan");
+                        if (total[0] > 50L * 1024L * 1024L) throw new IllegalArgumentException("Ukuran proyek melebihi 50 MB");
+                        output.write(buffer, 0, read);
+                    }
                 }
             }
         }
@@ -598,14 +601,17 @@ final class SafProjectStorage {
                 if (!target.mkdir() && !target.isDirectory()) throw new IllegalStateException("Tidak dapat menyalin folder proyek");
                 copyDocumentDirectory(child, target, depth + 1, count, total);
             } else if (child.isFile()) {
-                if (child.length() > 10L * 1024L * 1024L) throw new IllegalArgumentException("File terlalu besar untuk dipindahkan");
-                total[0] += child.length();
-                if (total[0] > 50L * 1024L * 1024L) throw new IllegalArgumentException("Ukuran proyek melebihi 50 MB");
                 try (InputStream input = resolver.openInputStream(child.getUri());
                      OutputStream output = new java.io.FileOutputStream(target)) {
                     if (input == null) throw new IllegalStateException("Tidak dapat membaca file proyek");
-                    byte[] buffer = new byte[8192]; int read;
-                    while ((read = input.read(buffer)) != -1) output.write(buffer, 0, read);
+                    byte[] buffer = new byte[8192]; int read; long fileBytes = 0L;
+                    while ((read = input.read(buffer)) != -1) {
+                        fileBytes += read;
+                        total[0] += read;
+                        if (fileBytes > 10L * 1024L * 1024L) throw new IllegalArgumentException("File terlalu besar untuk dipindahkan");
+                        if (total[0] > 50L * 1024L * 1024L) throw new IllegalArgumentException("Ukuran proyek melebihi 50 MB");
+                        output.write(buffer, 0, read);
+                    }
                 }
             }
         }
