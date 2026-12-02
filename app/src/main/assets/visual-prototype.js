@@ -66,7 +66,7 @@
     const finish = () => {
       element.contentEditable = "false";
       item.text = element.textContent || "";
-      renderAll(false);
+      renderAll();
     };
     element.addEventListener("blur", finish, { once: true });
     element.addEventListener("keydown", event => {
@@ -213,7 +213,11 @@
     if (!found) return;
     found.item.text = event.target.value;
     const canvasNode = canvas.querySelector('[data-node-id="' + selectedId + '"]');
-    if (canvasNode && !found.item.children.length) canvasNode.textContent = found.item.text;
+    if (canvasNode) {
+      const firstText = Array.from(canvasNode.childNodes).find(child => child.nodeType === Node.TEXT_NODE);
+      if (firstText) firstText.textContent = found.item.text;
+      else if (found.item.text) canvasNode.insertBefore(document.createTextNode(found.item.text), canvasNode.firstChild);
+    }
     const layer = Array.from(layers.querySelectorAll(".layer-item")).find(item => item.classList.contains("selected"));
     const layerName = layer?.querySelector(".layer-name");
     if (layerName) layerName.textContent = found.item.text || found.item.type;
