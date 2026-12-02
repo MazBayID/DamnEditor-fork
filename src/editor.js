@@ -650,6 +650,12 @@ async function chooseProjectsFolder() {
       opened = await nativeRequest("read-file", { path: nextPath });
     }
     if (!opened.exists) throw new Error("Proyek tidak memiliki index.html. Folder lama tetap aman.");
+    try {
+      for (let index = localStorage.length - 1; index >= 0; index--) {
+        const key = localStorage.key(index);
+        if (key && key.startsWith("damneditor:recovery:")) localStorage.removeItem(key);
+      }
+    } catch (_) {}
     entryPath = nextPath;
     currentFileName.textContent = nextPath;
     activeEditorFile.textContent = nextPath;
