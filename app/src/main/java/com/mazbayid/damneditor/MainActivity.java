@@ -827,12 +827,26 @@ public final class MainActivity extends Activity {
     private void restoreSharedProjectStorage() {
         android.content.SharedPreferences preferences = getSharedPreferences("damneditor-storage", MODE_PRIVATE);
         String saved = preferences.getString("projects_tree_uri", null);
-        if (saved == null) return;
-        String activeProject = preferences.getString("active_project", "first-project");
+        if (saved != null) {
+            String activeProject = preferences.getString("active_project", "first-project");
+            try {
+                sharedProjectStorage = SafProjectStorage.open(this, Uri.parse(saved), projectDirectory, activeProject);
+                return;
+            } catch (Exception ignored) {
+                sharedProjectStorage = null;
+            }
+        }
+        String internalName = preferences.getString("internal_active_project", "first-project");
         try {
-            sharedProjectStorage = SafProjectStorage.open(this, Uri.parse(saved), projectDirectory, activeProject);
+            File candidate = new File(projectDirectory.getParentFile(), SafProjectStorage.validateProjectName(internalName)).getCanonicalFile();
+            File root = projectDirectory.getParentFile().getCanonicalFile();
+            if (candidate.getParentFile().equals(root) && candidate.isDirectory() && !Files.isSymbolicLink(candidate.toPath())) {
+                projectDirectory = candidate;
+                ensureStarterFile();
+            }
         } catch (Exception ignored) {
-            sharedProjectStorage = null;
+            projectDirectory = new File(getFilesDir(), "projects/first-project");
+            ensureStarterFile();
         }
     }
 
@@ -943,11 +957,18 @@ public final class MainActivity extends Activity {
         String rootPath = root.getCanonicalPath() + File.separator;
         if (!target.getPath().startsWith(rootPath)) throw new SecurityException("Path proyek tidak valid");
         if ("create-project".equals(action)) {
+            File[] existingProjects = root.listFiles();
+            int projectCount = 0;
+            if (existingProjects != null) for (File child : existingProjects) {
+                if (child.isDirectory() && !Files.isSymbolicLink(child.toPath()) && !child.getName().startsWith(".")) projectCount++;
+            }
+            if (projectCount >= 100) throw new IllegalStateException("Maksimal 100 proyek dapat dikelola");
             if (target.exists()) throw new IllegalArgumentException("Nama proyek sudah digunakan");
             if (!target.mkdir()) throw new IllegalStateException("Tidak dapat membuat proyek");
             try {
                 ensureStarterFile(target);
                 projectDirectory = target;
+                getSharedPreferences("damneditor-storage", MODE_PRIVATE).edit().putString("internal_active_project", name).apply();
             } catch (Exception error) {
                 deleteInternalProjectTree(target, root, new int[]{0}, 0);
                 throw error;
@@ -959,6 +980,7 @@ public final class MainActivity extends Activity {
             if (!target.isDirectory() || Files.isSymbolicLink(target.toPath())) throw new IllegalArgumentException("Proyek tidak ditemukan");
             projectDirectory = target;
             ensureStarterFile();
+            getSharedPreferences("damneditor-storage", MODE_PRIVATE).edit().putString("internal_active_project", name).apply();
             data.put("projectName", name);
             return true;
         }
@@ -971,6 +993,7 @@ public final class MainActivity extends Activity {
             if (target.exists()) throw new IllegalArgumentException("Nama proyek sudah digunakan");
             Files.move(source.toPath(), target.toPath());
             projectDirectory = target;
+            getSharedPreferences("damneditor-storage", MODE_PRIVATE).edit().putString("internal_active_project", name).apply();
             data.put("projectName", name);
             return true;
         }
