@@ -114,6 +114,7 @@ assert.ok(gradle.includes("androidx.documentfile:documentfile:1.0.1"), "Shared f
 assert.ok(activity.includes("Intent.ACTION_OPEN_DOCUMENT_TREE") && activity.includes("takePersistableUriPermission") && activity.includes("REQUEST_PROJECTS_TREE"), "Shared projects folder must use a persistent SAF tree permission");
 assert.ok(activity.includes("SafProjectStorage.open") && activity.includes("projects_tree_uri"), "Selected projects folder must be restored after app restarts");
 assert.ok(safStorage.includes("DocumentFile.fromTreeUri") && safStorage.includes("listFiles()") && safStorage.includes("createDirectory"), "Shared project storage must operate on SAF directory trees");
+assert.ok(safStorage.includes('selectedRoot.findFile("projects")') && safStorage.includes('selectedRoot.createDirectory("projects")'), "Selecting DamnEditor must create its projects subdirectory automatically");
 assert.ok(safStorage.includes("saveFile(") && safStorage.includes(".de-saving-") && safStorage.includes("renameTo(name)"), "Shared storage saves must stage and replace files before reporting success");
 assert.ok(safStorage.includes("validatePath") && safStorage.includes("MAX_ENTRIES") && safStorage.includes("MAX_DEPTH"), "Shared storage paths and recursive operations must be bounded");
 assert.ok(activity.includes("sharedProjectStorage.resolve(path)") && activity.includes("openInputStream(document.getUri())"), "Preview resources must be served from the selected shared project folder");
