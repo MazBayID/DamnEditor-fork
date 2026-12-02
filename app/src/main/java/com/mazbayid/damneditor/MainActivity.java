@@ -686,15 +686,31 @@ public final class MainActivity extends Activity {
         File parent = file.getParentFile();
         if (parent == null) throw new IllegalArgumentException("Invalid file location");
         File temporary = new File(parent, file.getName() + ".saving");
-        try (FileOutputStream output = new FileOutputStream(temporary)) {
-            output.write(content.getBytes(StandardCharsets.UTF_8));
-            output.getFD().sync();
-        }
+        Exception failure = null;
         try {
-            Files.move(temporary.toPath(), file.toPath(),
-                    StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-        } catch (AtomicMoveNotSupportedException unsupported) {
-            Files.move(temporary.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING);
+            try (FileOutputStream output = new FileOutputStream(temporary)) {
+                output.write(content.getBytes(StandardCharsets.UTF_8));
+                output.getFD().sync();
+            }
+            try {
+                Files.move(temporary.toPath(), file.toPath(),
+                        StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            } catch (AtomicMoveNotSupportedException unsupported) {
+                Files.move(temporary.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING);
+            }
+        } catch (Exception error) {
+            failure = error;
+            throw error;
+        } finally {
+            if (temporary.exists() && !temporary.delete()) {
+                IllegalStateException cleanupFailure =
+                        new IllegalStateException("Gagal membersihkan file sementara penyimpanan: " + temporary.getName());
+                if (failure != null) {
+                    failure.addSuppressed(cleanupFailure);
+                } else {
+                    throw cleanupFailure;
+                }
+            }
         }
     }
 
