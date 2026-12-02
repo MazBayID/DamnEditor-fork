@@ -1,49 +1,83 @@
 # KNOW — DamnEditor Source, License & Attribution Record
 
-Last reviewed: 2026-12-01
+Last reviewed: 2026-12-03
 
-## Why this document exists
+## Purpose
 
-This document records what DamnEditor is based on, what may be reused, the notices that must remain, and the checks required before publishing source code or APKs. It is a project compliance record, not legal advice and not a replacement for the full license texts shipped with the project.
+This document records upstream references, reuse permissions, attribution requirements, and checks required before distributing DamnEditor source code or APKs. It is a compliance record, not legal advice.
 
-## Upstream project
+DamnEditor is being rebuilt as an Android-first visual web-page editor. The current repository includes a legacy code-editor/live-preview implementation. The future visual engine has not yet been selected.
+
+## Acode — application workflow reference
 
 - Project: Acode
-- Upstream repository: https://github.com/Acode-Foundation/Acode
-- Upstream package version observed during review: 1.13.6
-- Upstream package declares: MIT
-- Upstream repository license metadata declares: MIT
+- Repository: https://github.com/Acode-Foundation/Acode
+- License declared by upstream repository: MIT
 - Upstream license file: `license.txt`
-- Copyright notice in that license: `Copyright 2020 Foxdebug(Ajit Kumar)`
+- Upstream copyright notice recorded in the existing project audit: `Copyright 2020 Foxdebug(Ajit Kumar)`
 
-DamnEditor may adapt Acode source code under the MIT License, provided all license conditions are followed. The original copyright notice and permission notice must remain in all copies or substantial portions of the upstream software. Do not remove upstream attribution from retained or derived Acode code.
+Acode is used as a reference for Android editor workflow, project/file management, tabs, search, settings, themes, and extensibility.
 
-## Required license handling
+DamnEditor must not imply that it is an official Acode release or endorsed by Acode-Foundation, Foxdebug, or Ajit Kumar.
 
-1. Keep the complete upstream Acode MIT license text in the distributed repository and any source/binary distribution where required. The project copy is stored at `LICENSES/ACODE-MIT-LICENSE.txt`.
-2. Keep the DamnEditor project's own copyright and license terms separate from Acode's terms. Do not imply that DamnEditor owns Acode's original code.
-3. Preserve license and copyright notices in any third-party source files copied or modified.
-4. Audit every retained direct and transitive dependency, bundled font, icon, image, theme, and other asset. Record its name, version, source, license, required attribution, and whether modifications were made.
-5. Do not assume that Acode's MIT license automatically covers its dependencies, bundled assets, trademarks, or services.
-6. Do not use Acode branding, logos, or trademarks as DamnEditor's identity. DamnEditor keeps its own app name, package identity, and existing launcher icon.
-7. If a dependency has no clear license or incompatible terms, do not redistribute it until its status is resolved or it is replaced.
-8. Include the relevant notices in the APK's accessible About / Open-source licenses screen or an equivalent bundled notices page, as well as in the source repository.
+If Acode source code is copied or adapted:
 
-## Source and product identity
+1. Keep the complete applicable upstream MIT copyright and permission notice.
+2. Retain notices in copies or substantial portions of upstream code.
+3. Identify which files or components are copied, modified, or derived.
+4. Do not assume Acode's MIT license covers its dependencies, bundled assets, trademarks, or services.
+5. Do not remove attribution from retained or derived Acode code.
 
-DamnEditor is an independent adaptation. It is not an official Acode release and is not endorsed by Acode-Foundation, Foxdebug, or Ajit Kumar.
+The current product direction does not require copying Acode source. Reuse must be justified and audited rather than assumed.
 
-DamnEditor-specific work includes its own product identity, live editor/preview workspace, automatic saving, single-file HTML workflow, optional CSS/JavaScript extraction, and the DamnEditor language dictionary. These features must be implemented and documented as DamnEditor changes; do not attribute them to upstream Acode unless they are actually present upstream.
+## GrapesJS — visual engine candidate, not selected
 
-## Compliance status
+- Project: GrapesJS
+- Repository: https://github.com/GrapesJS/grapesjs
+- Documentation: https://grapesjs.com/docs/
+- Core repository license declared upstream: BSD 3-Clause
 
-- [x] Acode repository identified.
-- [x] Upstream package manifest inspected; version 1.13.6 and MIT declaration recorded.
-- [x] Exact upstream MIT license text retrieved.
-- [ ] Full Acode source import/adaptation completed.
-- [ ] Retained dependency and bundled-asset license inventory completed.
-- [ ] Third-party notices generated from the final dependency lockfile.
-- [ ] About / Open-source licenses screen implemented and verified in APK.
-- [ ] Final source and APK distribution reviewed for required notices.
+GrapesJS is being evaluated as a candidate because its documented component model and canvas architecture are relevant to visual page editing. It is not yet approved or selected for integration.
 
-Do not mark the unchecked items complete until their evidence exists. Update this file whenever the upstream revision, dependencies, bundled assets, or distribution contents change.
+Important license correction: **GrapesJS core is BSD 3-Clause, not MIT.** The core license requires retention of the copyright notice, conditions, and disclaimer in source distributions, reproduction in binary-distribution documentation/materials, and restricts use of project/contributor names for endorsement. Review the exact license text from the chosen revision before adoption.
+
+Do not assume presets, plugins, Studio SDK components, or dependencies share the core license. For example, the upstream webpage preset repository has its own license metadata. Audit each package independently.
+
+Before adoption:
+
+1. Pin the exact upstream revision/package version.
+2. Retrieve and retain its exact license text.
+3. Audit all direct and transitive dependencies.
+4. Record bundled fonts, icons, images, and other assets separately.
+5. Confirm compatibility with DamnEditor's distribution model.
+6. Add required notices to the repository and APK-accessible open-source notices.
+7. Document any local modifications.
+
+## Existing dependencies
+
+The current `package.json` declares CodeMirror 6 packages and esbuild. The Android Gradle configuration declares AndroidX WebKit and AndroidX DocumentFile.
+
+This list is not a complete license inventory. Before release, generate an inventory from the exact lockfiles and resolved dependency graph. Record name, version, source, license, required notice, and whether the dependency is bundled into the APK.
+
+## Required compliance practices
+
+1. Keep DamnEditor identity and any upstream identity separate.
+2. Do not copy logos, names, or trademarks as product branding without permission.
+3. Preserve license and copyright notices in copied or modified third-party files.
+4. Audit direct and transitive dependencies, fonts, icons, themes, and media assets.
+5. Do not redistribute components with unclear or incompatible terms until resolved or replaced.
+6. Include required notices in the source repository and an accessible About / Open-source licenses screen or equivalent bundled notices page.
+7. Re-run the audit whenever the visual engine, dependencies, or bundled assets change.
+
+## Compliance checklist
+
+- [x] Acode upstream project and MIT license identified.
+- [x] Existing Acode attribution record retained.
+- [x] GrapesJS identified as a candidate, not a selected dependency.
+- [x] GrapesJS core license checked and corrected to BSD 3-Clause.
+- [ ] Engine selection and exact pinned revision recorded.
+- [ ] Complete dependency and bundled-asset inventory generated.
+- [ ] Required notices included in the application.
+- [ ] Final source and APK distribution reviewed.
+
+Do not mark unchecked items complete without evidence.

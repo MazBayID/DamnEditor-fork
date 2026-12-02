@@ -1,30 +1,41 @@
 # DamnEditor
 
-DamnEditor is a focused Android HTML editor built around one defining workflow: **edit, auto-save, and preview live in the same workspace**.
+**DamnEditor is an Android visual web-page editor with direct source-code access.**
 
-## Current rebuild status
+The page itself is the primary workspace. Users build and modify a website on a visual canvas—selecting elements, moving and resizing them, editing text, adjusting layout and styling—while HTML, CSS, and JavaScript remain available in companion source panels.
 
-The first clean application milestone establishes:
-- One HTML document by default: `index.html`.
-- One CodeMirror HTML editor.
-- An always-visible preview that refreshes automatically while typing.
-- Automatic saving to the selected project directory, independent of preview rendering; internal private storage remains available as a fallback.
-- A draggable divider (stacked on phones, side-by-side on wide landscape screens).
-- The existing Android application ID and launcher icon.
-- A searchable Indonesian learning dictionary for HTML, CSS, JavaScript, and CSS colors.
-- Mobile coding shortcut toolbar for brackets, braces, quotes, punctuation, Find & Replace, Undo, Redo, and a manual autocomplete trigger. CodeMirror basic setup provides completion UI and keyboard support; HTML, CSS, and JavaScript language packages supply language-aware suggestions.
-- Preview viewport presets (Fit, Mobile, Tablet, Desktop) and manual refresh.
-- Project explorer uses an Acode-inspired nested file tree: folders are listed before files, folder contents render on first expansion, expanded folders stay open across refreshes, and indentation guides clarify nesting. File-type icons distinguish common web, code, image, document, archive, font, and media files; folder icons reflect expanded state. Search filters nested paths, hidden files can be toggled, and a per-entry action menu groups create-in-folder, rename, and delete actions. Active-file save protection remains in place.
-- SAF-based project ZIP import/export and standalone HTML import through Android's system document picker. ZIP import validates archive paths and size/count limits; HTML import accepts .html/.htm files up to 2 MB. Both stage the new project before replacing the active project.
-- A CSS color reference with 148 named colors, HEX/RGB/RGBA/HSL/HSLA output, opacity control, preview, and copy actions. Color values are not inserted into the editor; the separate HTML/CSS/JavaScript dictionary retains its example-insertion action. 
-- An initial internal project file explorer: list existing project files, create root-level files, open HTML/CSS/JS documents, and keep recovery drafts per file. CodeMirror switches syntax mode by extension.
-- Project-aware HTML preview: relative CSS, JavaScript, images, fonts, and other project resources are served from an origin scoped to both the selected storage root and project name. This keeps preview storage isolated between projects and different selected roots while retaining same-origin relative asset loading; standalone CSS/JS files have a basic demonstration preview.
-- Shared project storage uses Android's Storage Access Framework. Select `DamnEditor` (the app creates `projects/`) or select an existing `DamnEditor/projects` folder. Each child folder in `projects/` is an independent project. The project manager can create, open/switch, rename, and delete projects; it keeps at least one project and never deletes the active project before switching to another. The active project name is persisted across app restarts. Existing internal project files are copied into a newly created/empty `first-project` folder once. Reads, autosaves, tree operations, preview resources, and ZIP/HTML transfer operate on the active project.
-- Preview console/runtime diagnostics are injected into project HTML responses and standalone preview wrappers. The native bridge remains restricted to the editor origin.
+DamnEditor takes inspiration from Acode's Android development workflow and breadth of project tools, but it is a different product: **the visual canvas is the main editor; source code is both editable and an exportable project artifact.**
 
-The app keeps one project open at a time. Shared storage depends on the selected document provider supporting create, write, and rename operations. If a provider does not support safe rename-based saves, DamnEditor reports a save error rather than silently replacing the original file. Folder selection, URI persistence, and provider-specific rename behavior must still be verified on physical Android devices; CI cannot emulate those system-picker/provider interactions.
+## Product direction
 
-## Build
+- Visual-first editing: select, insert, move, resize, arrange, and style page elements directly on the canvas.
+- Two-way source workflow: HTML, CSS, and JavaScript can also be edited manually.
+- Safe synchronization: visual changes update source; source changes are parsed and reflected on the canvas without silently discarding unsupported or unrecognized code.
+- Real web output: projects remain ordinary web files and can be exported for use outside DamnEditor.
+- Android-first experience: touch-friendly controls, project/file management, tabs, search, themes, and a responsive workspace.
+- Independent identity: Acode is a workflow reference, not the product identity or a promise of source-level equivalence.
+
+## Documentation
+
+The rebuild's product and engineering decisions are maintained in `docs/`:
+
+| Document | Purpose |
+| --- | --- |
+| [Product vision](docs/PRODUCT_VISION.md) | Product definition, users, principles, and non-goals |
+| [Architecture](docs/ARCHITECTURE.md) | Target system design and source-of-truth rules |
+| [Visual editor specification](docs/VISUAL_EDITOR_SPEC.md) | Canvas behavior, panels, interactions, and responsive UX |
+| [Code synchronization](docs/CODE_SYNCHRONIZATION.md) | HTML/CSS/JS editing, parsing, conflict handling, and round-trip safety |
+| [Rebuild roadmap](docs/ROADMAP.md) | Ordered milestones, acceptance criteria, and current status |
+| [Project notes](docs/README.md) | Repository-specific notes and build validation |
+| [Source and license record](KNOW.md) | Upstream attribution, third-party licensing, and compliance checks |
+
+## Current implementation baseline
+
+The repository currently contains an Android Java host using WebView and AndroidX WebKit, plus a bundled JavaScript editor workspace. The existing workspace is based on CodeMirror and a conventional code-editor/live-preview flow. Existing project storage, Android document-picker integration, project import/export, and preview resource serving are useful foundations to audit and selectively retain.
+
+That implementation is **the legacy baseline**, not the target product architecture. The rebuild roadmap explicitly separates documentation and architecture decisions from implementation work. Do not treat a planned feature as already implemented.
+
+## Build the current baseline
 
 Requirements: JDK 17, Android SDK 36, Node.js 22, and npm.
 
@@ -35,12 +46,14 @@ npm test
 gradle --no-daemon :app:assembleDebug
 ```
 
-The APK output is `app/build/outputs/apk/debug/app-debug.apk`.
+Debug APK output: `app/build/outputs/apk/debug/app-debug.apk`.
 
-## Dictionary references
+These commands validate/build the current baseline. They do not imply that the visual editor rebuild is complete.
 
-The reference content follows the HTML element and CSS reference structure documented by [MDN HTML elements](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements) and [MDN CSS reference](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference). CSS color syntax and the color picker behavior are based on [MDN CSS color values](https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Colors/Color_values) and [MDN input type=color](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/input/color).
+## Reference projects
 
-## Licensing
+- [Acode](https://github.com/Acode-Foundation/Acode) — Android editor workflow, project management, extensibility, and source-editing reference. Acode is MIT-licensed; see [KNOW.md](KNOW.md).
+- [GrapesJS](https://github.com/GrapesJS/grapesjs) — a candidate visual-editor framework whose component model, canvas, and code-generation concepts are relevant to evaluation. It is **not yet selected**. Its repository declares BSD 3-Clause; review the exact license and dependency tree before adoption.
+- [GrapesJS documentation](https://grapesjs.com/docs/) — useful technical reference for component models, canvas, and editor customization.
 
-See [KNOW.md](KNOW.md) and [LICENSES/ACODE-MIT-LICENSE.txt](LICENSES/ACODE-MIT-LICENSE.txt). The current editor uses CodeMirror packages; their license notices and the complete dependency inventory must be included before distribution.
+See the architecture and roadmap documents before changing the editor engine.
