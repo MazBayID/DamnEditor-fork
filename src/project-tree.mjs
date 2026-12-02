@@ -113,7 +113,7 @@ export function filterProjectTree(nodes, query = "", showHidden = true) {
 
 export function isActiveProjectFilePath(filePath, activePath) {
   const normalize = value => String(value || "")
-    .replace(/\\\\/g, "/")
+    .replaceAll(String.fromCharCode(92), "/")
     .replace(/^\\/+|\\/+$/g, "");
   const normalizedFilePath = normalize(filePath);
   return normalizedFilePath.length > 0 && normalizedFilePath === normalize(activePath);
