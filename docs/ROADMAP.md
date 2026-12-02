@@ -29,6 +29,7 @@ Tasks:
 
 - [x] Compare candidate visual editor engines and a custom-model approach (initial desk research recorded in `ENGINE_EVALUATION.md`).
 - [x] Define an open-source reuse and integration strategy in `OPEN_SOURCE_INTEGRATION_STRATEGY.md`.
+- [x] Build a separate GrapesJS 0.23.9 WebView spike with local bundling, storage disabled, and a dedicated license notice.
 - [ ] Add an isolated VvvebJs Android WebView spike and compare it with the existing GrapesJS spike.
 - [x] Implement an isolated minimal canvas prototype as an Android WebView asset; physical-device validation remains pending.
 - [ ] Test touch selection, nested components, drag/drop, resize, and text editing.
@@ -39,7 +40,7 @@ Tasks:
 - [ ] Review license of each candidate, preset, plugin, and transitive dependency.
 - [ ] Write an evidence-based engine decision record.
 
-**Acceptance:** a small Android prototype and comparison report demonstrate a feasible engine and document its limitations. Initial prototype and desk comparison are in place; Android device tests and a VvvebJs comparison spike remain open. No full app migration before this gate.
+**Acceptance:** a small Android prototype and comparison report demonstrate a feasible engine and document its limitations. Initial prototype, desk comparison, and isolated GrapesJS spike are in place; Android device tests and the VvvebJs comparison spike remain open. No full app migration before this gate.
 
 ## Phase 2 — Visual canvas foundation
 
