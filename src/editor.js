@@ -796,6 +796,7 @@ projectDeleteButton.addEventListener("click", () => { void deleteActiveProject()
 
 async function openProjectFile(path) {
   if (path === entryPath) {
+    activeFileRequests.invalidate();
     setFilesOpen(false);
     return;
   }
