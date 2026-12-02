@@ -163,7 +163,7 @@ public final class MainActivity extends Activity {
                     WebView view, android.webkit.WebResourceRequest request) {
                 Uri requestUri = request.getUrl();
                 String host = requestUri.getHost();
-                String projectName = projectNameFromPreviewHost(host);
+                String projectName = projectNameFromPreviewRequest(requestUri);
                 if (projectName != null) {
                     WebViewAssetLoader loader = projectAssetLoaders.computeIfAbsent(host, key ->
                             new WebViewAssetLoader.Builder()
@@ -301,37 +301,50 @@ public final class MainActivity extends Activity {
         return UUID.nameUUIDFromBytes(storageRoot.getBytes(StandardCharsets.UTF_8)).toString().replace("-", "");
     }
 
-    private String projectPreviewOrigin(String projectName) throws Exception {
-        String safeName = SafProjectStorage.validateProjectName(projectName);
-        byte[] bytes = safeName.getBytes(StandardCharsets.UTF_8);
-        StringBuilder token = new StringBuilder(bytes.length * 2);
-        for (byte value : bytes) token.append(String.format(java.util.Locale.ROOT, "%02x", value & 0xff));
-        return "https://p-" + previewStorageScope() + "-" + token + ".damneditor-preview.local";
+    private String projectPreviewToken(String projectName) throws Exception {
+        String identity = previewStorageScope() + "|" + SafProjectStorage.validateProjectName(projectName);
+        return UUID.nameUUIDFromBytes(identity.getBytes(StandardCharsets.UTF_8))
+                .toString().replace("-", "").substring(0, 24);
     }
 
-    private String projectNameFromPreviewHost(String host) {
+    private String projectPreviewOrigin(String projectName) throws Exception {
+        return "https://p-" + previewStorageScope().substring(0, 24) + "-"
+                + projectPreviewToken(projectName) + ".damneditor-preview.local";
+    }
+
+    private String projectNameFromPreviewRequest(Uri requestUri) {
+        String host = requestUri.getHost();
         if (host == null) return null;
         String suffix = ".damneditor-preview.local";
         String normalized = host.toLowerCase(java.util.Locale.ROOT);
         if (!normalized.endsWith(suffix)) return null;
         String label = normalized.substring(0, normalized.length() - suffix.length());
         if (!label.startsWith("p-")) return null;
-        String[] parts = label.substring(2).split("-", 2);
-        if (parts.length != 2 || !parts[0].equals(previewStorageScope())
-                || parts[1].isEmpty() || parts[1].length() > 160 || parts[1].length() % 2 != 0) return null;
-        String token = parts[1];
-        byte[] bytes = new byte[token.length() / 2];
-        for (int i = 0; i < bytes.length; i++) {
-            int high = Character.digit(token.charAt(i * 2), 16);
-            int low = Character.digit(token.charAt(i * 2 + 1), 16);
-            if (high < 0 || low < 0) return null;
-            bytes[i] = (byte) ((high << 4) | low);
-        }
+        String[] hostParts = label.substring(2).split("-", 2);
+        if (hostParts.length != 2 || !hostParts[0].equals(previewStorageScope().substring(0, 24))
+                || !hostParts[1].matches("[a-f0-9]{24}")) return null;
+        String path = requestUri.getPath();
+        String routePrefix;
+        if (path.startsWith("/project/")) routePrefix = "/project/";
+        else if (path.startsWith("/preview/")) routePrefix = "/preview/";
+        else return null;
+        String route = path.substring(routePrefix.length());
+        int slash = route.indexOf('/');
+        if (slash <= 0) return null;
         try {
-            return SafProjectStorage.validateProjectName(new String(bytes, StandardCharsets.UTF_8));
-        } catch (IllegalArgumentException invalid) {
+            String projectName = SafProjectStorage.validateProjectName(Uri.decode(route.substring(0, slash)));
+            return projectPreviewToken(projectName).equals(hostParts[1]) ? projectName : null;
+        } catch (Exception invalid) {
             return null;
         }
+    }
+
+    private String stripProjectRoute(String projectName, String requestedPath) {
+        String path = Uri.decode(requestedPath);
+        if (path.startsWith("/")) path = path.substring(1);
+        int slash = path.indexOf('/');
+        if (slash <= 0 || !projectName.equals(path.substring(0, slash))) return null;
+        return path.substring(slash + 1);
     }
 
     private File resolveSafeFileForProject(String projectName, String relativePath) throws Exception {
