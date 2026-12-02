@@ -274,7 +274,8 @@ function renderFileList(files) {
     button.type = "button";
     button.className = "project-file" + (file.path === entryPath ? " active" : "");
     button.setAttribute("role", "listitem");
-    const extension = file.name.includes(".") ? file.name.split(".").pop().slice(0, 4) : "file";
+    const isFolder = file.type === "folder";
+    const extension = isFolder ? "DIR" : file.name.includes(".") ? file.name.split(".").pop().slice(0, 4) : "file";
     const icon = document.createElement("span");
     icon.className = "project-file-icon";
     icon.textContent = extension;
@@ -285,24 +286,33 @@ function renderFileList(files) {
     name.textContent = file.path;
     const meta = document.createElement("span");
     meta.className = "project-file-meta";
-    meta.textContent = formatFileSize(Number(file.size) || 0);
+    meta.textContent = isFolder ? "Folder · ketuk untuk membuat file di sini" : formatFileSize(Number(file.size) || 0);
     info.append(name, meta);
     button.append(icon, info);
-    button.addEventListener("click", () => { void openProjectFile(file.path); });
-    const actions = document.createElement("span");
-    actions.className = "project-file-actions";
-    const rename = document.createElement("button");
-    rename.type = "button";
-    rename.textContent = "Rename";
-    rename.setAttribute("aria-label", "Rename " + file.name);
-    rename.addEventListener("click", event => { event.stopPropagation(); void renameProjectFile(file.path); });
-    const remove = document.createElement("button");
-    remove.type = "button";
-    remove.textContent = "×";
-    remove.setAttribute("aria-label", "Delete " + file.name);
-    remove.addEventListener("click", event => { event.stopPropagation(); void deleteProjectFile(file.path); });
-    actions.append(rename, remove);
-    row.append(button, actions);
+    if (isFolder) {
+      button.addEventListener("click", () => {
+        newFileName.value = file.path + "/";
+        newFileName.focus();
+        filesFooter.textContent = "Folder dipilih. Masukkan nama file untuk membuatnya di dalam folder ini.";
+      });
+      row.append(button);
+    } else {
+      button.addEventListener("click", () => { void openProjectFile(file.path); });
+      const actions = document.createElement("span");
+      actions.className = "project-file-actions";
+      const rename = document.createElement("button");
+      rename.type = "button";
+      rename.textContent = "Rename";
+      rename.setAttribute("aria-label", "Rename " + file.name);
+      rename.addEventListener("click", event => { event.stopPropagation(); void renameProjectFile(file.path); });
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.textContent = "×";
+      remove.setAttribute("aria-label", "Delete " + file.name);
+      remove.addEventListener("click", event => { event.stopPropagation(); void deleteProjectFile(file.path); });
+      actions.append(rename, remove);
+      row.append(button, actions);
+    }
     filesList.append(row);
   }
 }
