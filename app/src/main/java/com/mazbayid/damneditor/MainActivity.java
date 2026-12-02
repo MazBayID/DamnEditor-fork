@@ -367,7 +367,10 @@ public final class MainActivity extends Activity {
             JSONObject data = new JSONObject();
             String error = null;
             try {
-                if (sharedProjectStorage != null) {
+                if ("storage-info".equals(action) && sharedProjectStorage == null) {
+                    data.put("location", "Internal app storage · private fallback");
+                    ok = true;
+                } else if (sharedProjectStorage != null) {
                     ok = handleSharedStorageAction(action, request, data);
                 } else if ("read-file".equals(action)) {
                     String path = request.optString("path", "");
