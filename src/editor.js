@@ -140,6 +140,36 @@ function recoveryStorageKey(path, projectName = currentProjectName) {
   return "damneditor:recovery:" + encodeURIComponent(projectName) + ":" + encodeURIComponent(path);
 }
 
+function clearRecoveryDrafts(projectName = null) {
+  const prefix = projectName === null
+    ? "damneditor:recovery:"
+    : "damneditor:recovery:" + encodeURIComponent(projectName) + ":";
+  try {
+    for (let index = localStorage.length - 1; index >= 0; index--) {
+      const key = localStorage.key(index);
+      if (key && key.startsWith(prefix)) localStorage.removeItem(key);
+    }
+  } catch (_) {}
+}
+
+function migrateProjectRecoveryDrafts(oldName, newName) {
+  const oldPrefix = "damneditor:recovery:" + encodeURIComponent(oldName) + ":";
+  const newPrefix = "damneditor:recovery:" + encodeURIComponent(newName) + ":";
+  try {
+    const moves = [];
+    for (let index = 0; index < localStorage.length; index++) {
+      const key = localStorage.key(index);
+      if (key && key.startsWith(oldPrefix)) {
+        moves.push([key, newPrefix + key.slice(oldPrefix.length), localStorage.getItem(key)]);
+      }
+    }
+    for (const [oldKey, newKey, value] of moves) {
+      localStorage.setItem(newKey, value);
+      localStorage.removeItem(oldKey);
+    }
+  } catch (_) {}
+}
+
 function languageExtensionForPath(path) {
   const extension = path.split(".").pop().toLowerCase();
   if (extension === "css") return css();
@@ -437,7 +467,10 @@ function loadProjectEntry(projectName, content, savedContent) {
   });
   suppressEditorChange = false;
   if (content !== savedContent) saveController.markDirty();
-  else setSaveStatus("saved", "Saved");
+  else {
+    try { localStorage.removeItem(recoveryStorageKey(entryPath)); } catch (_) {}
+    setSaveStatus("saved", "Saved");
+  }
   expandedProjectFolders.clear();
   initializedTreeFolders = false;
   renderPreview();
@@ -445,12 +478,15 @@ function loadProjectEntry(projectName, content, savedContent) {
 
 async function switchProject(name) {
   if (!name || name === currentProjectName) return;
+  const previousProject = currentProjectName;
+  let nativeSwitched = false;
   projectSelect.disabled = true;
   try {
     await saveController.flushNow();
     const snapshot = saveController.getSnapshot();
     if (snapshot.savedRevision !== snapshot.revision) throw new Error("Perubahan terakhir belum tersimpan; proyek tidak diganti.");
     const openedProject = await nativeRequest("open-project", { name });
+    nativeSwitched = true;
     const projectName = openedProject.projectName || name;
     const result = await nativeRequest("read-file", { path: "index.html" });
     if (!result.exists) throw new Error("Proyek tidak memiliki index.html.");
@@ -461,8 +497,13 @@ async function switchProject(name) {
     await refreshFileList();
     filesFooter.textContent = "Proyek aktif: " + currentProjectName;
   } catch (error) {
+    if (nativeSwitched) {
+      try { await nativeRequest("open-project", { name: previousProject }); } catch (_) {}
+    }
     filesFooter.textContent = error.message || "Proyek tidak dapat dibuka.";
-    projectSelect.value = currentProjectName;
+    currentProjectName = previousProject;
+    projectNameLabel.textContent = previousProject;
+    projectSelect.value = previousProject;
   } finally {
     projectSelect.disabled = false;
   }
@@ -511,11 +552,7 @@ async function renameActiveProject() {
     const oldName = currentProjectName;
     const result = await nativeRequest("rename-project", { name: safeName });
     currentProjectName = result.projectName || safeName;
-    try {
-      const recovery = localStorage.getItem(recoveryStorageKey(entryPath, oldName));
-      if (recovery !== null) localStorage.setItem(recoveryStorageKey(entryPath, currentProjectName), recovery);
-      localStorage.removeItem(recoveryStorageKey(entryPath, oldName));
-    } catch (_) {}
+    migrateProjectRecoveryDrafts(oldName, currentProjectName);
     projectNameLabel.textContent = currentProjectName;
     await refreshProjectList();
     filesFooter.textContent = "Proyek berhasil diubah namanya.";
@@ -548,18 +585,12 @@ async function deleteActiveProject() {
     await nativeRequest("open-project", { name: replacement.name });
     const result = await nativeRequest("read-file", { path: "index.html" });
     if (!result.exists) throw new Error("Proyek pengganti tidak memiliki index.html.");
-    loadProjectEntry(replacement.name, result.content || "", result.content || "");
+    const savedContent = result.content || "";
+    let draft = null;
+    try { draft = localStorage.getItem(recoveryStorageKey("index.html", replacement.name)); } catch (_) {}
+    loadProjectEntry(replacement.name, draft !== null ? draft : savedContent, savedContent);
     await nativeRequest("delete-project", { name: deletingName });
-    try {
-      for (const project of projects) {
-        if (project.name === deletingName) {
-          for (let i = localStorage.length - 1; i >= 0; i--) {
-            const key = localStorage.key(i);
-            if (key && key.startsWith("damneditor:recovery:" + encodeURIComponent(deletingName) + ":")) localStorage.removeItem(key);
-          }
-        }
-      }
-    } catch (_) {}
+    clearRecoveryDrafts(deletingName);
     await refreshFileList();
     filesFooter.textContent = "Proyek " + deletingName + " berhasil dihapus.";
   } catch (error) {
