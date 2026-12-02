@@ -377,16 +377,18 @@ async function openProjectFile(path) {
 
 async function createProjectFile(name) {
   const safeName = String(name || "").trim();
-  if (!/^[A-Za-z0-9][A-Za-z0-9._ -]{0,79}$/.test(safeName) || safeName === "." || safeName === "..") {
-    filesFooter.textContent = "Gunakan nama file sederhana tanpa slash atau karakter khusus.";
+  const segments = safeName.split("/");
+  if (segments.length > 8 || segments.some(segment => !/^[A-Za-z0-9][A-Za-z0-9._ -]{0,79}$/.test(segment) || segment === "." || segment === "..")) {
+    filesFooter.textContent = "Gunakan path relatif sederhana; setiap nama folder/file harus valid.";
     return;
   }
+  const fileName = segments[segments.length - 1];
   let content = "";
-  if (safeName.toLowerCase().endsWith(".html")) {
+  if (fileName.toLowerCase().endsWith(".html")) {
     content = ["<!doctype html>", '<html lang="en">', "<head>", '  <meta charset="utf-8">', '  <meta name="viewport" content="width=device-width, initial-scale=1">', "  <title>New page</title>", "</head>", "<body>", "  <main>", "    <h1>New page</h1>", "  </main>", "</body>", "</html>", ""].join("\n");
-  } else if (safeName.toLowerCase().endsWith(".css")) {
+  } else if (fileName.toLowerCase().endsWith(".css")) {
     content = "/* Project styles */\n";
-  } else if (safeName.toLowerCase().endsWith(".js")) {
+  } else if (fileName.toLowerCase().endsWith(".js")) {
     content = "// Project script\n";
   }
   try {
@@ -403,8 +405,9 @@ async function createProjectFolder() {
   const name = window.prompt("Nama folder baru:");
   if (name === null) return;
   const safeName = String(name).trim();
-  if (!/^[A-Za-z0-9][A-Za-z0-9._ -]{0,79}$/.test(safeName) || safeName === "." || safeName === "..") {
-    filesFooter.textContent = "Gunakan nama folder sederhana tanpa slash atau karakter khusus.";
+  const segments = safeName.split("/");
+  if (segments.length > 8 || segments.some(segment => !/^[A-Za-z0-9][A-Za-z0-9._ -]{0,79}$/.test(segment) || segment === "." || segment === "..")) {
+    filesFooter.textContent = "Gunakan path folder relatif sederhana.";
     return;
   }
   try {
