@@ -1,6 +1,12 @@
 package com.mazbayid.damneditor;
 
 import android.app.Activity;
+import android.content.Intent;
+import java.io.OutputStream;
+import java.util.UUID;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
+import java.util.zip.ZipOutputStream;
 import android.os.Bundle;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -36,6 +42,14 @@ public final class MainActivity extends Activity {
     private volatile WebView webView;
     private File projectDirectory;
     private final ExecutorService storageExecutor = Executors.newSingleThreadExecutor();
+    private static final int REQUEST_IMPORT_PROJECT = 9101;
+    private static final int REQUEST_EXPORT_PROJECT = 9102;
+    private static final long MAX_ARCHIVE_BYTES = 50L * 1024L * 1024L;
+    private static final long MAX_ARCHIVE_FILE_BYTES = 10L * 1024L * 1024L;
+    private static final int MAX_ARCHIVE_ENTRIES = 300;
+    private androidx.webkit.JavaScriptReplyProxy pendingSafReply;
+    private String pendingSafRequestId;
+    private File pendingExportArchive;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -228,6 +242,14 @@ public final class MainActivity extends Activity {
         }
         final String id = request.optString("id", "");
         final String action = request.optString("action", "");
+        if ("import-project".equals(action)) {
+            launchImportPicker(id, replyProxy);
+            return;
+        }
+        if ("export-project".equals(action)) {
+            prepareExportArchive(id, replyProxy);
+            return;
+        }
         storageExecutor.execute(() -> {
             boolean ok = false;
             JSONObject data = new JSONObject();
@@ -426,6 +448,265 @@ public final class MainActivity extends Activity {
         String root = projectDirectory.getCanonicalPath() + File.separator;
         if (!target.getPath().startsWith(root)) throw new SecurityException("Path escapes project");
         return target;
+    }
+
+
+    private void launchImportPicker(String id, androidx.webkit.JavaScriptReplyProxy replyProxy) {
+        if (pendingSafReply != null) {
+            replyBridge(replyProxy, id, false, null, "Operasi impor/ekspor lain masih berjalan");
+            return;
+        }
+        try {
+            pendingSafReply = replyProxy;
+            pendingSafRequestId = id;
+            Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+            intent.addCategory(Intent.CATEGORY_OPENABLE);
+            intent.setType("application/zip");
+            intent.putExtra(Intent.EXTRA_MIME_TYPES,
+                    new String[]{"application/zip", "application/x-zip-compressed", "application/octet-stream"});
+            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivityForResult(intent, REQUEST_IMPORT_PROJECT);
+        } catch (Exception error) {
+            clearPendingSaf();
+            replyBridge(replyProxy, id, false, null, "Tidak dapat membuka pemilih arsip: " + safeError(error));
+        }
+    }
+
+    private void prepareExportArchive(String id, androidx.webkit.JavaScriptReplyProxy replyProxy) {
+        if (pendingSafReply != null) {
+            replyBridge(replyProxy, id, false, null, "Operasi impor/ekspor lain masih berjalan");
+            return;
+        }
+        pendingSafReply = replyProxy;
+        pendingSafRequestId = id;
+        storageExecutor.execute(() -> {
+            File archive = null;
+            try {
+                archive = new File(getCacheDir(), "damneditor-export-" + UUID.randomUUID() + ".zip");
+                writeProjectArchive(archive);
+                File ready = archive;
+                runOnUiThread(() -> launchExportPicker(ready));
+            } catch (Exception error) {
+                if (archive != null) archive.delete();
+                runOnUiThread(() -> finishSafRequest(false, null, "Ekspor gagal: " + safeError(error)));
+            }
+        });
+    }
+
+    private void launchExportPicker(File archive) {
+        if (pendingSafReply == null) {
+            archive.delete();
+            return;
+        }
+        pendingExportArchive = archive;
+        try {
+            Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+            intent.addCategory(Intent.CATEGORY_OPENABLE);
+            intent.setType("application/zip");
+            intent.putExtra(Intent.EXTRA_TITLE, "DamnEditor-project.zip");
+            intent.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+            startActivityForResult(intent, REQUEST_EXPORT_PROJECT);
+        } catch (Exception error) {
+            archive.delete();
+            pendingExportArchive = null;
+            finishSafRequest(false, null, "Tidak dapat membuka pemilih lokasi ekspor: " + safeError(error));
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != REQUEST_IMPORT_PROJECT && requestCode != REQUEST_EXPORT_PROJECT) return;
+        if (resultCode != RESULT_OK || data == null || data.getData() == null) {
+            if (pendingExportArchive != null) pendingExportArchive.delete();
+            pendingExportArchive = null;
+            finishSafRequest(false, null, "Operasi dibatalkan");
+            return;
+        }
+        Uri selectedUri = data.getData();
+        if (requestCode == REQUEST_IMPORT_PROJECT) {
+            storageExecutor.execute(() -> {
+                try {
+                    importProjectArchive(selectedUri);
+                    JSONObject result = new JSONObject();
+                    result.put("entryPath", "index.html");
+                    runOnUiThread(() -> finishSafRequest(true, result, null));
+                } catch (Exception error) {
+                    runOnUiThread(() -> finishSafRequest(false, null, "Impor gagal: " + safeError(error)));
+                }
+            });
+        } else {
+            File archive = pendingExportArchive;
+            pendingExportArchive = null;
+            storageExecutor.execute(() -> {
+                try {
+                    if (archive == null || !archive.isFile()) throw new IllegalStateException("Arsip ekspor tidak ditemukan");
+                    try (InputStream input = Files.newInputStream(archive.toPath());
+                         OutputStream output = getContentResolver().openOutputStream(selectedUri, "w")) {
+                        if (output == null) throw new IllegalStateException("Penyedia dokumen tidak dapat menulis file");
+                        byte[] buffer = new byte[8192];
+                        int read;
+                        while ((read = input.read(buffer)) != -1) output.write(buffer, 0, read);
+                        output.flush();
+                    }
+                    archive.delete();
+                    JSONObject result = new JSONObject();
+                    result.put("fileName", "DamnEditor-project.zip");
+                    runOnUiThread(() -> finishSafRequest(true, result, null));
+                } catch (Exception error) {
+                    if (archive != null) archive.delete();
+                    runOnUiThread(() -> finishSafRequest(false, null, "Ekspor gagal: " + safeError(error)));
+                }
+            });
+        }
+    }
+
+    private void finishSafRequest(boolean ok, JSONObject data, String error) {
+        androidx.webkit.JavaScriptReplyProxy reply = pendingSafReply;
+        String id = pendingSafRequestId == null ? "" : pendingSafRequestId;
+        clearPendingSaf();
+        if (reply != null) replyBridge(reply, id, ok, data, error);
+    }
+
+    private void clearPendingSaf() {
+        pendingSafReply = null;
+        pendingSafRequestId = null;
+    }
+
+    private String safeError(Exception error) {
+        return error.getMessage() == null ? "Kesalahan penyimpanan" : error.getMessage();
+    }
+
+    private void writeProjectArchive(File archive) throws Exception {
+        long[] total = {0L};
+        int[] count = {0};
+        try (ZipOutputStream zip = new ZipOutputStream(new java.io.BufferedOutputStream(
+                Files.newOutputStream(archive.toPath())))) {
+            zipDirectory(projectDirectory, "", zip, total, count);
+        }
+        if (archive.length() > MAX_ARCHIVE_BYTES) {
+            archive.delete();
+            throw new IllegalArgumentException("Arsip proyek melebihi batas 50 MB");
+        }
+    }
+
+    private void zipDirectory(File directory, String relative, ZipOutputStream zip,
+                              long[] total, int[] count) throws Exception {
+        File[] children = directory.listFiles();
+        if (children == null) throw new IllegalStateException("Tidak dapat membaca folder proyek");
+        Arrays.sort(children, Comparator.comparing(File::getName, String.CASE_INSENSITIVE_ORDER));
+        for (File child : children) {
+            if (child.getName().endsWith(".saving") || Files.isSymbolicLink(child.toPath())) continue;
+            String path = relative.isEmpty() ? child.getName() : relative + "/" + child.getName();
+            validateArchivePath(path);
+            if (child.isDirectory()) {
+                zipDirectory(child, path, zip, total, count);
+            } else if (child.isFile()) {
+                if (++count[0] > MAX_ARCHIVE_ENTRIES) throw new IllegalArgumentException("Proyek memiliki lebih dari 300 file");
+                if (child.length() > MAX_ARCHIVE_FILE_BYTES) throw new IllegalArgumentException("File terlalu besar untuk diekspor: " + path);
+                total[0] += child.length();
+                if (total[0] > MAX_ARCHIVE_BYTES) throw new IllegalArgumentException("Ukuran proyek melebihi 50 MB");
+                zip.putNextEntry(new ZipEntry(path));
+                try (InputStream input = Files.newInputStream(child.toPath())) {
+                    byte[] buffer = new byte[8192];
+                    int read;
+                    while ((read = input.read(buffer)) != -1) zip.write(buffer, 0, read);
+                }
+                zip.closeEntry();
+            }
+        }
+    }
+
+    private void importProjectArchive(Uri archiveUri) throws Exception {
+        File projectsRoot = projectDirectory.getParentFile();
+        if (projectsRoot == null || (!projectsRoot.exists() && !projectsRoot.mkdirs())) {
+            throw new IllegalStateException("Folder penyimpanan proyek tidak tersedia");
+        }
+        File staging = new File(projectsRoot, ".import-" + UUID.randomUUID());
+        if (!staging.mkdir()) throw new IllegalStateException("Tidak dapat menyiapkan impor proyek");
+        boolean installed = false;
+        try {
+            long total = 0L;
+            int count = 0;
+            try (InputStream raw = getContentResolver().openInputStream(archiveUri);
+                 ZipInputStream zip = new ZipInputStream(new java.io.BufferedInputStream(raw))) {
+                if (raw == null) throw new IllegalArgumentException("Arsip tidak dapat dibaca");
+                ZipEntry entry;
+                byte[] buffer = new byte[8192];
+                while ((entry = zip.getNextEntry()) != null) {
+                    if (++count > MAX_ARCHIVE_ENTRIES) throw new IllegalArgumentException("Arsip memiliki lebih dari 300 entri");
+                    String path = entry.getName();
+                    while (path.endsWith("/")) path = path.substring(0, path.length() - 1);
+                    validateArchivePath(path);
+                    File target = new File(staging, path).getCanonicalFile();
+                    String root = staging.getCanonicalPath() + File.separator;
+                    if (!target.getPath().startsWith(root)) throw new SecurityException("Path arsip keluar dari folder proyek");
+                    if (entry.isDirectory()) {
+                        if (!target.exists() && !target.mkdirs()) throw new IllegalStateException("Tidak dapat membuat folder " + path);
+                    } else {
+                        File parent = target.getParentFile();
+                        if (parent == null || (!parent.exists() && !parent.mkdirs())) {
+                            throw new IllegalStateException("Tidak dapat membuat folder untuk " + path);
+                        }
+                        if (target.exists()) throw new IllegalArgumentException("Entri arsip duplikat: " + path);
+                        long fileBytes = 0L;
+                        try (FileOutputStream output = new FileOutputStream(target)) {
+                            int read;
+                            while ((read = zip.read(buffer)) != -1) {
+                                fileBytes += read;
+                                total += read;
+                                if (fileBytes > MAX_ARCHIVE_FILE_BYTES || total > MAX_ARCHIVE_BYTES) {
+                                    throw new IllegalArgumentException("Arsip melebihi batas ukuran yang diizinkan");
+                                }
+                                output.write(buffer, 0, read);
+                            }
+                            output.getFD().sync();
+                        }
+                    }
+                    zip.closeEntry();
+                }
+            }
+            File entry = new File(staging, "index.html");
+            if (!entry.isFile()) {
+                try (FileOutputStream output = new FileOutputStream(entry)) {
+                    output.write("<!doctype html><html><head><meta charset=\\"utf-8\\"><meta name=\\"viewport\\" content=\\"width=device-width,initial-scale=1\\"><title>Imported project</title></head><body><h1>Imported project</h1></body></html>".getBytes(StandardCharsets.UTF_8));
+                }
+            }
+            File backup = new File(projectsRoot, ".backup-" + UUID.randomUUID());
+            Files.move(projectDirectory.toPath(), backup.toPath());
+            try {
+                Files.move(staging.toPath(), projectDirectory.toPath());
+                installed = true;
+            } catch (Exception installFailure) {
+                Files.move(backup.toPath(), projectDirectory.toPath());
+                throw installFailure;
+            }
+            deleteRecursively(backup);
+        } finally {
+            if (!installed) deleteRecursively(staging);
+        }
+    }
+
+    private void validateArchivePath(String path) {
+        if (path == null || path.isEmpty() || path.length() > 240 || path.startsWith("/") || path.indexOf('\\') >= 0) {
+            throw new SecurityException("Path file dalam arsip tidak valid");
+        }
+        String[] segments = path.split("/", -1);
+        if (segments.length > 8) throw new SecurityException("Folder arsip terlalu dalam");
+        for (String segment : segments) {
+            if (segment.isEmpty() || segment.equals(".") || segment.equals("..")
+                    || !segment.matches("[A-Za-z0-9][A-Za-z0-9._ -]{0,79}")) {
+                throw new SecurityException("Nama file dalam arsip tidak valid");
+            }
+        }
+    }
+
+    private void deleteRecursively(File file) {
+        if (file.isDirectory()) {
+            File[] children = file.listFiles();
+            if (children != null) for (File child : children) deleteRecursively(child);
+        }
+        file.delete();
     }
 
     @Override
