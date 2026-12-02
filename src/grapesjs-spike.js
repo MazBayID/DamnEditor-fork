@@ -50,7 +50,7 @@ const editor = grapesjs.init({
     styles: []
   },
   blockManager: {
-    appendTo: '#gjs'
+    appendTo: '#blocks'
   }
 });
 
