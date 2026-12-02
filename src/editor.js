@@ -527,7 +527,12 @@ async function importProjectArchive() {
     entryPath = "index.html";
     const imported = await nativeRequest("read-file", { path: entryPath });
     const content = typeof imported.content === "string" ? imported.content : starter;
-    try { localStorage.removeItem(recoveryStorageKey(entryPath)); } catch (_) {}
+    try {
+      for (let index = localStorage.length - 1; index >= 0; index--) {
+        const key = localStorage.key(index);
+        if (key && key.startsWith("damneditor:recovery:")) localStorage.removeItem(key);
+      }
+    } catch (_) {}
     currentFileName.textContent = entryPath;
     activeEditorFile.textContent = entryPath;
     activeLanguage.textContent = "HTML";
