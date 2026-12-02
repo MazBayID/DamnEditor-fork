@@ -264,8 +264,6 @@ final class SafProjectStorage {
                 if (child.length() > 10L * 1024L * 1024L) throw new IllegalArgumentException("File terlalu besar untuk dipindahkan");
                 total[0] += child.length();
                 if (total[0] > 50L * 1024L * 1024L) throw new IllegalArgumentException("Ukuran proyek melebihi 50 MB");
-                total[0] += child.length();
-                if (total[0] > 50L * 1024L * 1024L) throw new IllegalArgumentException("Ukuran proyek melebihi 50 MB");
                 DocumentFile file = target.createFile(mimeType(child.getName()), child.getName());
                 if (file == null) throw new IllegalStateException("Tidak dapat menyalin file " + child.getName());
                 try (InputStream input = new FileInputStream(child);
@@ -413,7 +411,10 @@ final class SafProjectStorage {
         String backupName = ".de-backup-" + UUID.randomUUID();
         if (!projectDirectory.renameTo(backupName)) throw new IllegalStateException("Penyedia penyimpanan tidak mendukung penggantian proyek dengan aman");
         DocumentFile backup = projectsDirectory.findFile(backupName);
-        if (backup == null) throw new IllegalStateException("Folder cadangan proyek tidak ditemukan");
+        if (backup == null) {
+            projectDirectory.renameTo("first-project");
+            throw new IllegalStateException("Folder cadangan tidak dapat ditemukan; pemulihan otomatis dicoba");
+        }
         if (!staging.renameTo("first-project")) {
             backup.renameTo("first-project");
             throw new IllegalStateException("Tidak dapat memasang proyek baru; proyek lama dipulihkan");
@@ -447,6 +448,8 @@ final class SafProjectStorage {
                 copyDocumentDirectory(child, target, depth + 1, count, total);
             } else if (child.isFile()) {
                 if (child.length() > 10L * 1024L * 1024L) throw new IllegalArgumentException("File terlalu besar untuk dipindahkan");
+                total[0] += child.length();
+                if (total[0] > 50L * 1024L * 1024L) throw new IllegalArgumentException("Ukuran proyek melebihi 50 MB");
                 try (InputStream input = resolver.openInputStream(child.getUri());
                      OutputStream output = new java.io.FileOutputStream(target)) {
                     if (input == null) throw new IllegalStateException("Tidak dapat membaca file proyek");
