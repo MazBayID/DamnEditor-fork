@@ -76,7 +76,9 @@ assert.ok(editor.includes("damneditor-preview.local/") && editor.includes('? "pr
 assert.ok(html.includes('sandbox="allow-scripts allow-same-origin'), "Preview same-origin access must be limited to the separate preview host");
 assert.ok(activity.includes('Collections.singleton("https://appassets.androidplatform.net")'), "Native bridge must remain restricted to the editor app origin");
 assert.ok(activity.includes("Intent.ACTION_OPEN_DOCUMENT") && activity.includes("Intent.ACTION_CREATE_DOCUMENT"), "Project import/export must use the Android Storage Access Framework");
-assert.ok(activity.includes("validateArchivePath") && activity.includes("MAX_ARCHIVE_BYTES") && activity.includes("MAX_ARCHIVE_ENTRIES"), "Project ZIP import must validate paths and enforce archive limits");
+assert.ok(activity.includes("validateArchivePath") && activity.includes("MAX_ARCHIVE_BYTES") && activity.includes("MAX_ARCHIVE_ENTRIES") && activity.includes("Arsip ZIP kosong atau tidak valid"), "Project ZIP import must validate paths, reject empty archives, and enforce archive limits");
+assert.ok(activity.includes("if (++count[0] > MAX_ARCHIVE_ENTRIES)"), "Project ZIP export must bound both files and folders");
+assert.ok(editor.includes("damneditor:recovery:") && editor.includes("localStorage.removeItem(key)"), "Import must clear recovery drafts from the replaced project");
 assert.ok(activity.includes("importProjectArchive") && activity.includes("writeProjectArchive"), "Native storage must import and export project ZIP archives");
 assert.ok(editor.includes('nativeRequest("import-project")') && editor.includes('nativeRequest("export-project")'), "Project explorer must expose SAF import and export actions");
 assert.ok(activity.includes("getCanonicalFile()"), "Native file paths must be canonicalized");
