@@ -20,6 +20,8 @@ import java.util.zip.ZipOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.Arrays;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Comparator;
 import java.util.UUID;
 
@@ -177,7 +179,10 @@ final class SafProjectStorage {
                 String backupName = ".de-backup-" + UUID.randomUUID();
                 if (!current.renameTo(backupName)) throw new IllegalStateException("Penyimpanan aman gagal: penyedia tidak mendukung penggantian file");
                 backup = parent.findFile(backupName);
-                if (backup == null) throw new IllegalStateException("File cadangan tidak ditemukan");
+                if (backup == null) {
+                    current.renameTo(name);
+                    throw new IllegalStateException("File cadangan tidak ditemukan; file lama dipulihkan");
+                }
             }
             if (!temporary.renameTo(name)) {
                 if (backup != null) backup.renameTo(name);
@@ -218,13 +223,18 @@ final class SafProjectStorage {
         DocumentFile folder = resolve(path);
         if (folder == null || !folder.isDirectory()) throw new IllegalArgumentException("Folder tidak ditemukan");
         JSONArray deleted = new JSONArray();
+        List<DocumentFile> entries = new ArrayList<>();
         int[] count = {0};
-        collectDelete(folder, path, deleted, count, 0);
+        collectDelete(folder, path, deleted, entries, count, 0);
+        for (DocumentFile entry : entries) {
+            if (!entry.delete()) throw new IllegalStateException("Tidak dapat menghapus " + entry.getName());
+        }
         if (!folder.delete()) throw new IllegalStateException("Tidak dapat menghapus folder");
         return deleted;
     }
 
-    private void collectDelete(DocumentFile directory, String path, JSONArray deleted, int[] count, int depth) throws Exception {
+    private void collectDelete(DocumentFile directory, String path, JSONArray deleted,
+                               List<DocumentFile> entries, int[] count, int depth) throws Exception {
         if (depth > MAX_DEPTH) throw new IllegalArgumentException("Folder terlalu dalam");
         DocumentFile[] children = directory.listFiles();
         for (DocumentFile child : children) {
@@ -232,10 +242,10 @@ final class SafProjectStorage {
             String name = child.getName();
             if (name == null) throw new IllegalStateException("Nama entri tidak valid");
             String childPath = path + "/" + name;
-            if (child.isDirectory()) collectDelete(child, childPath, deleted, count, depth + 1);
+            if (child.isDirectory()) collectDelete(child, childPath, deleted, entries, count, depth + 1);
             else if (child.isFile()) deleted.put(childPath);
             else throw new IllegalArgumentException("Jenis entri tidak didukung");
-            if (!child.delete()) throw new IllegalStateException("Tidak dapat menghapus " + childPath);
+            entries.add(child);
         }
     }
 
