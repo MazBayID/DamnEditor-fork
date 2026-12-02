@@ -59,6 +59,8 @@ const filesToggle = document.querySelector("#files-toggle");
 const filesPanel = document.querySelector("#files-panel");
 const filesList = document.querySelector("#files-list");
 const filesFooter = document.querySelector("#files-footer");
+const storageLocation = document.querySelector("#storage-location");
+const chooseProjectFolderButton = document.querySelector("#choose-project-folder-button");
 const currentFileName = document.querySelector("#current-file-name");
 const activeEditorFile = document.querySelector("#active-editor-file");
 const activeLanguage = document.querySelector("#active-language");
@@ -105,7 +107,7 @@ function nativeRequest(action, payload = {}) {
     const timeout = setTimeout(() => {
       pendingRequests.delete(id);
       reject(new Error("Storage request timed out"));
-    }, action === "import-project" || action === "import-html" || action === "export-project" ? 600000 : 20000);
+    }, action === "import-project" || action === "import-html" || action === "export-project" || action === "choose-project-folder" ? 600000 : 20000);
     pendingRequests.set(id, { resolve, reject, timeout });
     try {
       window.DamnEditorNative.postMessage(JSON.stringify({ id, action, ...payload }));
@@ -259,6 +261,7 @@ function formatFileSize(bytes) {
 }
 
 const expandedProjectFolders = new Set();
+let initializedTreeFolders = false;
 
 function renderFileList(files) {
   filesList.replaceChildren();
@@ -282,7 +285,7 @@ function renderFileList(files) {
 
   function renderNode(node, depth) {
     const isFolder = node.type === "folder";
-    if (isFolder && depth === 0 && !expandedProjectFolders.has(node.path)) {
+    if (isFolder && depth === 0 && !initializedTreeFolders) {
       expandedProjectFolders.add(node.path);
     }
     const row = document.createElement("div");
@@ -362,6 +365,7 @@ function renderFileList(files) {
   }
 
   for (const node of root.children) renderNode(node, 0);
+  initializedTreeFolders = true;
 }
 
 async function refreshFileList() {
@@ -630,6 +634,48 @@ newFileForm.addEventListener("submit", event => {
 });
 document.querySelector("#new-folder-button").addEventListener("click", () => { void createProjectFolder(); });
 
+async function chooseProjectsFolder() {
+  try {
+    await saveController.flushNow();
+    const snapshot = saveController.getSnapshot();
+    if (snapshot.savedRevision !== snapshot.revision) throw new Error("Perubahan terakhir belum tersimpan; pemilihan folder dibatalkan.");
+    chooseProjectFolderButton.disabled = true;
+    filesFooter.textContent = "Pilih folder projects di dalam DamnEditor melalui pemilih folder Android...";
+    const selected = await nativeRequest("choose-project-folder");
+    const previousPath = entryPath;
+    let nextPath = previousPath;
+    let opened = await nativeRequest("read-file", { path: nextPath });
+    if (!opened.exists) {
+      nextPath = "index.html";
+      opened = await nativeRequest("read-file", { path: nextPath });
+    }
+    if (!opened.exists) throw new Error("Proyek tidak memiliki index.html. Folder lama tetap aman.");
+    entryPath = nextPath;
+    currentFileName.textContent = nextPath;
+    activeEditorFile.textContent = nextPath;
+    activeLanguage.textContent = nextPath.toLowerCase().endsWith(".css") ? "CSS"
+      : /\\.(js|mjs)$/i.test(nextPath) ? "JavaScript" : "HTML";
+    suppressEditorChange = true;
+    editor.dispatch({
+      changes: { from: 0, to: editor.state.doc.length, insert: opened.content || "" },
+      effects: languageCompartment.reconfigure(languageExtensionForPath(nextPath))
+    });
+    suppressEditorChange = false;
+    setSaveStatus("saved", "Saved");
+    storageLocation.textContent = selected.location || "Shared projects folder";
+    await refreshFileList();
+    renderPreview();
+    filesFooter.textContent = "Penyimpanan lokal aktif: " + storageLocation.textContent;
+  } catch (error) {
+    suppressEditorChange = false;
+    filesFooter.textContent = error.message || "Folder proyek tidak dapat dipilih.";
+  } finally {
+    chooseProjectFolderButton.disabled = false;
+  }
+}
+
+chooseProjectFolderButton.addEventListener("click", () => { void chooseProjectsFolder(); });
+
 
 
 async function importHtmlDocument() {
@@ -786,6 +832,12 @@ async function initializeEditor() {
     try { localStorage.removeItem(recoveryStorageKey(entryPath)); } catch (_) {}
   }
   renderPreview();
+  try {
+    const storage = await nativeRequest("storage-info");
+    storageLocation.textContent = storage.location || "Internal app storage";
+  } catch (_) {
+    storageLocation.textContent = "Storage status unavailable";
+  }
 }
 
 const workspace = document.querySelector("#workspace");
