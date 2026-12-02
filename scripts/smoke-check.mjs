@@ -76,7 +76,7 @@ assert.ok(activity.includes("WebViewAssetLoader"), "Local app assets must use We
 assert.ok(activity.includes(".setDomain(key)") && activity.includes('addPathHandler("/project/"') && activity.includes('addPathHandler("/preview/"'), "Project resources must be served from project-specific preview origins");
 assert.ok(activity.includes("serveProjectFile(projectName, path)") && activity.includes("resolveSafeFileForProject(projectName, path)") && activity.includes("mimeTypeFor"), "Preview resource serving must validate paths within the correct project and use resource MIME types");
 assert.ok(activity.includes("previewDiagnosticsScript") && activity.includes("injectPreviewDiagnostics"), "HTML and standalone previews must forward console and runtime diagnostics");
-assert.ok(editor.includes("damneditor-preview.local/") && editor.includes('? "project" : "preview"'), "Preview must use project URLs for HTML and standalone resource wrappers for CSS/JS");
+assert.ok(editor.includes('".damneditor-preview.local"') && editor.includes("currentPreviewScope") && editor.includes('? "project" : "preview"'), "Preview must use root- and project-scoped origins for HTML and standalone CSS/JS wrappers");
 assert.ok(html.includes('sandbox="allow-scripts allow-same-origin'), "Preview same-origin access must be limited to the separate preview host");
 assert.ok(activity.includes('Collections.singleton("https://appassets.androidplatform.net")'), "Native bridge must remain restricted to the editor app origin");
 assert.ok(activity.includes("Intent.ACTION_OPEN_DOCUMENT") && activity.includes("Intent.ACTION_CREATE_DOCUMENT"), "Project import/export must use the Android Storage Access Framework");
@@ -132,6 +132,7 @@ assert.ok(editor.includes('p-" + projectToken + ".damneditor-preview.local') && 
 assert.ok(activity.includes("projectNameFromPreviewHost") && activity.includes("projectAssetLoaders.computeIfAbsent") && activity.includes("serveProjectFile(projectName, path)"), "Preview resource routing must retain project identity across asynchronous requests");
 assert.ok(activity.includes("resolveSafeFileForProject(projectName, path)") && safStorage.includes("resolveInProject(String requestedProjectName"), "Preview reads must stay inside the project encoded by the preview origin");
 assert.ok(activity.includes("private volatile File projectDirectory") && activity.includes("private volatile SafProjectStorage sharedProjectStorage"), "Project storage changes must be visible to preview request threads");
+assert.ok(activity.includes("previewStorageScope()") && editor.includes("currentPreviewScope"), "Preview origins must also be isolated between different selected storage roots");
 
 
 
