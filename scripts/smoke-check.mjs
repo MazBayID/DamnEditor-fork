@@ -133,6 +133,7 @@ assert.ok(activity.includes("projectNameFromPreviewRequest") && activity.include
 assert.ok(activity.includes("resolveSafeFileForProject(projectName, path)") && safStorage.includes("resolveInProject(String requestedProjectName"), "Preview reads must stay inside the project encoded by the preview origin");
 assert.ok(activity.includes("private volatile File projectDirectory") && activity.includes("private volatile SafProjectStorage sharedProjectStorage"), "Project storage changes must be visible to preview request threads");
 assert.ok(activity.includes("previewStorageScope()") && editor.includes("currentPreviewScope"), "Preview origins must also be isolated between different selected storage roots");
+assert.ok(activity.includes("projectPreviewToken") && activity.includes("stripProjectRoute") && editor.includes("encodeURIComponent(currentProjectName)"), "Preview host labels must stay DNS-safe while resource paths remain bound to the correct project");
 
 
 
