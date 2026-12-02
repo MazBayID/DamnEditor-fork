@@ -96,7 +96,7 @@ assert.ok(editor.includes("renameProjectFolder") && editor.includes("deleteProje
 assert.ok(editor.includes("File di dalam folder belum tersimpan") && editor.includes("Buka file lain sebelum menghapus folder"), "Folder operations must protect the active document and its pending saves");
 assert.ok(activity.includes('"rename-folder".equals(action)') && activity.includes('"delete-folder".equals(action)'), "Native storage must support folder rename and deletion");
 assert.ok(activity.includes("collectFolderEntries") && activity.includes("Files.isSymbolicLink(child.toPath())") && activity.includes("Folder contains more than 300 entries"), "Folder deletion must reject symlinks and enforce a bounded recursive traversal");
-assert.ok(activity.includes('folder.put("type", "folder")') && editor.includes('file.type === "folder"') && editor.includes('newFileName.value = file.path + "/"'), "Project explorer must display folders and allow creating files inside them");
+assert.ok(activity.includes('folder.put("type", "folder")') && editor.includes('node.type === "folder"') && editor.includes('newFileName.value = node.path + "/"'), "Project explorer must display folders and allow creating files inside them");
 assert.ok(editor.includes("await saveController.flushNow()") && editor.includes("File belum tersimpan; rename dibatalkan."), "Renaming the active file must flush autosave first");
 assert.ok(html.includes('id="new-folder-button"') && css.includes(".project-file-actions"), "Folder and file actions must be visible in the project explorer");
 assert.ok(activity.includes("Files.isSymbolicLink") && activity.includes("visitedDirectories") && activity.includes("result.length() >= 300"), "File listing must skip symlinks and bound traversal");
