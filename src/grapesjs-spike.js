@@ -99,7 +99,8 @@ document.querySelector('#apply-source').addEventListener('click', () => {
       throw new Error('The HTML parser returned no usable document.');
     }
     editor.setComponents(nextHtml);
-    editor.setStyle(css);
+    const parsedCss = typeof parsed === 'object' && parsed ? parsed.css || '' : '';
+    editor.setStyle([parsedCss, css].filter(Boolean).join('\n'));
     refreshSource();
     report('Source applied. Compare the exported HTML/CSS to inspect normalization and fidelity.');
   } catch (error) {
