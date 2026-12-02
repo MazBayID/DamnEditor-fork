@@ -14,6 +14,9 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
+import java.util.zip.ZipOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.Arrays;
@@ -27,7 +30,7 @@ final class SafProjectStorage {
     private final Context context;
     private final ContentResolver resolver;
     private final DocumentFile projectsDirectory;
-    private final DocumentFile projectDirectory;
+    private DocumentFile projectDirectory;
 
     static SafProjectStorage open(Context context, Uri treeUri, File seedDirectory) throws Exception {
         DocumentFile root = DocumentFile.fromTreeUri(context, treeUri);
@@ -247,6 +250,160 @@ final class SafProjectStorage {
                 }
             }
         }
+    }
+
+
+    void writeArchive(File archive) throws Exception {
+        long[] total = {0L};
+        int[] count = {0};
+        try (ZipOutputStream zip = new ZipOutputStream(new java.io.BufferedOutputStream(new java.io.FileOutputStream(archive)))) {
+            zipDirectory(projectDirectory, "", zip, total, count, 0);
+        }
+        if (archive.length() > 50L * 1024L * 1024L) {
+            archive.delete();
+            throw new IllegalArgumentException("Arsip proyek melebihi batas 50 MB");
+        }
+    }
+
+    private void zipDirectory(DocumentFile directory, String relative, ZipOutputStream zip,
+                              long[] total, int[] count, int depth) throws Exception {
+        if (depth > MAX_DEPTH) throw new IllegalArgumentException("Folder proyek terlalu dalam");
+        DocumentFile[] children = directory.listFiles();
+        Arrays.sort(children, Comparator.comparing(f -> f.getName() == null ? "" : f.getName(), String.CASE_INSENSITIVE_ORDER));
+        for (DocumentFile child : children) {
+            String name = child.getName();
+            if (name == null || name.startsWith(".de-")) continue;
+            if (++count[0] > MAX_ENTRIES) throw new IllegalArgumentException("Proyek memiliki lebih dari 300 entri");
+            String path = relative.isEmpty() ? name : relative + "/" + name;
+            validatePath(path);
+            if (child.isDirectory()) {
+                zip.putNextEntry(new ZipEntry(path + "/"));
+                zip.closeEntry();
+                zipDirectory(child, path, zip, total, count, depth + 1);
+            } else if (child.isFile()) {
+                if (child.length() > 10L * 1024L * 1024L) throw new IllegalArgumentException("File terlalu besar untuk diekspor: " + path);
+                total[0] += child.length();
+                if (total[0] > 50L * 1024L * 1024L) throw new IllegalArgumentException("Ukuran proyek melebihi 50 MB");
+                zip.putNextEntry(new ZipEntry(path));
+                try (InputStream input = resolver.openInputStream(child.getUri())) {
+                    if (input == null) throw new IllegalStateException("Tidak dapat membaca " + path);
+                    byte[] buffer = new byte[8192]; int read;
+                    while ((read = input.read(buffer)) != -1) zip.write(buffer, 0, read);
+                }
+                zip.closeEntry();
+            }
+        }
+    }
+
+    void importArchive(Uri archiveUri) throws Exception {
+        DocumentFile staging = projectsDirectory.createDirectory(".de-import-" + UUID.randomUUID());
+        if (staging == null) throw new IllegalStateException("Tidak dapat menyiapkan impor proyek");
+        boolean installed = false;
+        try {
+            long total = 0L; int count = 0;
+            try (InputStream raw = resolver.openInputStream(archiveUri);
+                 ZipInputStream zip = new ZipInputStream(new java.io.BufferedInputStream(raw))) {
+                if (raw == null) throw new IllegalArgumentException("Arsip tidak dapat dibaca");
+                ZipEntry entry; byte[] buffer = new byte[8192];
+                while ((entry = zip.getNextEntry()) != null) {
+                    if (++count > MAX_ENTRIES) throw new IllegalArgumentException("Arsip memiliki lebih dari 300 entri");
+                    String path = entry.getName();
+                    while (path.endsWith("/")) path = path.substring(0, path.length() - 1);
+                    if (path.isEmpty()) { zip.closeEntry(); continue; }
+                    String[] parts = validatePath(path);
+                    DocumentFile parent = staging;
+                    for (int i = 0; i < parts.length - 1; i++) {
+                        DocumentFile next = parent.findFile(parts[i]);
+                        if (next == null) next = parent.createDirectory(parts[i]);
+                        if (next == null || !next.isDirectory()) throw new IllegalArgumentException("Path arsip duplikat atau tidak valid");
+                        parent = next;
+                    }
+                    if (entry.isDirectory()) {
+                        if (parent.findFile(parts[parts.length - 1]) == null
+                                && parent.createDirectory(parts[parts.length - 1]) == null) {
+                            throw new IllegalStateException("Tidak dapat membuat folder dari arsip");
+                        }
+                    } else {
+                        if (parent.findFile(parts[parts.length - 1]) != null) throw new IllegalArgumentException("Entri arsip duplikat");
+                        DocumentFile target = parent.createFile(mimeType(parts[parts.length - 1]), parts[parts.length - 1]);
+                        if (target == null) throw new IllegalStateException("Tidak dapat membuat file dari arsip");
+                        long fileBytes = 0;
+                        try (OutputStream output = resolver.openOutputStream(target.getUri(), "wt")) {
+                            if (output == null) throw new IllegalStateException("Tidak dapat menulis file dari arsip");
+                            int read;
+                            while ((read = zip.read(buffer)) != -1) {
+                                fileBytes += read; total += read;
+                                if (fileBytes > 10L * 1024L * 1024L || total > 50L * 1024L * 1024L) {
+                                    throw new IllegalArgumentException("Arsip melebihi batas ukuran");
+                                }
+                                output.write(buffer, 0, read);
+                            }
+                        }
+                    }
+                    zip.closeEntry();
+                }
+            }
+            if (count == 0) throw new IllegalArgumentException("Arsip ZIP kosong atau tidak valid");
+            if (staging.findFile("index.html") == null) {
+                DocumentFile entry = staging.createFile("text/html", "index.html");
+                try (OutputStream output = entry == null ? null : resolver.openOutputStream(entry.getUri(), "wt")) {
+                    if (output == null) throw new IllegalStateException("Tidak dapat membuat index.html");
+                    output.write("<!doctype html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Imported project</title></head><body><h1>Imported project</h1></body></html>".getBytes(StandardCharsets.UTF_8));
+                }
+            }
+            replaceProject(staging);
+            installed = true;
+        } finally {
+            if (!installed && staging.exists()) deleteTree(staging);
+        }
+    }
+
+    void importHtml(Uri htmlUri) throws Exception {
+        DocumentFile staging = projectsDirectory.createDirectory(".de-html-" + UUID.randomUUID());
+        if (staging == null) throw new IllegalStateException("Tidak dapat menyiapkan impor HTML");
+        boolean installed = false;
+        try {
+            DocumentFile entry = staging.createFile("text/html", "index.html");
+            if (entry == null) throw new IllegalStateException("Tidak dapat membuat index.html");
+            try (InputStream input = resolver.openInputStream(htmlUri);
+                 OutputStream output = resolver.openOutputStream(entry.getUri(), "wt")) {
+                if (input == null || output == null) throw new IllegalArgumentException("File HTML tidak dapat dibaca");
+                byte[] buffer = new byte[8192]; int read; long total = 0;
+                while ((read = input.read(buffer)) != -1) {
+                    total += read;
+                    if (total > 2L * 1024L * 1024L) throw new IllegalArgumentException("File HTML melebihi batas 2 MB");
+                    output.write(buffer, 0, read);
+                }
+            }
+            replaceProject(staging);
+            installed = true;
+        } finally {
+            if (!installed && staging.exists()) deleteTree(staging);
+        }
+    }
+
+    private void replaceProject(DocumentFile staging) throws Exception {
+        String backupName = ".de-backup-" + UUID.randomUUID();
+        if (!projectDirectory.renameTo(backupName)) throw new IllegalStateException("Penyedia penyimpanan tidak mendukung penggantian proyek dengan aman");
+        DocumentFile backup = projectsDirectory.findFile(backupName);
+        if (backup == null) throw new IllegalStateException("Folder cadangan proyek tidak ditemukan");
+        if (!staging.renameTo("first-project")) {
+            backup.renameTo("first-project");
+            throw new IllegalStateException("Tidak dapat memasang proyek baru; proyek lama dipulihkan");
+        }
+        projectDirectory = projectsDirectory.findFile("first-project");
+        if (projectDirectory == null) {
+            backup.renameTo("first-project");
+            throw new IllegalStateException("Proyek baru tidak dapat dibuka; proyek lama dipulihkan");
+        }
+        deleteTree(backup);
+    }
+
+    private void deleteTree(DocumentFile file) throws Exception {
+        if (file.isDirectory()) {
+            for (DocumentFile child : file.listFiles()) deleteTree(child);
+        }
+        if (file.exists() && !file.delete()) throw new IllegalStateException("Tidak dapat membersihkan data sementara");
     }
 
     private String[] validatePath(String path) {
