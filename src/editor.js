@@ -105,7 +105,7 @@ function nativeRequest(action, payload = {}) {
     const timeout = setTimeout(() => {
       pendingRequests.delete(id);
       reject(new Error("Storage request timed out"));
-    }, 20000);
+    }, action === "import-project" || action === "export-project" ? 600000 : 20000);
     pendingRequests.set(id, { resolve, reject, timeout });
     try {
       window.DamnEditorNative.postMessage(JSON.stringify({ id, action, ...payload }));
@@ -510,6 +510,67 @@ newFileForm.addEventListener("submit", event => {
   void createProjectFile(newFileName.value);
 });
 document.querySelector("#new-folder-button").addEventListener("click", () => { void createProjectFolder(); });
+
+
+async function importProjectArchive() {
+  try {
+    await saveController.flushNow();
+    const snapshot = saveController.getSnapshot();
+    if (snapshot.savedRevision !== snapshot.revision) {
+      throw new Error("Perubahan terakhir belum tersimpan; impor dibatalkan.");
+    }
+    if (!window.confirm("Impor akan mengganti seluruh isi proyek yang sedang dibuka. Lanjutkan?")) return;
+    const button = document.querySelector("#import-project-button");
+    button.disabled = true;
+    filesFooter.textContent = "Pilih arsip ZIP proyek dari penyimpanan Android...";
+    await nativeRequest("import-project");
+    entryPath = "index.html";
+    const imported = await nativeRequest("read-file", { path: entryPath });
+    const content = typeof imported.content === "string" ? imported.content : starter;
+    try { localStorage.removeItem(recoveryStorageKey(entryPath)); } catch (_) {}
+    currentFileName.textContent = entryPath;
+    activeEditorFile.textContent = entryPath;
+    activeLanguage.textContent = "HTML";
+    suppressEditorChange = true;
+    editor.dispatch({
+      changes: { from: 0, to: editor.state.doc.length, insert: content },
+      effects: languageCompartment.reconfigure(languageExtensionForPath(entryPath))
+    });
+    suppressEditorChange = false;
+    setSaveStatus("saved", "Saved");
+    await refreshFileList();
+    renderPreview();
+    filesFooter.textContent = "Proyek berhasil diimpor.";
+  } catch (error) {
+    suppressEditorChange = false;
+    filesFooter.textContent = error.message || "Impor proyek gagal.";
+  } finally {
+    const button = document.querySelector("#import-project-button");
+    button.disabled = false;
+  }
+}
+
+async function exportProjectArchive() {
+  const button = document.querySelector("#export-project-button");
+  try {
+    await saveController.flushNow();
+    const snapshot = saveController.getSnapshot();
+    if (snapshot.savedRevision !== snapshot.revision) {
+      throw new Error("Perubahan terakhir belum tersimpan; ekspor dibatalkan.");
+    }
+    button.disabled = true;
+    filesFooter.textContent = "Menyiapkan arsip proyek...";
+    await nativeRequest("export-project");
+    filesFooter.textContent = "Proyek berhasil diekspor.";
+  } catch (error) {
+    filesFooter.textContent = error.message || "Ekspor proyek gagal.";
+  } finally {
+    button.disabled = false;
+  }
+}
+
+document.querySelector("#import-project-button").addEventListener("click", () => { void importProjectArchive(); });
+document.querySelector("#export-project-button").addEventListener("click", () => { void exportProjectArchive(); });
 
 async function initializeEditor() {
   let savedContent = "";
