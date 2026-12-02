@@ -881,6 +881,10 @@ public final class MainActivity extends Activity {
     }
 
     private void writeProjectArchive(File archive) throws Exception {
+        if (sharedProjectStorage != null) {
+            sharedProjectStorage.writeArchive(archive);
+            return;
+        }
         long[] total = {0L};
         int[] count = {0};
         try (ZipOutputStream zip = new ZipOutputStream(new java.io.BufferedOutputStream(
@@ -938,6 +942,10 @@ public final class MainActivity extends Activity {
         if (!htmlExtension && !htmlMime) {
             throw new IllegalArgumentException("Pilih file HTML (.html atau .htm)");
         }
+        if (sharedProjectStorage != null) {
+            sharedProjectStorage.importHtml(htmlUri);
+            return;
+        }
 
         File projectsRoot = projectDirectory.getParentFile();
         if (projectsRoot == null || (!projectsRoot.exists() && !projectsRoot.mkdirs())) {
@@ -979,6 +987,10 @@ public final class MainActivity extends Activity {
     }
 
     private void importProjectArchive(Uri archiveUri) throws Exception {
+        if (sharedProjectStorage != null) {
+            sharedProjectStorage.importArchive(archiveUri);
+            return;
+        }
         File projectsRoot = projectDirectory.getParentFile();
         if (projectsRoot == null || (!projectsRoot.exists() && !projectsRoot.mkdirs())) {
             throw new IllegalStateException("Folder penyimpanan proyek tidak tersedia");
