@@ -23,12 +23,12 @@ This phase does not mean the app has already been rebuilt.
 
 ## Phase 1 — Technical engine evaluation
 
-**Status: Planned**
+**Status: In progress**
 
 Tasks:
 
-- [ ] Compare candidate visual editor engines and a custom-model approach.
-- [ ] Prototype a minimal canvas inside the current Android WebView.
+- [x] Compare candidate visual editor engines and a custom-model approach (initial desk research recorded in `ENGINE_EVALUATION.md`).
+- [x] Implement an isolated minimal canvas prototype as an Android WebView asset; physical-device validation remains pending.
 - [ ] Test touch selection, nested components, drag/drop, resize, and text editing.
 - [ ] Test HTML/CSS import and export fidelity.
 - [ ] Test manually edited source round trips.
@@ -37,7 +37,7 @@ Tasks:
 - [ ] Review license of each candidate, preset, plugin, and transitive dependency.
 - [ ] Write an evidence-based engine decision record.
 
-**Acceptance:** a small Android prototype and comparison report demonstrate a feasible engine and document its limitations. No full app migration before this gate.
+**Acceptance:** a small Android prototype and comparison report demonstrate a feasible engine and document its limitations. Initial prototype and desk comparison are in place; Android device tests and a GrapesJS comparison spike remain open. No full app migration before this gate.
 
 ## Phase 2 — Visual canvas foundation
 
