@@ -14,4 +14,10 @@ assert.equal(guard.isCurrent(second), false, "Project changes invalidate pending
 
 const third = guard.begin();
 assert.equal(guard.isCurrent(third), true, "A fresh refresh is allowed after invalidation");
-console.log("Project request guard tests passed.");
+
+const pendingFileOpen = guard.begin();
+const newerFileSelection = guard.begin();
+assert.equal(guard.isCurrent(pendingFileOpen), false, "A newer file selection invalidates an older file read");
+assert.equal(guard.isCurrent(newerFileSelection), true);
+
+console.log("Project and file request guard tests passed.");
