@@ -597,12 +597,12 @@ public final class MainActivity extends Activity {
         Arrays.sort(children, Comparator.comparing(File::getName, String.CASE_INSENSITIVE_ORDER));
         for (File child : children) {
             if (child.getName().endsWith(".saving") || Files.isSymbolicLink(child.toPath())) continue;
+            if (++count[0] > MAX_ARCHIVE_ENTRIES) throw new IllegalArgumentException("Proyek memiliki lebih dari 300 entri");
             String path = relative.isEmpty() ? child.getName() : relative + "/" + child.getName();
             validateArchivePath(path);
             if (child.isDirectory()) {
                 zipDirectory(child, path, zip, total, count);
             } else if (child.isFile()) {
-                if (++count[0] > MAX_ARCHIVE_ENTRIES) throw new IllegalArgumentException("Proyek memiliki lebih dari 300 file");
                 if (child.length() > MAX_ARCHIVE_FILE_BYTES) throw new IllegalArgumentException("File terlalu besar untuk diekspor: " + path);
                 total[0] += child.length();
                 if (total[0] > MAX_ARCHIVE_BYTES) throw new IllegalArgumentException("Ukuran proyek melebihi 50 MB");
@@ -666,6 +666,7 @@ public final class MainActivity extends Activity {
                     zip.closeEntry();
                 }
             }
+            if (count == 0) throw new IllegalArgumentException("Arsip ZIP kosong atau tidak valid");
             File entry = new File(staging, "index.html");
             if (!entry.isFile()) {
                 try (FileOutputStream output = new FileOutputStream(entry)) {
