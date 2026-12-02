@@ -17,7 +17,7 @@ const [html, css, editor, controller, controllerTests, activity, manifest, gradl
 
 const ids = html.split('id="').slice(1).map(part => part.split('"')[0]);
 assert.equal(ids.length, new Set(ids).size, "HTML IDs must be unique");
-for (const id of ["editor-host", "preview", "splitter", "save-state", "preview-error", "dictionary-toggle", "dictionary-panel", "dictionary-tabs", "dictionary-search", "dictionary-list", "dictionary-detail", "dictionary-color-picker", "dictionary-color-format", "dictionary-color-opacity", "console-toggle", "console-count", "preview-console", "console-output", "console-clear", "console-close", "files-toggle", "files-panel", "files-close", "new-file-form", "new-file-name", "files-list", "files-footer", "current-file-name", "code-tools", "code-undo", "code-redo", "code-find", "preview-refresh"]) {
+for (const id of ["editor-host", "preview", "splitter", "save-state", "preview-error", "dictionary-toggle", "dictionary-panel", "dictionary-tabs", "dictionary-search", "dictionary-list", "dictionary-detail", "dictionary-color-picker", "dictionary-color-format", "dictionary-color-opacity", "console-toggle", "console-count", "preview-console", "console-output", "console-clear", "console-close", "files-toggle", "files-panel", "files-close", "new-file-form", "new-file-name", "new-folder-button", "files-list", "files-footer", "current-file-name", "code-tools", "code-undo", "code-redo", "code-find", "preview-refresh"]) {
   assert.ok(ids.includes(id), `Missing required element #${id}`);
 }
 assert.ok(html.includes('src="editor.bundle.js"'), "HTML must load the CodeMirror bundle");
@@ -77,6 +77,11 @@ assert.ok(html.includes('sandbox="allow-scripts allow-same-origin'), "Preview sa
 assert.ok(activity.includes('Collections.singleton("https://appassets.androidplatform.net")'), "Native bridge must remain restricted to the editor app origin");
 assert.ok(activity.includes("getCanonicalFile()"), "Native file paths must be canonicalized");
 assert.ok(activity.includes('"list-files".equals(action)') && activity.includes('"create-file".equals(action)'), "Native storage must support safe project listing and creation");
+assert.ok(activity.includes('"create-folder".equals(action)') && activity.includes('"rename-file".equals(action)') && activity.includes('"delete-file".equals(action)'), "Native storage must support folder creation and safe file rename/delete");
+assert.ok(activity.includes("Files.move(source.toPath(), target.toPath())") && activity.includes("Only project files can be deleted"), "File operations must reject overwrite and non-file deletion");
+assert.ok(editor.includes("createProjectFolder") && editor.includes("renameProjectFile") && editor.includes("deleteProjectFile"), "Project explorer must expose folder creation and file management actions");
+assert.ok(editor.includes("await saveController.flushNow()") && editor.includes("File belum tersimpan; rename dibatalkan."), "Renaming the active file must flush autosave first");
+assert.ok(html.includes('id="new-folder-button"') && css.includes(".project-file-actions"), "Folder and file actions must be visible in the project explorer");
 assert.ok(activity.includes("Files.isSymbolicLink") && activity.includes("visitedDirectories") && activity.includes("result.length() >= 300"), "File listing must skip symlinks and bound traversal");
 assert.ok(editor.includes("recoveryStorageKey(entryPath)") && editor.includes("recoveryStorageKey(path)"), "Each project file must have its own recovery draft");
 assert.ok(editor.includes('nativeRequest("list-files")') && editor.includes('nativeRequest("create-file"') && editor.includes('nativeRequest("read-file"'), "File explorer must list, create, and open project files");
