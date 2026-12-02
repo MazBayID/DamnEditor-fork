@@ -2,6 +2,8 @@ package com.mazbayid.damneditor;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.database.Cursor;
+import android.provider.OpenableColumns;
 import java.io.OutputStream;
 import java.util.UUID;
 import java.util.zip.ZipEntry;
@@ -44,6 +46,8 @@ public final class MainActivity extends Activity {
     private final ExecutorService storageExecutor = Executors.newSingleThreadExecutor();
     private static final int REQUEST_IMPORT_PROJECT = 9101;
     private static final int REQUEST_EXPORT_PROJECT = 9102;
+    private static final int REQUEST_IMPORT_HTML = 9103;
+    private static final long MAX_HTML_IMPORT_BYTES = 2L * 1024L * 1024L;
     private static final long MAX_ARCHIVE_BYTES = 50L * 1024L * 1024L;
     private static final long MAX_ARCHIVE_FILE_BYTES = 10L * 1024L * 1024L;
     private static final int MAX_ARCHIVE_ENTRIES = 300;
@@ -248,6 +252,10 @@ public final class MainActivity extends Activity {
         }
         if ("export-project".equals(action)) {
             prepareExportArchive(id, replyProxy);
+            return;
+        }
+        if ("import-html".equals(action)) {
+            launchHtmlImportPicker(id, replyProxy);
             return;
         }
         storageExecutor.execute(() -> {
@@ -472,6 +480,27 @@ public final class MainActivity extends Activity {
         }
     }
 
+
+    private void launchHtmlImportPicker(String id, androidx.webkit.JavaScriptReplyProxy replyProxy) {
+        if (pendingSafReply != null) {
+            replyBridge(replyProxy, id, false, null, "Operasi impor/ekspor lain masih berjalan");
+            return;
+        }
+        try {
+            pendingSafReply = replyProxy;
+            pendingSafRequestId = id;
+            Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+            intent.addCategory(Intent.CATEGORY_OPENABLE);
+            intent.setType("text/html");
+            intent.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"text/html", "application/xhtml+xml"});
+            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivityForResult(intent, REQUEST_IMPORT_HTML);
+        } catch (Exception error) {
+            clearPendingSaf();
+            replyBridge(replyProxy, id, false, null, "Tidak dapat membuka pemilih HTML: " + safeError(error));
+        }
+    }
+
     private void prepareExportArchive(String id, androidx.webkit.JavaScriptReplyProxy replyProxy) {
         if (pendingSafReply != null) {
             replyBridge(replyProxy, id, false, null, "Operasi impor/ekspor lain masih berjalan");
@@ -516,7 +545,8 @@ public final class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode != REQUEST_IMPORT_PROJECT && requestCode != REQUEST_EXPORT_PROJECT) return;
+        if (requestCode != REQUEST_IMPORT_PROJECT && requestCode != REQUEST_EXPORT_PROJECT
+                && requestCode != REQUEST_IMPORT_HTML) return;
         if (resultCode != RESULT_OK || data == null || data.getData() == null) {
             if (pendingExportArchive != null) pendingExportArchive.delete();
             pendingExportArchive = null;
@@ -524,7 +554,18 @@ public final class MainActivity extends Activity {
             return;
         }
         Uri selectedUri = data.getData();
-        if (requestCode == REQUEST_IMPORT_PROJECT) {
+        if (requestCode == REQUEST_IMPORT_HTML) {
+            storageExecutor.execute(() -> {
+                try {
+                    importHtmlDocument(selectedUri);
+                    JSONObject result = new JSONObject();
+                    result.put("entryPath", "index.html");
+                    runOnUiThread(() -> finishSafRequest(true, result, null));
+                } catch (Exception error) {
+                    runOnUiThread(() -> finishSafRequest(false, null, "Impor HTML gagal: " + safeError(error)));
+                }
+            });
+        } else if (requestCode == REQUEST_IMPORT_PROJECT) {
             storageExecutor.execute(() -> {
                 try {
                     importProjectArchive(selectedUri);
@@ -614,6 +655,64 @@ public final class MainActivity extends Activity {
                 }
                 zip.closeEntry();
             }
+        }
+    }
+
+
+    private void importHtmlDocument(Uri htmlUri) throws Exception {
+        String mimeType = getContentResolver().getType(htmlUri);
+        String displayName = null;
+        try (Cursor cursor = getContentResolver().query(htmlUri,
+                new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+            if (cursor != null && cursor.moveToFirst()) {
+                int nameIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME);
+                if (nameIndex >= 0) displayName = cursor.getString(nameIndex);
+            }
+        }
+        String lowerName = displayName == null ? "" : displayName.toLowerCase(java.util.Locale.ROOT);
+        boolean htmlExtension = lowerName.endsWith(".html") || lowerName.endsWith(".htm");
+        boolean htmlMime = "text/html".equalsIgnoreCase(mimeType)
+                || "application/xhtml+xml".equalsIgnoreCase(mimeType);
+        if (!htmlExtension && !htmlMime) {
+            throw new IllegalArgumentException("Pilih file HTML (.html atau .htm)");
+        }
+
+        File projectsRoot = projectDirectory.getParentFile();
+        if (projectsRoot == null || (!projectsRoot.exists() && !projectsRoot.mkdirs())) {
+            throw new IllegalStateException("Folder penyimpanan proyek tidak tersedia");
+        }
+        File staging = new File(projectsRoot, ".html-import-" + UUID.randomUUID());
+        if (!staging.mkdir()) throw new IllegalStateException("Tidak dapat menyiapkan impor HTML");
+        boolean installed = false;
+        try {
+            File entry = new File(staging, "index.html");
+            long copied = 0L;
+            try (InputStream input = getContentResolver().openInputStream(htmlUri);
+                 FileOutputStream output = new FileOutputStream(entry)) {
+                if (input == null) throw new IllegalArgumentException("File HTML tidak dapat dibaca");
+                byte[] buffer = new byte[8192];
+                int read;
+                while ((read = input.read(buffer)) != -1) {
+                    copied += read;
+                    if (copied > MAX_HTML_IMPORT_BYTES) {
+                        throw new IllegalArgumentException("File HTML melebihi batas 2 MB");
+                    }
+                    output.write(buffer, 0, read);
+                }
+                output.getFD().sync();
+            }
+            File backup = new File(projectsRoot, ".backup-" + UUID.randomUUID());
+            Files.move(projectDirectory.toPath(), backup.toPath());
+            try {
+                Files.move(staging.toPath(), projectDirectory.toPath());
+                installed = true;
+            } catch (Exception installFailure) {
+                Files.move(backup.toPath(), projectDirectory.toPath());
+                throw installFailure;
+            }
+            deleteRecursively(backup);
+        } finally {
+            if (!installed) deleteRecursively(staging);
         }
     }
 
