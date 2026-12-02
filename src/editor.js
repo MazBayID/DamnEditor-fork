@@ -84,6 +84,7 @@ let currentProjectFiles = [];
 let showHiddenProjectFiles = true;
 const pendingRequests = new Map();
 const fileListRequests = createRequestGuard();
+const activeFileRequests = createRequestGuard();
 let requestSequence = 0;
 let previewTimer = 0;
 let editor;
@@ -600,6 +601,7 @@ async function refreshFileList() {
 
 function loadProjectEntry(projectName, content, savedContent, projectToken) {
   fileListRequests.invalidate();
+  activeFileRequests.invalidate();
   currentProjectName = projectName;
   if (projectToken) currentProjectToken = projectToken;
   entryPath = "index.html";
@@ -628,6 +630,7 @@ async function switchProject(name) {
   const previousToken = currentProjectToken;
   let nativeSwitched = false;
   fileListRequests.invalidate();
+  activeFileRequests.invalidate();
   projectSelect.disabled = true;
   try {
     await saveController.flushNow();
@@ -796,8 +799,12 @@ async function openProjectFile(path) {
     setFilesOpen(false);
     return;
   }
+  const requestId = activeFileRequests.begin();
+  const requestedProject = currentProjectName;
+  const requestedProjectToken = currentProjectToken;
   try {
     await saveController.flushNow();
+    if (!activeFileRequests.isCurrent(requestId) || currentProjectName !== requestedProject || currentProjectToken !== requestedProjectToken) return;
     const snapshot = saveController.getSnapshot();
     if (snapshot.savedRevision !== snapshot.revision) {
       setSaveStatus("error", "Save failed · file tidak dibuka");
@@ -805,6 +812,7 @@ async function openProjectFile(path) {
       return;
     }
     const result = await nativeRequest("read-file", { path });
+    if (!activeFileRequests.isCurrent(requestId) || currentProjectName !== requestedProject || currentProjectToken !== requestedProjectToken) return;
     const savedContent = result.content || "";
     let draft = null;
     try { draft = localStorage.getItem(recoveryStorageKey(path)); } catch (_) {}
@@ -833,6 +841,7 @@ async function openProjectFile(path) {
     setFilesOpen(false);
     renderFileListFromCurrent();
   } catch (error) {
+    if (!activeFileRequests.isCurrent(requestId)) return;
     suppressEditorChange = false;
     setSaveStatus("error", "Open failed");
     filesFooter.textContent = error.message || "Tidak dapat membuka file.";
