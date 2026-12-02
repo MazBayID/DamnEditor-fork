@@ -318,33 +318,69 @@ final class SafProjectStorage {
         if (current != null && !current.isFile()) throw new IllegalArgumentException("Path bukan file");
         DocumentFile temporary = parent.createFile(mimeType(name), ".de-saving-" + UUID.randomUUID());
         if (temporary == null) throw new IllegalStateException("Tidak dapat menyiapkan penyimpanan sementara");
-        DocumentFile backup = null;
+        String backupName = null;
         try {
             try (OutputStream output = resolver.openOutputStream(temporary.getUri(), "wt")) {
                 if (output == null) throw new IllegalStateException("Penyedia penyimpanan tidak dapat menulis file");
-                output.write(bytes); output.flush();
+                output.write(bytes);
+                output.flush();
             }
             if (current != null) {
-                String backupName = ".de-backup-" + UUID.randomUUID();
-                if (!current.renameTo(backupName)) throw new IllegalStateException("Penyimpanan aman gagal: penyedia tidak mendukung penggantian file");
-                backup = parent.findFile(backupName);
-                if (backup == null) {
-                    current.renameTo(name);
-                    throw new IllegalStateException("File cadangan tidak ditemukan; file lama dipulihkan");
+                backupName = ".de-backup-" + UUID.randomUUID();
+                if (!current.renameTo(backupName)) {
+                    throw new IllegalStateException("Penyimpanan aman gagal: penyedia tidak mendukung penggantian file");
+                }
+                DocumentFile backup = parent.findFile(backupName);
+                if (backup == null || !backup.isFile()) {
+                    throw new IllegalStateException("File lama telah dipindahkan, tetapi cadangannya tidak dapat diverifikasi. Jangan hapus file tersembunyi .de-backup secara manual.");
                 }
             }
             if (!temporary.renameTo(name)) {
-                if (backup != null) backup.renameTo(name);
-                throw new IllegalStateException("Tidak dapat menyelesaikan penyimpanan file");
+                if (backupName != null) {
+                    if (!restoreBackup(parent, backupName, name)) {
+                        throw new IllegalStateException("File baru gagal dipasang dan file lama belum dapat dipulihkan. Cadangan tetap disimpan sebagai " + backupName + ".");
+                    }
+                    backupName = null;
+                }
+                throw new IllegalStateException("Tidak dapat menyelesaikan penyimpanan file. File lama berhasil dipulihkan jika sebelumnya ada.");
             }
-            if (backup != null && !backup.delete()) {
-                // The new file is already safely installed; stale backup is harmless and hidden from the explorer.
+            DocumentFile installed = parent.findFile(name);
+            if (installed == null || !installed.isFile()) {
+                throw new IllegalStateException("Penyedia melaporkan penyimpanan berhasil, tetapi file hasil tidak dapat diverifikasi. Cadangan lama dipertahankan bila tersedia.");
+            }
+            if (backupName != null) {
+                DocumentFile backup = parent.findFile(backupName);
+                if (backup != null) backup.delete();
+                backupName = null;
             }
         } catch (Exception error) {
-            if (temporary.exists()) temporary.delete();
-            if (backup != null && backup.exists() && parent.findFile(name) == null) backup.renameTo(name);
+            try {
+                if (temporary.exists() && !temporary.delete() && temporary.exists()) {
+                    error.addSuppressed(new IllegalStateException("File sementara gagal dibersihkan: " + temporary.getName()));
+                }
+            } catch (Exception cleanupError) {
+                error.addSuppressed(cleanupError);
+            }
+            if (backupName != null) {
+                try {
+                    if (parent.findFile(name) == null && !restoreBackup(parent, backupName, name)) {
+                        error.addSuppressed(new IllegalStateException(
+                                "Pemulihan file lama belum berhasil diverifikasi. Cadangan masih mungkin tersedia sebagai " + backupName + "."));
+                    }
+                } catch (Exception restoreError) {
+                    error.addSuppressed(restoreError);
+                }
+            }
             throw error;
         }
+    }
+
+    private boolean restoreBackup(DocumentFile parent, String backupName, String originalName) {
+        if (parent.findFile(originalName) != null) return false;
+        DocumentFile backup = parent.findFile(backupName);
+        if (backup == null || !backup.isFile() || !backup.renameTo(originalName)) return false;
+        DocumentFile restored = parent.findFile(originalName);
+        return restored != null && restored.isFile();
     }
 
     void rename(String path, String newPath, boolean folder) throws Exception {
