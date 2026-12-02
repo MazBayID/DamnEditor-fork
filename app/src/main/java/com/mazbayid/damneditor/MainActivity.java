@@ -459,6 +459,7 @@ public final class MainActivity extends Activity {
                     data.put("location", "Internal app storage · private fallback");
                     data.put("projectName", projectDirectory.getName());
                     data.put("previewScope", previewStorageScope());
+                    data.put("projectToken", projectPreviewToken(projectDirectory.getName()));
                     ok = true;
                 } else if (sharedProjectStorage != null) {
                     ok = handleSharedStorageAction(action, request, data);
@@ -840,6 +841,7 @@ public final class MainActivity extends Activity {
                     result.put("location", selected.getProjectsName() + "/" + selected.getProjectName());
                     result.put("projectName", selected.getProjectName());
                     result.put("previewScope", previewStorageScope());
+                    result.put("projectToken", projectPreviewToken(selected.getProjectName()));
                     runOnUiThread(() -> finishSafRequest(true, result, null));
                 } catch (Exception error) {
                     runOnUiThread(() -> finishSafRequest(false, null, "Folder proyek tidak dapat digunakan: " + safeError(error)));
@@ -956,6 +958,7 @@ public final class MainActivity extends Activity {
             data.put("location", sharedProjectStorage.getProjectsName() + "/" + sharedProjectStorage.getProjectName());
             data.put("projectName", sharedProjectStorage.getProjectName());
             data.put("previewScope", previewStorageScope());
+            data.put("projectToken", projectPreviewToken(sharedProjectStorage.getProjectName()));
         } else if ("list-projects".equals(action)) {
             data.put("projects", sharedProjectStorage.listProjects());
             data.put("projectName", sharedProjectStorage.getProjectName());
@@ -966,16 +969,19 @@ public final class MainActivity extends Activity {
             getSharedPreferences("damneditor-storage", MODE_PRIVATE).edit().putString("active_project", name).apply();
             data.put("projectName", name);
             data.put("previewScope", previewStorageScope());
+            data.put("projectToken", projectPreviewToken(name));
         } else if ("open-project".equals(action)) {
             String name = sharedProjectStorage.openProject(request.optString("name", ""));
             getSharedPreferences("damneditor-storage", MODE_PRIVATE).edit().putString("active_project", name).apply();
             data.put("projectName", name);
             data.put("previewScope", previewStorageScope());
+            data.put("projectToken", projectPreviewToken(name));
         } else if ("rename-project".equals(action)) {
             String name = sharedProjectStorage.renameActiveProject(request.optString("name", ""));
             getSharedPreferences("damneditor-storage", MODE_PRIVATE).edit().putString("active_project", name).apply();
             data.put("projectName", name);
             data.put("previewScope", previewStorageScope());
+            data.put("projectToken", projectPreviewToken(name));
         } else if ("delete-project".equals(action)) {
             data.put("deletedFiles", sharedProjectStorage.deleteProject(request.optString("name", "")));
             data.put("projectName", sharedProjectStorage.getProjectName());
@@ -1038,6 +1044,7 @@ public final class MainActivity extends Activity {
             data.put("projects", projects);
             data.put("projectName", projectDirectory.getName());
             data.put("previewScope", previewStorageScope());
+            data.put("projectToken", projectPreviewToken(projectDirectory.getName()));
             return true;
         }
         String requested = request.optString("name", "");
@@ -1064,6 +1071,7 @@ public final class MainActivity extends Activity {
             }
             data.put("projectName", name);
             data.put("previewScope", previewStorageScope());
+            data.put("projectToken", projectPreviewToken(name));
             return true;
         }
         if ("open-project".equals(action)) {
