@@ -295,7 +295,26 @@ function renderFileList(files) {
         newFileName.focus();
         filesFooter.textContent = "Folder dipilih. Masukkan nama file untuk membuatnya di dalam folder ini.";
       });
-      row.append(button);
+      const actions = document.createElement("span");
+      actions.className = "project-file-actions";
+      const rename = document.createElement("button");
+      rename.type = "button";
+      rename.textContent = "Rename";
+      rename.setAttribute("aria-label", "Rename folder " + file.name);
+      rename.addEventListener("click", event => {
+        event.stopPropagation();
+        void renameProjectFolder(file.path);
+      });
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.textContent = "×";
+      remove.setAttribute("aria-label", "Delete folder " + file.name);
+      remove.addEventListener("click", event => {
+        event.stopPropagation();
+        void deleteProjectFolder(file.path, files);
+      });
+      actions.append(rename, remove);
+      row.append(button, actions);
     } else {
       button.addEventListener("click", () => { void openProjectFile(file.path); });
       const actions = document.createElement("span");
@@ -482,6 +501,78 @@ async function deleteProjectFile(path) {
     filesFooter.textContent = "File berhasil dihapus.";
   } catch (error) {
     filesFooter.textContent = error.message || "File tidak dapat dihapus.";
+  }
+}
+
+async function renameProjectFolder(path) {
+  const oldName = path.split("/").pop();
+  const nextName = window.prompt("Nama folder baru:", oldName);
+  if (nextName === null) return;
+  const safeName = String(nextName).trim();
+  if (!/^[A-Za-z0-9][A-Za-z0-9._ -]{0,79}$/.test(safeName) || safeName === "." || safeName === "..") {
+    filesFooter.textContent = "Gunakan nama folder sederhana tanpa slash atau karakter khusus.";
+    return;
+  }
+  if (safeName === oldName) return;
+  const parent = path.includes("/") ? path.slice(0, path.lastIndexOf("/") + 1) : "";
+  const newPath = parent + safeName;
+  const activePrefix = path + "/";
+  const activeIsInside = entryPath.startsWith(activePrefix);
+  try {
+    if (activeIsInside) {
+      await saveController.flushNow();
+      const snapshot = saveController.getSnapshot();
+      if (snapshot.savedRevision !== snapshot.revision) {
+        throw new Error("File di dalam folder belum tersimpan; rename dibatalkan.");
+      }
+    }
+    await nativeRequest("rename-folder", { path, newPath });
+    if (activeIsInside) {
+      const previousPath = entryPath;
+      const updatedPath = newPath + entryPath.slice(path.length);
+      let recovery = null;
+      try { recovery = localStorage.getItem(recoveryStorageKey(previousPath)); } catch (_) {}
+      entryPath = updatedPath;
+      currentFileName.textContent = updatedPath;
+      activeEditorFile.textContent = updatedPath;
+      editor.dispatch({ effects: languageCompartment.reconfigure(languageExtensionForPath(updatedPath)) });
+      try {
+        if (recovery !== null) localStorage.setItem(recoveryStorageKey(updatedPath), recovery);
+        localStorage.removeItem(recoveryStorageKey(previousPath));
+      } catch (_) {}
+      renderPreview();
+    }
+    await refreshFileList();
+    renderFileListFromCurrent();
+    filesFooter.textContent = "Folder berhasil diubah namanya.";
+  } catch (error) {
+    filesFooter.textContent = error.message || "Folder tidak dapat diubah namanya.";
+  }
+}
+
+async function deleteProjectFolder(path, files) {
+  const prefix = path + "/";
+  if (entryPath.startsWith(prefix)) {
+    filesFooter.textContent = "Buka file lain sebelum menghapus folder yang berisi file aktif.";
+    return;
+  }
+  const descendants = files.filter(item => item.path.startsWith(prefix));
+  const fileCount = descendants.filter(item => item.type !== "folder").length;
+  const folderCount = descendants.filter(item => item.type === "folder").length;
+  const detail = fileCount + " file dan " + folderCount + " subfolder";
+  if (!window.confirm("Hapus folder " + path + " beserta " + detail + "? Tindakan ini tidak dapat dibatalkan.")) return;
+  try {
+    const result = await nativeRequest("delete-folder", { path });
+    const deletedFiles = Array.isArray(result.deletedFiles) ? result.deletedFiles : [];
+    try {
+      for (const deletedPath of deletedFiles) {
+        localStorage.removeItem(recoveryStorageKey(deletedPath));
+      }
+    } catch (_) {}
+    await refreshFileList();
+    filesFooter.textContent = "Folder berhasil dihapus beserta " + deletedFiles.length + " file.";
+  } catch (error) {
+    filesFooter.textContent = error.message || "Folder tidak dapat dihapus.";
   }
 }
 
