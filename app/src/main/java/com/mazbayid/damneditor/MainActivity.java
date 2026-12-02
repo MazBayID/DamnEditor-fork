@@ -197,9 +197,19 @@ public final class MainActivity extends Activity {
         try {
             String path = Uri.decode(requestedPath);
             if (path.startsWith("/")) path = path.substring(1);
-            File file = resolveSafeFile(path);
-            if (!file.isFile() || file.length() > 2 * 1024 * 1024) return notFoundResponse();
-            String lower = file.getName().toLowerCase(java.util.Locale.ROOT);
+            String fileName = path.substring(path.lastIndexOf('/') + 1);
+            long fileLength;
+            if (sharedProjectStorage != null) {
+                DocumentFile document = sharedProjectStorage.resolve(path);
+                if (document == null || !document.isFile()) return notFoundResponse();
+                fileLength = document.length();
+            } else {
+                File file = resolveSafeFile(path);
+                if (!file.isFile()) return notFoundResponse();
+                fileLength = file.length();
+            }
+            if (fileLength > 2 * 1024 * 1024) return notFoundResponse();
+            String lower = fileName.toLowerCase(java.util.Locale.ROOT);
             String baseDirectory = path.contains("/") ? path.substring(0, path.lastIndexOf('/') + 1) : "";
             String baseUrl = "https://damneditor-preview.local/project/" + encodeProjectPath(baseDirectory);
             String resourceUrl = "https://damneditor-preview.local/project/" + encodeProjectPath(path);
@@ -237,17 +247,34 @@ public final class MainActivity extends Activity {
         try {
             String path = Uri.decode(requestedPath);
             if (path.startsWith("/")) path = path.substring(1);
-            File file = resolveSafeFile(path);
-            if (!file.isFile()) return notFoundResponse();
-            if (file.length() > 10 * 1024 * 1024) return notFoundResponse();
-            String mime = mimeTypeFor(file.getName());
+            String fileName = path.substring(path.lastIndexOf('/') + 1);
+            String mime = mimeTypeFor(fileName);
             InputStream stream;
-            if ("text/html".equals(mime)) {
-                String html = new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
-                html = injectPreviewDiagnostics(html);
-                stream = new ByteArrayInputStream(html.getBytes(StandardCharsets.UTF_8));
+            if (sharedProjectStorage != null) {
+                DocumentFile document = sharedProjectStorage.resolve(path);
+                if (document == null || !document.isFile() || document.length() > 10 * 1024 * 1024) return notFoundResponse();
+                InputStream source = getContentResolver().openInputStream(document.getUri());
+                if (source == null) return notFoundResponse();
+                if ("text/html".equals(mime)) {
+                    try (InputStream input = source; ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+                        byte[] buffer = new byte[8192]; int read;
+                        while ((read = input.read(buffer)) != -1) output.write(buffer, 0, read);
+                        String html = injectPreviewDiagnostics(output.toString("UTF-8"));
+                        stream = new ByteArrayInputStream(html.getBytes(StandardCharsets.UTF_8));
+                    }
+                } else {
+                    stream = source;
+                }
             } else {
-                stream = Files.newInputStream(file.toPath());
+                File file = resolveSafeFile(path);
+                if (!file.isFile() || file.length() > 10 * 1024 * 1024) return notFoundResponse();
+                if ("text/html".equals(mime)) {
+                    String html = new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
+                    html = injectPreviewDiagnostics(html);
+                    stream = new ByteArrayInputStream(html.getBytes(StandardCharsets.UTF_8));
+                } else {
+                    stream = Files.newInputStream(file.toPath());
+                }
             }
             java.util.Map<String, String> headers = new java.util.HashMap<>();
             headers.put("Cache-Control", "no-store, no-cache, must-revalidate");
