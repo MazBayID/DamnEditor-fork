@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { buildProjectTree, filterProjectTree, getProjectTreeIcon } from "../src/project-tree.mjs";
+import { buildProjectTree, filterProjectTree, getProjectTreeIcon, isActiveProjectFilePath } from "../src/project-tree.mjs";
 
 const tree = buildProjectTree([
   { path: "z-last.js", name: "z-last.js", type: "file", size: 12 },
@@ -38,3 +38,8 @@ assert.equal(getProjectTreeIcon({ name: "index.html", type: "file" }).type, "htm
 assert.equal(getProjectTreeIcon({ name: "main.css", type: "file" }).label, "#");
 assert.equal(getProjectTreeIcon({ name: "assets", type: "folder" }, true).type, "folder-open");
 console.log("Project file tree tests passed.");
+
+assert.equal(isActiveProjectFilePath("index.html", "index.html"), true);
+assert.equal(isActiveProjectFilePath("pages/index.html", "pages/index.html"), true);
+assert.equal(isActiveProjectFilePath("pages/index.html", "index.html"), false,
+  "Nested files with the same basename must not be marked active");

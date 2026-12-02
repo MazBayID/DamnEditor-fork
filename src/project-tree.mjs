@@ -109,3 +109,11 @@ export function filterProjectTree(nodes, query = "", showHidden = true) {
   };
   return (Array.isArray(nodes) ? nodes : []).map(visit).filter(Boolean);
 }
+
+
+export function isActiveProjectFilePath(filePath, activePath) {
+  const normalize = value => String(value || "")
+    .split("/").filter(Boolean).join("/");
+  const normalizedFilePath = normalize(filePath);
+  return normalizedFilePath.length > 0 && normalizedFilePath === normalize(activePath);
+}
