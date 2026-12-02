@@ -52,6 +52,10 @@ assert.ok(controller.includes("savedRevision === revision"), "Recovery must clea
 assert.ok(controllerTests.includes("testRevisionOrdering") && controllerTests.includes("testAutomaticRetry") && controllerTests.includes("testFlushWaitsForInFlightWrite"), "Save controller behavior tests must cover ordering and retry");
 assert.ok(packageJson.includes("save-controller-test.mjs"), "CI must execute save controller tests");
 assert.ok(css.includes(".files-panel") && css.includes(".project-file"), "Project file explorer must have responsive styling");
+assert.ok(editor.includes('buildProjectTree(files)') && editor.includes('project-folder-content') && editor.includes('aria-expanded'), "Project explorer must render nested, expandable folder groups");
+assert.ok(editor.includes('childContainer.dataset.rendered !== "true"') && editor.includes('expandedProjectFolders'), "Collapsed folder contents must be rendered lazily and preserve expanded state");
+assert.ok(editor.includes('project-file-icon file') && editor.includes('project-file-icon folder'), "Project tree must distinguish file and folder icons");
+assert.ok(packageJson.includes("project-tree-test.mjs"), "CI must execute project tree structure tests");
 assert.ok(activity.includes("WebViewCompat.addWebMessageListener"), "The native bridge must use the origin-restricted message API");
 assert.ok(activity.includes("webView.setWebChromeClient(new WebChromeClient()"), "Editor WebView must handle JavaScript dialogs");
 assert.ok(activity.includes("onJsConfirm(WebView view") && activity.includes("onJsPrompt(WebView view"), "Editor confirmation and prompt dialogs must return user responses to JavaScript");
@@ -118,7 +122,7 @@ assert.ok(safStorage.includes('selectedRoot.findFile("projects")') && safStorage
 assert.ok(safStorage.includes("saveFile(") && safStorage.includes(".de-saving-") && safStorage.includes("renameTo(name)"), "Shared storage saves must stage and replace files before reporting success");
 assert.ok(safStorage.includes("validatePath") && safStorage.includes("MAX_ENTRIES") && safStorage.includes("MAX_DEPTH"), "Shared storage paths and recursive operations must be bounded");
 assert.ok(activity.includes("sharedProjectStorage.resolveInProject(projectName, path)") && activity.includes("openInputStream(document.getUri())"), "Preview resources must be served from the selected shared project folder");
-assert.ok(editor.includes("const expandedProjectFolders = new Set()") && editor.includes("expandedProjectFolders.has(node.path)") && editor.includes("renderNode(child, depth + 1)"), "File explorer must render an expandable nested tree");
+assert.ok(editor.includes("const expandedProjectFolders = new Set()") && editor.includes("expandedProjectFolders.has(node.path)") && editor.includes("renderNode(child, depth + 1, fragment)"), "File explorer must render an expandable nested tree");
 assert.ok(editor.includes('nativeRequest("choose-project-folder")') && editor.includes('nativeRequest("storage-info")'), "Editor must connect the shared-folder picker and storage status");
 assert.ok(editor.includes('nativeRequest("list-projects")') && editor.includes('nativeRequest("create-project"') && editor.includes('nativeRequest("open-project"') && editor.includes('nativeRequest("rename-project"') && editor.includes('nativeRequest("delete-project"'), "Project manager must list, create, switch, rename, and delete projects");
 assert.ok(editor.includes("await saveController.flushNow()") && editor.includes("function loadProjectEntry") && editor.includes("recoveryStorageKey(path, projectName = currentProjectName)"), "Project switching must save first and isolate recovery drafts per project");

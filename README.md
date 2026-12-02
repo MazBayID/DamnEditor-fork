@@ -14,7 +14,7 @@ The first clean application milestone establishes:
 - A searchable Indonesian learning dictionary for HTML, CSS, JavaScript, and CSS colors.
 - Mobile coding shortcut toolbar for brackets, braces, quotes, punctuation, Find & Replace, Undo, Redo, and a manual autocomplete trigger. CodeMirror basic setup provides completion UI and keyboard support; HTML, CSS, and JavaScript language packages supply language-aware suggestions.
 - Preview viewport presets (Fit, Mobile, Tablet, Desktop) and manual refresh.
-- Project explorer renders an expandable GitHub-style nested tree. Folders can be expanded/collapsed; files and folders support create, rename, and delete with active-file save protection.
+- Project explorer uses an Acode-inspired nested file tree: folders are listed before files, folder contents render on first expansion, expanded folders stay open across refreshes, and indentation guides clarify nesting. Files and folders support create, rename, and delete with active-file save protection.
 - SAF-based project ZIP import/export and standalone HTML import through Android's system document picker. ZIP import validates archive paths and size/count limits; HTML import accepts .html/.htm files up to 2 MB. Both stage the new project before replacing the active project.
 - A CSS color reference with 148 named colors, HEX/RGB/RGBA/HSL/HSLA output, opacity control, preview, and copy actions. Color values are not inserted into the editor; the separate HTML/CSS/JavaScript dictionary retains its example-insertion action. 
 - An initial internal project file explorer: list existing project files, create root-level files, open HTML/CSS/JS documents, and keep recovery drafts per file. CodeMirror switches syntax mode by extension.
