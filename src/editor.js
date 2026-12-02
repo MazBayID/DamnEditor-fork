@@ -67,6 +67,7 @@ const projectNewButton = document.querySelector("#project-new-button");
 const projectRenameButton = document.querySelector("#project-rename-button");
 const projectDeleteButton = document.querySelector("#project-delete-button");
 let currentProjectName = "first-project";
+let currentPreviewScope = "00000000000000000000000000000000";
 const chooseProjectFolderButton = document.querySelector("#choose-project-folder-button");
 const currentFileName = document.querySelector("#current-file-name");
 const activeEditorFile = document.querySelector("#active-editor-file");
@@ -220,7 +221,7 @@ function projectPreviewOrigin() {
   const projectToken = Array.from(currentProjectName)
     .map(character => character.charCodeAt(0).toString(16).padStart(2, "0"))
     .join("");
-  return "https://p-" + projectToken + ".damneditor-preview.local";
+  return "https://p-" + currentPreviewScope + "-" + projectToken + ".damneditor-preview.local";
 }
 
 function projectPreviewUrl(path, version, mode = "project") {
@@ -438,6 +439,7 @@ async function refreshProjectList() {
     const result = await nativeRequest("list-projects");
     const projects = Array.isArray(result.projects) ? result.projects : [];
     if (result.projectName) currentProjectName = result.projectName;
+    if (result.previewScope) currentPreviewScope = result.previewScope;
     projectNameLabel.textContent = currentProjectName;
     projectSelect.replaceChildren();
     for (const project of projects) {
@@ -887,6 +889,7 @@ async function chooseProjectsFolder() {
     filesFooter.textContent = "Pilih folder DamnEditor (atau folder projects jika sudah ada). DamnEditor akan menyiapkan folder projects...";
     const selected = await nativeRequest("choose-project-folder");
     currentProjectName = selected.projectName || "first-project";
+    currentPreviewScope = selected.previewScope || currentPreviewScope;
     projectNameLabel.textContent = currentProjectName;
     const previousPath = entryPath;
     let nextPath = previousPath;
@@ -1028,6 +1031,7 @@ async function initializeEditor() {
   try {
     const storage = await nativeRequest("storage-info");
     currentProjectName = storage.projectName || "first-project";
+    currentPreviewScope = storage.previewScope || currentPreviewScope;
     storageLocation.textContent = storage.location || "Internal app storage";
     projectNameLabel.textContent = currentProjectName;
   } catch (_) {
