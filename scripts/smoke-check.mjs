@@ -17,7 +17,7 @@ const [html, css, editor, controller, controllerTests, activity, manifest, gradl
 
 const ids = html.split('id="').slice(1).map(part => part.split('"')[0]);
 assert.equal(ids.length, new Set(ids).size, "HTML IDs must be unique");
-for (const id of ["editor-host", "preview", "splitter", "save-state", "preview-error", "dictionary-toggle", "dictionary-panel", "dictionary-tabs", "dictionary-search", "dictionary-list", "dictionary-detail", "dictionary-color-picker", "dictionary-color-format", "dictionary-color-opacity", "console-toggle", "console-count", "preview-console", "console-output", "console-clear", "console-close", "files-toggle", "files-panel", "files-close", "new-file-form", "new-file-name", "new-folder-button", "import-project-button", "export-project-button", "files-list", "files-footer", "current-file-name", "code-tools", "code-undo", "code-redo", "code-find", "preview-refresh"]) {
+for (const id of ["editor-host", "preview", "splitter", "save-state", "preview-error", "dictionary-toggle", "dictionary-panel", "dictionary-tabs", "dictionary-search", "dictionary-list", "dictionary-detail", "dictionary-color-picker", "dictionary-color-format", "dictionary-color-opacity", "console-toggle", "console-count", "preview-console", "console-output", "console-clear", "console-close", "files-toggle", "files-panel", "files-close", "new-file-form", "new-file-name", "new-folder-button", "import-project-button", "import-html-button", "export-project-button", "files-list", "files-footer", "current-file-name", "code-tools", "code-undo", "code-redo", "code-find", "preview-refresh"]) {
   assert.ok(ids.includes(id), `Missing required element #${id}`);
 }
 assert.ok(html.includes('src="editor.bundle.js"'), "HTML must load the CodeMirror bundle");
@@ -76,6 +76,8 @@ assert.ok(editor.includes("damneditor-preview.local/") && editor.includes('? "pr
 assert.ok(html.includes('sandbox="allow-scripts allow-same-origin'), "Preview same-origin access must be limited to the separate preview host");
 assert.ok(activity.includes('Collections.singleton("https://appassets.androidplatform.net")'), "Native bridge must remain restricted to the editor app origin");
 assert.ok(activity.includes("Intent.ACTION_OPEN_DOCUMENT") && activity.includes("Intent.ACTION_CREATE_DOCUMENT"), "Project import/export must use the Android Storage Access Framework");
+assert.ok(activity.includes("REQUEST_IMPORT_HTML") && activity.includes("text/html") && activity.includes("importHtmlDocument") && activity.includes("MAX_HTML_IMPORT_BYTES"), "HTML import must use the Android document picker and enforce a 2 MB limit");
+assert.ok(editor.includes('nativeRequest("import-html")'), "Project explorer must expose standalone HTML import");
 assert.ok(activity.includes("validateArchivePath") && activity.includes("MAX_ARCHIVE_BYTES") && activity.includes("MAX_ARCHIVE_ENTRIES") && activity.includes("Arsip ZIP kosong atau tidak valid"), "Project ZIP import must validate paths, reject empty archives, and enforce archive limits");
 assert.ok(activity.includes("if (++count[0] > MAX_ARCHIVE_ENTRIES)"), "Project ZIP export must bound both files and folders");
 assert.ok(editor.includes("damneditor:recovery:") && editor.includes("localStorage.removeItem(key)"), "Import must clear recovery drafts from the replaced project");
