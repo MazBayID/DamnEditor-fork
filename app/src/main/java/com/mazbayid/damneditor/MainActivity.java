@@ -1131,6 +1131,14 @@ public final class MainActivity extends Activity {
     }
 
     private void deleteInternalProjectTree(File target, File root, int[] count, int depth) throws Exception {
+        List<File> entries = new ArrayList<>();
+        collectInternalProjectEntries(target, root, entries, count, depth);
+        for (File entry : entries) {
+            if (!entry.delete()) throw new IllegalStateException("Tidak dapat menghapus " + entry.getName());
+        }
+    }
+
+    private void collectInternalProjectEntries(File target, File root, List<File> entries, int[] count, int depth) throws Exception {
         if (depth > 8 || ++count[0] > 300) throw new IllegalArgumentException("Proyek melebihi batas penghapusan");
         if (Files.isSymbolicLink(target.toPath())) throw new SecurityException("Symbolic link tidak boleh dihapus melalui pengelola proyek");
         String canonicalRoot = root.getCanonicalPath() + File.separator;
@@ -1138,9 +1146,9 @@ public final class MainActivity extends Activity {
         if (target.isDirectory()) {
             File[] children = target.listFiles();
             if (children == null) throw new IllegalStateException("Isi folder proyek tidak dapat dibaca");
-            for (File child : children) deleteInternalProjectTree(child, root, count, depth + 1);
+            for (File child : children) collectInternalProjectEntries(child, root, entries, count, depth + 1);
         }
-        if (!target.delete()) throw new IllegalStateException("Tidak dapat menghapus " + target.getName());
+        entries.add(target);
     }
 
     private void finishSafRequest(boolean ok, JSONObject data, String error) {
