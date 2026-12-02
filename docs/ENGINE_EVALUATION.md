@@ -23,6 +23,14 @@ DamnEditor must edit ordinary HTML/CSS/JavaScript projects. The visual model and
 - A separate GrapesJS touch plugin exists, but its presence is not proof of reliable Android WebView behavior: https://github.com/GrapesJS/touch.
 - Puck describes itself as a React visual editor and documents a React-component configuration/data workflow; its core is MIT: https://puckeditor.com/docs/editor/overview and https://github.com/puckeditor/puck.
 
+## GrapesJS comparison spike
+
+A separate WebView page is available from Visual Lab. It bundles GrapesJS 0.23.9 locally, disables GrapesJS storage, and provides a small HTML/CSS import/export surface. The production editor entry point and native storage bridge are not connected. The core package is BSD-3-Clause; its required notice is included in Android assets. The separate legacy touch plugin is not bundled because Android WebView behavior has not been validated.
+
+The spike rejects script tags, embedded frames/objects, inline event handlers, and `javascript:` URLs before applying HTML. JavaScript import, execution, and synchronization are out of scope. Parser configuration also disables scripts and unsafe attributes. This reduces immediate risk but does not establish lossless round-trip behavior or a production-safe sanitizer.
+
+Manual Android, source-fidelity, and performance checks are specified in `GRAPESJS_SPIKE.md`. Physical-device tests and representative project round-trip tests remain mandatory.
+
 ## Implemented prototype scope
 
 An isolated visual-prototype.html page is bundled as an Android WebView asset and can be opened from the legacy editor using **Visual Lab**. It does not use the native storage bridge and does not modify real project files.
@@ -53,7 +61,7 @@ The first spike implements:
 
 1. Run the prototype on an actual Android WebView and verify tap targets, keyboard behavior, scrolling, and lifecycle behavior.
 2. Add touch drag/reorder and drag-handle resize experiments, or record why the interaction is unreliable.
-3. Build a separate GrapesJS spike using a pinned release and compare the same interaction checklist.
+3. Build a separate GrapesJS spike using a pinned release and compare the same interaction checklist. (Implemented as an isolated bundle; physical-device comparison remains open.)
 4. Test HTML/CSS import-export round trips with representative real-world pages, including unsupported syntax and external files.
 5. Measure APK asset/bundle growth, cold-start cost, interaction latency, and memory on a low/mid-range Android device.
 6. Review the exact core, plugin, and transitive dependency licenses before any engine is adopted.
