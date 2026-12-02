@@ -7,13 +7,13 @@ const [html, css, editor, controller, controllerTests, activity, manifest, gradl
   readFile("src/editor.js", "utf8"),
   readFile("src/save-controller.mjs", "utf8"),
   readFile("scripts/save-controller-test.mjs", "utf8"),
-  readFile("app/src/main/java/com/mazbayid/damneditor/MainActivity.java", "utf8"),
+  readFile("app/src/main/java/com/damn/editor/MainActivity.java", "utf8"),
   readFile("app/src/main/AndroidManifest.xml", "utf8"),
   readFile("app/build.gradle.kts", "utf8"),
   readFile("package.json", "utf8"),
   readFile("src/dictionary.js", "utf8"),
   readFile("src/dictionary-data.js", "utf8"),
-  readFile("app/src/main/java/com/mazbayid/damneditor/SafProjectStorage.java", "utf8")
+  readFile("app/src/main/java/com/damn/editor/SafProjectStorage.java", "utf8")
 ]);
 
 const ids = html.split('id="').slice(1).map(part => part.split('"')[0]);
@@ -113,7 +113,7 @@ assert.ok(editor.includes("await saveController.flushNow()") && editor.includes(
 assert.ok(editor.includes("suppressEditorChange") && editor.includes("renderPreview()"), "Opening a file must not mark it dirty and must refresh the preview");
 assert.ok(activity.includes("relativePath.length() > 240") && activity.includes("Symbolic links are not allowed"), "Project paths must be bounded and reject symlinks");
 assert.ok(manifest.includes('android:name=".MainActivity"'), "Manifest must point to the new native shell");
-assert.ok(gradle.includes('applicationId = "com.mazbayid.damneditor"'), "Existing application ID must be preserved");
+assert.ok(gradle.includes('applicationId = "com.damn.editor"'), "Existing application ID must be preserved");
 assert.ok(gradle.includes("app_logo.webp"), "Existing launcher icon asset must be retained");
 
 assert.ok(html.includes('id="choose-project-folder-button"') && html.includes('id="storage-location"'), "Project explorer must expose persistent shared-folder setup");
