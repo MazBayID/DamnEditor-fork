@@ -99,13 +99,9 @@ final class SafProjectStorage {
             if (existing.isFile()) return;
             throw new IllegalStateException("Nama index.html sudah digunakan oleh folder");
         }
-        DocumentFile entry = directory.createFile("text/html", "index.html");
-        if (entry == null) throw new IllegalStateException("Tidak dapat menyiapkan index.html");
         String starter = "<!doctype html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\">\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n  <title>My first page</title>\n</head>\n<body>\n  <h1>Hello, web.</h1>\n</body>\n</html>\n";
-        try (OutputStream output = resolver.openOutputStream(entry.getUri(), "wt")) {
-            if (output == null) throw new IllegalStateException("Penyedia penyimpanan tidak dapat menulis index.html");
-            output.write(starter.getBytes(StandardCharsets.UTF_8));
-        }
+        writeNewFile(directory, "text/html", "index.html", starter.getBytes(StandardCharsets.UTF_8),
+                "Tidak dapat menyiapkan index.html");
     }
 
     String getProjectsName() { return projectsDisplayPath; }
@@ -277,11 +273,31 @@ final class SafProjectStorage {
         String[] segments = validatePath(path);
         DocumentFile parent = ensureParent(segments);
         if (parent.findFile(segments[segments.length - 1]) != null) throw new IllegalArgumentException("Nama file sudah digunakan");
-        DocumentFile created = parent.createFile(mimeType(segments[segments.length - 1]), segments[segments.length - 1]);
-        if (created == null) throw new IllegalStateException("Tidak dapat membuat file");
-        try (OutputStream output = resolver.openOutputStream(created.getUri(), "wt")) {
-            if (output == null) throw new IllegalStateException("Penyedia penyimpanan tidak dapat menulis file");
-            output.write(bytes); output.flush();
+        writeNewFile(parent, mimeType(segments[segments.length - 1]),
+                segments[segments.length - 1], bytes, "Tidak dapat membuat file");
+    }
+
+    private DocumentFile writeNewFile(DocumentFile parent, String mimeType, String name,
+                                       byte[] bytes, String createError) throws Exception {
+        DocumentFile created = parent.createFile(mimeType, name);
+        if (created == null) throw new IllegalStateException(createError);
+        try {
+            try (OutputStream output = resolver.openOutputStream(created.getUri(), "wt")) {
+                if (output == null) throw new IllegalStateException("Penyedia penyimpanan tidak dapat menulis " + name);
+                output.write(bytes);
+                output.flush();
+            }
+            return created;
+        } catch (Exception error) {
+            try {
+                if (created.exists() && !created.delete() && created.exists()) {
+                    error.addSuppressed(new IllegalStateException(
+                            "File gagal tulis tidak dapat dibersihkan: " + name));
+                }
+            } catch (Exception cleanupError) {
+                error.addSuppressed(cleanupError);
+            }
+            throw error;
         }
     }
 
