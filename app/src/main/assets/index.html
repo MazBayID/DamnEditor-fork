@@ -59,7 +59,7 @@
   </main>
   <section class="files-panel" id="files-panel" role="dialog" aria-modal="false" aria-label="Project files" hidden>
     <div class="files-header">
-      <div><strong>Project Files</strong><span>My first project · internal storage</span></div>
+      <div><strong>Project Files</strong><span id="storage-location">Internal app storage · private fallback</span></div>
       <button id="files-close" class="files-close" type="button" aria-label="Tutup file explorer">×</button>
     </div>
     <form class="new-file-form" id="new-file-form">
@@ -67,7 +67,8 @@
       <button type="submit">New file</button>
       <button type="button" id="new-folder-button">New folder</button>
     </form>
-    <div class="project-transfer" role="group" aria-label="Project import and export">
+    <div class="project-transfer" role="group" aria-label="Project storage and transfer">
+      <button type="button" id="choose-project-folder-button">Choose projects folder</button>
       <button type="button" id="import-project-button">Import ZIP</button>
       <button type="button" id="import-html-button">Import HTML</button>
       <button type="button" id="export-project-button">Export ZIP</button>
