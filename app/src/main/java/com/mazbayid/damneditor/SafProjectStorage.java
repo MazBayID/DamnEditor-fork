@@ -30,7 +30,7 @@ final class SafProjectStorage {
     private final Context context;
     private final ContentResolver resolver;
     private final DocumentFile projectsDirectory;
-    private DocumentFile projectDirectory;
+    private volatile DocumentFile projectDirectory;
 
     static SafProjectStorage open(Context context, Uri treeUri, File seedDirectory) throws Exception {
         DocumentFile root = DocumentFile.fromTreeUri(context, treeUri);
@@ -418,7 +418,7 @@ final class SafProjectStorage {
         String[] parts = path.split("/", -1);
         if (parts.length > MAX_DEPTH) throw new SecurityException("Folder proyek terlalu dalam");
         for (String part : parts) {
-            if (part.isEmpty() || part.equals(".") || part.equals("..") || part.indexOf(':') >= 0 || part.indexOf(0) >= 0) {
+            if (part.isEmpty() || part.equals(".") || part.equals("..") || part.indexOf(':') >= 0 || part.indexOf(0) >= 0 || !part.matches("[A-Za-z0-9][A-Za-z0-9._ -]{0,79}")) {
                 throw new SecurityException("Path proyek tidak valid");
             }
         }
