@@ -200,6 +200,19 @@ final class SafProjectStorage {
         return cursor;
     }
 
+    DocumentFile resolveInProject(String requestedProjectName, String relativePath) throws Exception {
+        String name = validateProjectName(requestedProjectName);
+        DocumentFile project = projectsDirectory.findFile(name);
+        if (project == null || !project.isDirectory()) return null;
+        String[] segments = validatePath(relativePath);
+        DocumentFile cursor = project;
+        for (String segment : segments) {
+            cursor = cursor.findFile(segment);
+            if (cursor == null) return null;
+        }
+        return cursor;
+    }
+
     private DocumentFile ensureParent(String[] segments) throws Exception {
         DocumentFile cursor = projectDirectory;
         for (int i = 0; i < segments.length - 1; i++) {
