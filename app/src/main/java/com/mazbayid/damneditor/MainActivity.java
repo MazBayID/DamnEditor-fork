@@ -39,6 +39,8 @@ import java.nio.file.StandardCopyOption;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.util.Collections;
 import java.util.Arrays;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.Set;
@@ -391,6 +393,27 @@ public final class MainActivity extends Activity {
                     if (!file.delete()) throw new IllegalStateException("Cannot delete project file");
                     data.put("path", path);
                     ok = true;
+                } else if ("rename-folder".equals(action)) {
+                    String sourcePath = request.optString("path", "");
+                    String targetPath = request.optString("newPath", "");
+                    File source = resolveSafeFile(sourcePath);
+                    File target = resolveSafeFile(targetPath);
+                    if (!source.isDirectory()) throw new IllegalArgumentException("Only project folders can be renamed");
+                    if (!source.getParentFile().equals(target.getParentFile())) {
+                        throw new IllegalArgumentException("Folders can only be renamed in the same parent folder");
+                    }
+                    if (target.exists()) throw new IllegalArgumentException("A file or folder with that name already exists");
+                    Files.move(source.toPath(), target.toPath());
+                    data.put("path", targetPath);
+                    ok = true;
+                } else if ("delete-folder".equals(action)) {
+                    String path = request.optString("path", "");
+                    File folder = resolveSafeFile(path);
+                    if (!folder.isDirectory()) throw new IllegalArgumentException("Only project folders can be deleted");
+                    JSONArray deletedFiles = deleteProjectFolder(folder);
+                    data.put("path", path);
+                    data.put("deletedFiles", deletedFiles);
+                    ok = true;
                 } else if ("save-file".equals(action)) {
                     String path = request.optString("path", "");
                     String content = request.optString("content", "");
@@ -495,6 +518,49 @@ public final class MainActivity extends Activity {
                 item.put("modified", child.lastModified());
                 result.put(item);
             }
+        }
+    }
+
+    private JSONArray deleteProjectFolder(File folder) throws Exception {
+        List<File> entries = new ArrayList<>();
+        JSONArray deletedFiles = new JSONArray();
+        int[] count = new int[]{0};
+        collectFolderEntries(folder, entries, deletedFiles, count);
+        for (File entry : entries) {
+            if (!entry.delete()) throw new IllegalStateException("Cannot delete project entry: " + entry.getName());
+        }
+        if (!folder.delete()) throw new IllegalStateException("Cannot delete project folder");
+        return deletedFiles;
+    }
+
+    private void collectFolderEntries(File directory, List<File> entries,
+                                      JSONArray deletedFiles, int[] count) throws Exception {
+        String root = projectDirectory.getCanonicalPath() + File.separator;
+        File canonicalDirectory = directory.getCanonicalFile();
+        if (!canonicalDirectory.getPath().startsWith(root)) {
+            throw new SecurityException("Folder escapes project");
+        }
+        File[] children = directory.listFiles();
+        if (children == null) throw new IllegalStateException("Cannot inspect project folder");
+        Arrays.sort(children, Comparator.comparing(File::getName, String.CASE_INSENSITIVE_ORDER));
+        for (File child : children) {
+            if (++count[0] > 300) throw new IllegalArgumentException("Folder contains more than 300 entries");
+            if (Files.isSymbolicLink(child.toPath())) {
+                throw new SecurityException("Folder contains a symbolic link; deletion was stopped");
+            }
+            File canonicalChild = child.getCanonicalFile();
+            if (!canonicalChild.getPath().startsWith(root)) {
+                throw new SecurityException("Folder entry escapes project");
+            }
+            if (child.isDirectory()) {
+                collectFolderEntries(child, entries, deletedFiles, count);
+            } else if (child.isFile()) {
+                String relative = canonicalChild.getPath().substring(root.length());
+                deletedFiles.put(relative);
+            } else {
+                throw new SecurityException("Unsupported project entry");
+            }
+            entries.add(child);
         }
     }
 
