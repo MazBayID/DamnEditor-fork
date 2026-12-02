@@ -35,9 +35,15 @@ final class SafProjectStorage {
     private volatile DocumentFile projectDirectory;
 
     static SafProjectStorage open(Context context, Uri treeUri, File seedDirectory) throws Exception {
-        DocumentFile root = DocumentFile.fromTreeUri(context, treeUri);
-        if (root == null || !root.isDirectory() || !root.canRead() || !root.canWrite()) {
+        DocumentFile selectedRoot = DocumentFile.fromTreeUri(context, treeUri);
+        if (selectedRoot == null || !selectedRoot.isDirectory() || !selectedRoot.canRead() || !selectedRoot.canWrite()) {
             throw new IllegalStateException("Folder proyek tidak dapat diakses. Pilih folder lain.");
+        }
+        DocumentFile root = selectedRoot;
+        if (!"projects".equalsIgnoreCase(selectedRoot.getName())) {
+            root = selectedRoot.findFile("projects");
+            if (root == null) root = selectedRoot.createDirectory("projects");
+            if (root == null || !root.isDirectory()) throw new IllegalStateException("Tidak dapat membuat folder projects.");
         }
         DocumentFile project = root.findFile("first-project");
         boolean created = false;
