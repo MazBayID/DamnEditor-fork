@@ -10,7 +10,7 @@ export function buildProjectTree(files) {
     });
 
   for (const file of ordered) {
-    const path = file.path.replace(/^\\/+|\\/+$/g, "");
+    const path = file.path.replace(/^\/+|\/+$/g, "");
     if (!path) continue;
     const parts = path.split("/");
     let parent = root;
