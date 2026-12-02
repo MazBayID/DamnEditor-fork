@@ -263,6 +263,37 @@ public final class MainActivity extends Activity {
                     writeAtomically(file, content);
                     data.put("path", path);
                     ok = true;
+                } else if ("create-folder".equals(action)) {
+                    String path = request.optString("path", "");
+                    File folder = resolveSafeFile(path);
+                    if (folder.exists()) throw new IllegalArgumentException("A file or folder with that name already exists");
+                    File parent = folder.getParentFile();
+                    if (parent == null || (!parent.exists() && !parent.mkdirs())) {
+                        throw new IllegalStateException("Cannot create parent folder");
+                    }
+                    if (!folder.mkdir()) throw new IllegalStateException("Cannot create project folder");
+                    data.put("path", path);
+                    ok = true;
+                } else if ("rename-file".equals(action)) {
+                    String sourcePath = request.optString("path", "");
+                    String targetPath = request.optString("newPath", "");
+                    File source = resolveSafeFile(sourcePath);
+                    File target = resolveSafeFile(targetPath);
+                    if (!source.isFile()) throw new IllegalArgumentException("Only project files can be renamed");
+                    if (!source.getParentFile().equals(target.getParentFile())) {
+                        throw new IllegalArgumentException("Files can only be renamed in the same folder");
+                    }
+                    if (target.exists()) throw new IllegalArgumentException("A file with that name already exists");
+                    Files.move(source.toPath(), target.toPath());
+                    data.put("path", targetPath);
+                    ok = true;
+                } else if ("delete-file".equals(action)) {
+                    String path = request.optString("path", "");
+                    File file = resolveSafeFile(path);
+                    if (!file.isFile()) throw new IllegalArgumentException("Only project files can be deleted");
+                    if (!file.delete()) throw new IllegalStateException("Cannot delete project file");
+                    data.put("path", path);
+                    ok = true;
                 } else if ("save-file".equals(action)) {
                     String path = request.optString("path", "");
                     String content = request.optString("content", "");
