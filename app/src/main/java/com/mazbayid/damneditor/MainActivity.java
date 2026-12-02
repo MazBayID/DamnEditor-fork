@@ -383,6 +383,12 @@ public final class MainActivity extends Activity {
             File canonicalChild = child.getCanonicalFile();
             if (!canonicalChild.getPath().startsWith(root)) continue;
             if (child.isDirectory()) {
+                JSONObject folder = new JSONObject();
+                folder.put("path", childPath);
+                folder.put("name", child.getName());
+                folder.put("type", "folder");
+                folder.put("size", 0);
+                result.put(folder);
                 collectProjectFiles(child, childPath, result, visitedDirectories, depth + 1);
             } else if (child.isFile()) {
                 JSONObject item = new JSONObject();
