@@ -306,9 +306,10 @@ final class SafProjectStorage {
         boolean installed = false;
         try {
             long total = 0L; int count = 0;
-            try (InputStream raw = resolver.openInputStream(archiveUri);
-                 ZipInputStream zip = new ZipInputStream(new java.io.BufferedInputStream(raw))) {
-                if (raw == null) throw new IllegalArgumentException("Arsip tidak dapat dibaca");
+            InputStream raw = resolver.openInputStream(archiveUri);
+            if (raw == null) throw new IllegalArgumentException("Arsip tidak dapat dibaca");
+            try (InputStream source = raw;
+                 ZipInputStream zip = new ZipInputStream(new java.io.BufferedInputStream(source))) {
                 ZipEntry entry; byte[] buffer = new byte[8192];
                 while ((entry = zip.getNextEntry()) != null) {
                     if (++count > MAX_ENTRIES) throw new IllegalArgumentException("Arsip memiliki lebih dari 300 entri");
