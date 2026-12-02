@@ -513,6 +513,7 @@ function loadProjectEntry(projectName, content, savedContent, projectToken) {
 async function switchProject(name) {
   if (!name || name === currentProjectName) return;
   const previousProject = currentProjectName;
+  const previousToken = currentProjectToken;
   let nativeSwitched = false;
   projectSelect.disabled = true;
   try {
@@ -533,10 +534,16 @@ async function switchProject(name) {
     filesFooter.textContent = "Proyek aktif: " + currentProjectName;
   } catch (error) {
     if (nativeSwitched) {
-      try { await nativeRequest("open-project", { name: previousProject }); } catch (_) {}
+      try {
+        const restored = await nativeRequest("open-project", { name: previousProject });
+        currentProjectToken = restored.projectToken || previousToken;
+      } catch (_) {
+        currentProjectToken = previousToken;
+      }
     }
     filesFooter.textContent = error.message || "Proyek tidak dapat dibuka.";
     currentProjectName = previousProject;
+    currentProjectToken = previousToken;
     projectNameLabel.textContent = previousProject;
     projectSelect.value = previousProject;
   } finally {
@@ -545,6 +552,9 @@ async function switchProject(name) {
 }
 
 async function createProject() {
+  const previousProject = currentProjectName;
+  const previousToken = currentProjectToken;
+  let createdNative = false;
   const name = window.prompt("Nama proyek baru:");
   if (name === null) return;
   const safeName = String(name).trim();
@@ -558,6 +568,7 @@ async function createProject() {
     const snapshot = saveController.getSnapshot();
     if (snapshot.savedRevision !== snapshot.revision) throw new Error("Perubahan terakhir belum tersimpan; proyek baru tidak dibuat.");
     const created = await nativeRequest("create-project", { name: safeName });
+    createdNative = true;
     const projectName = created.projectName || safeName;
     currentProjectToken = created.projectToken || currentProjectToken;
     const result = await nativeRequest("read-file", { path: "index.html" });
@@ -566,6 +577,13 @@ async function createProject() {
     await refreshFileList();
     filesFooter.textContent = "Proyek " + projectName + " berhasil dibuat.";
   } catch (error) {
+    if (createdNative) {
+      try { await nativeRequest("open-project", { name: previousProject }); } catch (_) {}
+      currentProjectName = previousProject;
+      currentProjectToken = previousToken;
+      projectNameLabel.textContent = previousProject;
+      await refreshProjectList();
+    }
     filesFooter.textContent = error.message || "Proyek tidak dapat dibuat.";
   } finally {
     projectNewButton.disabled = false;
@@ -615,6 +633,8 @@ async function deleteActiveProject() {
     return;
   }
   if (!window.confirm("Hapus proyek " + deletingName + "? Proyek lain (" + replacement.name + ") akan dibuka terlebih dahulu. Tindakan ini tidak dapat dibatalkan.")) return;
+  const previousToken = currentProjectToken;
+  let replacementLoaded = false;
   projectDeleteButton.disabled = true;
   try {
     await saveController.flushNow();
@@ -628,11 +648,23 @@ async function deleteActiveProject() {
     let draft = null;
     try { draft = localStorage.getItem(recoveryStorageKey("index.html", replacement.name)); } catch (_) {}
     loadProjectEntry(replacement.name, draft !== null ? draft : savedContent, savedContent, openedProject.projectToken);
+    replacementLoaded = true;
     await nativeRequest("delete-project", { name: deletingName });
     clearRecoveryDrafts(deletingName);
     await refreshFileList();
     filesFooter.textContent = "Proyek " + deletingName + " berhasil dihapus.";
   } catch (error) {
+    if (!replacementLoaded) {
+      try {
+        const restored = await nativeRequest("open-project", { name: deletingName });
+        currentProjectToken = restored.projectToken || previousToken;
+      } catch (_) {
+        currentProjectToken = previousToken;
+      }
+      currentProjectName = deletingName;
+      projectNameLabel.textContent = deletingName;
+      projectSelect.value = deletingName;
+    }
     filesFooter.textContent = error.message || "Proyek tidak dapat dihapus.";
     await refreshProjectList();
   } finally {
