@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { buildProjectTree } from "../src/project-tree.mjs";
+import { buildProjectTree, filterProjectTree, getProjectTreeIcon } from "../src/project-tree.mjs";
 
 const tree = buildProjectTree([
   { path: "z-last.js", name: "z-last.js", type: "file", size: 12 },
@@ -8,10 +8,12 @@ const tree = buildProjectTree([
   { path: "assets", name: "assets", type: "folder" },
   { path: "styles", name: "styles", type: "folder" },
   { path: "styles/main.css", name: "main.css", type: "file", size: 50 },
-  { path: "assets/icons", name: "icons", type: "folder" }
+  { path: "assets/icons", name: "icons", type: "folder" },
+  { path: ".gitignore", name: ".gitignore", type: "file" },
+  { path: "assets/.cache/hidden.json", name: "hidden.json", type: "file" }
 ]);
 
-assert.deepEqual(tree.map(node => node.name), ["assets", "styles", "index.html", "z-last.js"]);
+assert.deepEqual(tree.map(node => node.name), ["assets", "styles", ".gitignore", "index.html", "z-last.js"]);
 assert.equal(tree[0].children[0].name, "icons");
 assert.equal(tree[0].children[0].children[0].name, "logo.svg");
 assert.equal(tree[1].children[0].name, "main.css");
@@ -25,4 +27,10 @@ assert.equal(orphanTree[0].children[0].name, "nested");
 assert.equal(orphanTree[0].children[0].children[0].name, "file.txt");
 
 assert.deepEqual(buildProjectTree([]), []);
+assert.deepEqual(filterProjectTree(tree, "logo").map(node => node.name), ["assets"]);
+assert.equal(filterProjectTree(tree, "logo")[0].children[0].children[0].name, "logo.svg");
+assert.equal(filterProjectTree(tree, "", false).some(node => node.name.startsWith(".")), false);
+assert.equal(getProjectTreeIcon({ name: "index.html", type: "file" }).type, "html");
+assert.equal(getProjectTreeIcon({ name: "main.css", type: "file" }).label, "#");
+assert.equal(getProjectTreeIcon({ name: "assets", type: "folder" }, true).type, "folder-open");
 console.log("Project file tree tests passed.");
