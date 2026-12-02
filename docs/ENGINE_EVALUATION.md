@@ -58,4 +58,27 @@ The first spike implements:
 5. Measure APK asset/bundle growth, cold-start cost, interaction latency, and memory on a low/mid-range Android device.
 6. Review the exact core, plugin, and transitive dependency licenses before any engine is adopted.
 
-**Current recommendation:** continue evaluating GrapesJS as the leading framework candidate while retaining a custom source-preservation layer as a non-negotiable boundary. Do not add GrapesJS to the production dependency graph until the Android and round-trip gates pass.
+## Additional ready-made project candidates
+
+### VvvebJs
+
+- Upstream repository: https://github.com/givanz/VvvebJs
+- Declared license: Apache-2.0.
+- Provides a vanilla-JavaScript drag-and-drop page builder with reusable blocks/components, hierarchy navigation, page/file management, code-editor integration, and HTML/ZIP export.
+- Its relatively self-contained browser implementation makes it a strong candidate for an isolated Android WebView comparison.
+- Risks: touch interaction quality, iframe behavior, source normalization, external asset handling, dependency/submodule inventory, and compatibility with DamnEditor's project storage.
+- It is not yet integrated or approved for production.
+
+### Amagon HTML Editor
+
+- Upstream repository: https://github.com/Shin-Aska/amagon-html-editor
+- Declared license: GPL-3.0.
+- Its visual/source workflow, multi-page project model, reusable blocks, and export behavior are useful references.
+- Treat it as a workflow reference only until DamnEditor explicitly decides whether GPL-3.0 code reuse and the associated distribution obligations are acceptable.
+- It is desktop-focused and is not evidence of Android WebView compatibility.
+
+## Updated comparison direction
+
+GrapesJS and VvvebJs are now the two primary candidates for a direct, isolated Android WebView comparison. They must use the same representative HTML/CSS/JS fixtures and the same touch, performance, security, and round-trip tests. Do not combine their visual canvases or select an engine based only on feature count.
+
+**Current recommendation:** retain the existing GrapesJS spike and add a VvvebJs spike. Keep CodeMirror and the Android host as the working baseline. Select one visual engine only after comparative evidence is recorded and the source-preservation gate passes.
