@@ -63,6 +63,7 @@ final class SafProjectStorage {
                 throw error;
             }
         }
+        storage.ensureEntryFile();
         return storage;
     }
 
@@ -71,6 +72,18 @@ final class SafProjectStorage {
         this.resolver = context.getContentResolver();
         this.projectsDirectory = projectsDirectory;
         this.projectDirectory = projectDirectory;
+    }
+
+
+    private void ensureEntryFile() throws Exception {
+        if (projectDirectory.findFile("index.html") != null) return;
+        DocumentFile entry = projectDirectory.createFile("text/html", "index.html");
+        if (entry == null) throw new IllegalStateException("Tidak dapat menyiapkan index.html");
+        String starter = "<!doctype html>\\n<html lang=\\"en\\">\\n<head>\\n  <meta charset=\\"utf-8\\">\\n  <meta name=\\"viewport\\" content=\\"width=device-width, initial-scale=1\\">\\n  <title>My first page</title>\\n</head>\\n<body>\\n  <h1>Hello, web.</h1>\\n</body>\\n</html>\\n";
+        try (OutputStream output = resolver.openOutputStream(entry.getUri(), "wt")) {
+            if (output == null) throw new IllegalStateException("Penyedia penyimpanan tidak dapat menulis index.html");
+            output.write(starter.getBytes(StandardCharsets.UTF_8));
+        }
     }
 
     String getProjectsName() { return projectsDirectory.getName() == null ? "projects" : projectsDirectory.getName(); }
