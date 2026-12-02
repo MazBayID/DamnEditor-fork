@@ -27,6 +27,7 @@ import java.util.UUID;
 
 final class SafProjectStorage {
     private static final int MAX_ENTRIES = 300;
+    private static final int MAX_PROJECTS = 100;
     private static final int MAX_DEPTH = 8;
     private static final int MAX_EDITOR_BYTES = 2 * 1024 * 1024;
     private final Context context;
@@ -67,7 +68,7 @@ final class SafProjectStorage {
         String selectedName = selectedRoot.getName() == null ? "DamnEditor" : selectedRoot.getName();
         String displayPath = "projects".equalsIgnoreCase(selectedName) ? "projects" : selectedName + "/projects";
         SafProjectStorage storage = new SafProjectStorage(context, root, project, displayPath);
-        if ((created || project.listFiles().length == 0) && seedDirectory != null && seedDirectory.isDirectory()) {
+        if ((created || ("first-project".equals(projectName) && project.listFiles().length == 0)) && seedDirectory != null && seedDirectory.isDirectory()) {
             try {
                 storage.copySeedDirectory(seedDirectory, project, 0, new int[]{0}, new long[]{0L});
             } catch (Exception error) {
@@ -137,6 +138,7 @@ final class SafProjectStorage {
 
     String createProject(String requestedName) throws Exception {
         String name = validateProjectName(requestedName);
+        if (listProjects().length() >= MAX_PROJECTS) throw new IllegalStateException("Maksimal 100 proyek dapat dikelola");
         if (projectsDirectory.findFile(name) != null) throw new IllegalArgumentException("Nama proyek sudah digunakan");
         DocumentFile project = projectsDirectory.createDirectory(name);
         if (project == null) throw new IllegalStateException("Tidak dapat membuat proyek");
