@@ -444,6 +444,10 @@ async function refreshProjectList() {
     projectRenameButton.disabled = projects.length === 0;
     projectDeleteButton.disabled = projects.length <= 1;
     projectNewButton.disabled = projects.length >= 100;
+    try {
+      const storage = await nativeRequest("storage-info");
+      if (storage.location) storageLocation.textContent = storage.location;
+    } catch (_) {}
   } catch (error) {
     projectSelect.disabled = true;
     projectRenameButton.disabled = true;
