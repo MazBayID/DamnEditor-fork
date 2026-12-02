@@ -696,7 +696,9 @@ public final class MainActivity extends Activity {
                 Files.move(temporary.toPath(), file.toPath(),
                         StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
             } catch (AtomicMoveNotSupportedException unsupported) {
-                Files.move(temporary.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                throw new IllegalStateException(
+                        "Penyimpanan aman tidak didukung oleh lokasi ini. File lama dipertahankan dan perubahan belum disimpan.",
+                        unsupported);
             }
         } catch (Exception error) {
             failure = error;
