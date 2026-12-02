@@ -14,6 +14,7 @@ The first clean application milestone establishes:
 - A searchable Indonesian learning dictionary for HTML, CSS, JavaScript, and CSS colors.
 - Mobile coding shortcut toolbar for brackets, braces, quotes, punctuation, Find, Undo, and Redo.
 - Preview viewport presets (Fit, Mobile, Tablet, Desktop) and manual refresh.
+- Project explorer supports nested file/folder creation, file rename, and file deletion with save-before-rename protection.
 - A CSS color reference with 148 named colors, HEX/RGB/RGBA/HSL/HSLA output, opacity control, preview, and copy actions. Color values are not inserted into the editor; the separate HTML/CSS/JavaScript dictionary retains its example-insertion action. 
 - An initial internal project file explorer: list existing project files, create root-level files, open HTML/CSS/JS documents, and keep recovery drafts per file. CodeMirror switches syntax mode by extension.
 - Project-aware HTML preview: relative CSS, JavaScript, images, and other project resources are served from an isolated preview origin; standalone CSS/JS files have a basic demonstration preview.
