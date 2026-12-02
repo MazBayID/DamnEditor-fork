@@ -6,7 +6,7 @@ Last reviewed: 2026-12-03
 
 This document records upstream references, reuse permissions, attribution requirements, and checks required before distributing DamnEditor source code or APKs. It is a compliance record, not legal advice.
 
-DamnEditor is being rebuilt as an Android-first visual web-page editor. The current repository includes a legacy code-editor/live-preview implementation. The future visual engine has not yet been selected.
+DamnEditor is being rebuilt as an Android-first visual web-page editor by selectively integrating proven open-source components. The current repository includes a legacy code-editor/live-preview implementation. The future visual engine has not yet been selected. See `docs/OPEN_SOURCE_INTEGRATION_STRATEGY.md` for the current reuse plan.
 
 ## Acode — application workflow reference
 
@@ -52,6 +52,24 @@ Before adoption:
 5. Confirm compatibility with DamnEditor's distribution model.
 6. Add required notices to the repository and APK-accessible open-source notices.
 7. Document any local modifications.
+
+## VvvebJs — visual engine candidate, not selected
+
+- Project: VvvebJs
+- Repository: https://github.com/givanz/VvvebJs
+- License declared by upstream: Apache-2.0
+
+VvvebJs is a candidate for an isolated Android WebView comparison because it provides a vanilla-JavaScript visual page builder with reusable components, hierarchy navigation, and HTML/ZIP export. It is not yet approved or selected for integration.
+
+Before adoption, pin the exact release or commit, retain the Apache-2.0 license and applicable notices, audit submodules and all dependencies/assets, and test Android touch behavior and source round-trip fidelity. Do not assume all optional plugins, themes, fonts, or assets share the core repository license.
+
+## Amagon HTML Editor — workflow reference; source reuse not approved
+
+- Project: Amagon HTML Editor
+- Repository: https://github.com/Shin-Aska/amagon-html-editor
+- License declared by upstream: GPL-3.0
+
+Amagon is a useful reference for visual/source synchronization and project workflow. Its source code must not be copied or adapted into DamnEditor unless the project explicitly accepts and satisfies the applicable GPL-3.0 obligations or obtains a separate compatible license. For the initial evaluation, use it as a behavioral reference only.
 
 ## Existing dependencies
 
