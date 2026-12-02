@@ -1,6 +1,7 @@
 import { basicSetup } from "codemirror";
 import { undo, redo } from "@codemirror/commands";
 import { openSearchPanel } from "@codemirror/search";
+import { startCompletion } from "@codemirror/autocomplete";
 import { Compartment, EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { html } from "@codemirror/lang-html";
@@ -93,6 +94,7 @@ codeTools.addEventListener("click", event => {
 document.querySelector("#code-undo").addEventListener("click", () => { if (editor) undo(editor); editor?.focus(); });
 document.querySelector("#code-redo").addEventListener("click", () => { if (editor) redo(editor); editor?.focus(); });
 document.querySelector("#code-find").addEventListener("click", () => { if (editor) openSearchPanel(editor); editor?.focus(); });
+document.querySelector("#code-complete").addEventListener("click", () => { if (editor) startCompletion(editor); editor?.focus(); });
 const languageCompartment = new Compartment();
 
 window.DamnEditorNative.addEventListener("message", event => {
