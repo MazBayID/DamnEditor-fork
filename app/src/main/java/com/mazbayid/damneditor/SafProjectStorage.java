@@ -76,7 +76,11 @@ final class SafProjectStorage {
 
 
     private void ensureEntryFile() throws Exception {
-        if (projectDirectory.findFile("index.html") != null) return;
+        DocumentFile existing = projectDirectory.findFile("index.html");
+        if (existing != null) {
+            if (existing.isFile()) return;
+            throw new IllegalStateException("Nama index.html sudah digunakan oleh folder");
+        }
         DocumentFile entry = projectDirectory.createFile("text/html", "index.html");
         if (entry == null) throw new IllegalStateException("Tidak dapat menyiapkan index.html");
         String starter = "<!doctype html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\">\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n  <title>My first page</title>\n</head>\n<body>\n  <h1>Hello, web.</h1>\n</body>\n</html>\n";
@@ -315,7 +319,7 @@ final class SafProjectStorage {
         Arrays.sort(children, Comparator.comparing(f -> f.getName() == null ? "" : f.getName(), String.CASE_INSENSITIVE_ORDER));
         for (DocumentFile child : children) {
             String name = child.getName();
-            if (name == null || name.startsWith(".de-")) continue;
+            if (name == null || name.startsWith(".de-") || name.endsWith(".saving")) continue;
             if (++count[0] > MAX_ENTRIES) throw new IllegalArgumentException("Proyek memiliki lebih dari 300 entri");
             String path = relative.isEmpty() ? name : relative + "/" + name;
             validatePath(path);
