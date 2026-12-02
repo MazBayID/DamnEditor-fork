@@ -32,6 +32,7 @@ final class SafProjectStorage {
     private final Context context;
     private final ContentResolver resolver;
     private final DocumentFile projectsDirectory;
+    private final String projectsDisplayPath;
     private volatile DocumentFile projectDirectory;
 
     static SafProjectStorage open(Context context, Uri treeUri, File seedDirectory) throws Exception {
@@ -54,7 +55,9 @@ final class SafProjectStorage {
         if (project == null || !project.isDirectory()) {
             throw new IllegalStateException("Tidak dapat membuat folder first-project.");
         }
-        SafProjectStorage storage = new SafProjectStorage(context, root, project);
+        String selectedName = selectedRoot.getName() == null ? "DamnEditor" : selectedRoot.getName();
+        String displayPath = "projects".equalsIgnoreCase(selectedName) ? "projects" : selectedName + "/projects";
+        SafProjectStorage storage = new SafProjectStorage(context, root, project, displayPath);
         if ((created || project.listFiles().length == 0) && seedDirectory != null && seedDirectory.isDirectory()) {
             try {
                 storage.copySeedDirectory(seedDirectory, project, 0, new int[]{0}, new long[]{0L});
