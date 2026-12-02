@@ -24,7 +24,7 @@ assert.match(css, /@media \(max-width: 680px\)/);
 assert.match(pkg.devDependencies.grapesjs, /^0\.23\.9$/);
 assert.match(pkg.scripts.build, /grapesjs-spike\.js/);
 assert.match(html, /block-library/);
-assert.match(html, /third-party-notices\\.txt/);
+assert.match(html, /third-party-notices\.txt/);
 assert.ok(js.includes('/<\\s*(?:script|iframe|object|embed)\\b/i'));
 assert.ok(js.includes('/\\son[a-z]+\\s*=/i'));
 assert.ok(js.includes('javascript:'));
