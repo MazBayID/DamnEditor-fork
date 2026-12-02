@@ -52,6 +52,9 @@ assert.ok(controllerTests.includes("testRevisionOrdering") && controllerTests.in
 assert.ok(packageJson.includes("save-controller-test.mjs"), "CI must execute save controller tests");
 assert.ok(css.includes(".files-panel") && css.includes(".project-file"), "Project file explorer must have responsive styling");
 assert.ok(activity.includes("WebViewCompat.addWebMessageListener"), "The native bridge must use the origin-restricted message API");
+assert.ok(activity.includes("webView.setWebChromeClient(new WebChromeClient()"), "Editor WebView must handle JavaScript dialogs");
+assert.ok(activity.includes("onJsConfirm(WebView view") && activity.includes("onJsPrompt(WebView view"), "Editor confirmation and prompt dialogs must return user responses to JavaScript");
+assert.ok(activity.includes("isEditorDialogOrigin(url)") && activity.includes('"appassets.androidplatform.net".equalsIgnoreCase(uri.getHost())'), "JavaScript dialogs must be restricted to the trusted editor origin");
 assert.ok(activity.includes("if (!isMainFrame) return;"), "The native bridge must reject iframe messages");
 assert.ok(activity.includes("shouldOverrideUrlLoading") && activity.includes('"appassets.androidplatform.net".equals(request.getUrl().getHost())'), "Preview subframes must not navigate to the privileged editor origin");
 assert.ok(!activity.includes("addJavascriptInterface"), "The privileged bridge must not be exposed to user preview frames");
