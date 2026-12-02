@@ -62,6 +62,14 @@
       <div><strong>Project Files</strong><span id="storage-location">Internal app storage · private fallback</span></div>
       <button id="files-close" class="files-close" type="button" aria-label="Tutup file explorer">×</button>
     </div>
+    <div class="project-manager" aria-label="Project manager">
+      <label class="project-manager-select" for="project-select"><span>Project</span><select id="project-select" aria-label="Active project"></select></label>
+      <div class="project-manager-actions">
+        <button type="button" id="project-new-button">New</button>
+        <button type="button" id="project-rename-button">Rename</button>
+        <button type="button" id="project-delete-button">Delete</button>
+      </div>
+    </div>
     <form class="new-file-form" id="new-file-form">
       <input id="new-file-name" type="text" maxlength="240" placeholder="Nama file, contoh: style.css atau assets/style.css" autocomplete="off" aria-label="Nama file baru" required>
       <button type="submit">New file</button>
