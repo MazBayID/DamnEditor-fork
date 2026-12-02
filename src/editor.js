@@ -216,13 +216,16 @@ const saveController = createSaveController({
 
 let previewRenderToken = 0;
 
-function projectPreviewUrl(path, version, mode = "project") {
-  const encoded = path.split("/").map(encodeURIComponent).join("/");
+function projectPreviewOrigin() {
   const projectToken = Array.from(currentProjectName)
     .map(character => character.charCodeAt(0).toString(16).padStart(2, "0"))
     .join("");
-  const origin = "https://p-" + projectToken + ".damneditor-preview.local";
-  return origin + "/" + mode + "/" + encoded + "?v=" + version;
+  return "https://p-" + projectToken + ".damneditor-preview.local";
+}
+
+function projectPreviewUrl(path, version, mode = "project") {
+  const encoded = path.split("/").map(encodeURIComponent).join("/");
+  return projectPreviewOrigin() + "/" + mode + "/" + encoded + "?v=" + version;
 }
 
 async function renderPreview() {
@@ -301,7 +304,7 @@ document.querySelector("#console-clear").addEventListener("click", clearConsole)
 clearConsole();
 
 window.addEventListener("message", event => {
-  if (event.source !== preview.contentWindow || event.origin !== "https://damneditor-preview.local" || !event.data || typeof event.data !== "object") return;
+  if (event.source !== preview.contentWindow || event.origin !== projectPreviewOrigin() || !event.data || typeof event.data !== "object") return;
   if (event.data.type === "damneditor-console") {
     if (!["log", "info", "warn", "error"].includes(event.data.level)) return;
     addConsoleEntry(event.data.level, event.data.message, event.data.timestamp);
