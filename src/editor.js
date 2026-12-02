@@ -654,7 +654,7 @@ async function chooseProjectsFolder() {
     currentFileName.textContent = nextPath;
     activeEditorFile.textContent = nextPath;
     activeLanguage.textContent = nextPath.toLowerCase().endsWith(".css") ? "CSS"
-      : /\\.(js|mjs)$/i.test(nextPath) ? "JavaScript" : "HTML";
+      : /\.(js|mjs)$/i.test(nextPath) ? "JavaScript" : "HTML";
     suppressEditorChange = true;
     editor.dispatch({
       changes: { from: 0, to: editor.state.doc.length, insert: opened.content || "" },
