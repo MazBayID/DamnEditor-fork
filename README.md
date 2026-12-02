@@ -26,6 +26,7 @@ The rebuild's product and engineering decisions are maintained in `docs/`:
 | [Visual editor specification](docs/VISUAL_EDITOR_SPEC.md) | Canvas behavior, panels, interactions, and responsive UX |
 | [Code synchronization](docs/CODE_SYNCHRONIZATION.md) | HTML/CSS/JS editing, parsing, conflict handling, and round-trip safety |
 | [Rebuild roadmap](docs/ROADMAP.md) | Ordered milestones, acceptance criteria, and current status |
+| [Engine evaluation](docs/ENGINE_EVALUATION.md) | Initial candidate comparison and Android WebView prototype findings |
 | [Project notes](docs/README.md) | Repository-specific notes and build validation |
 | [Source and license record](KNOW.md) | Upstream attribution, third-party licensing, and compliance checks |
 
