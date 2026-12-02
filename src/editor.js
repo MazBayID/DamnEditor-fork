@@ -258,6 +258,8 @@ function formatFileSize(bytes) {
   return (bytes / (1024 * 1024)).toFixed(1) + " MB";
 }
 
+const expandedProjectFolders = new Set();
+
 function renderFileList(files) {
   filesList.replaceChildren();
   if (!files.length) {
@@ -267,73 +269,99 @@ function renderFileList(files) {
     filesList.append(empty);
     return;
   }
+
+  const root = { children: [] };
+  const nodes = new Map([["", root]]);
   for (const file of files) {
+    const node = { ...file, children: [] };
+    const parentPath = file.path.includes("/") ? file.path.slice(0, file.path.lastIndexOf("/")) : "";
+    const parent = nodes.get(parentPath) || root;
+    parent.children.push(node);
+    nodes.set(file.path, node);
+  }
+
+  function renderNode(node, depth) {
+    const isFolder = node.type === "folder";
+    if (isFolder && depth === 0 && !expandedProjectFolders.has(node.path)) {
+      expandedProjectFolders.add(node.path);
+    }
     const row = document.createElement("div");
-    row.className = "project-file-row";
+    row.className = "project-file-row" + (isFolder ? " project-folder-row" : "");
     const button = document.createElement("button");
     button.type = "button";
-    button.className = "project-file" + (file.path === entryPath ? " active" : "");
+    button.className = "project-file" + (node.path === entryPath ? " active" : "");
     button.setAttribute("role", "listitem");
-    const isFolder = file.type === "folder";
-    const extension = isFolder ? "DIR" : file.name.includes(".") ? file.name.split(".").pop().slice(0, 4) : "file";
+    button.style.setProperty("--tree-depth", String(depth));
     const icon = document.createElement("span");
-    icon.className = "project-file-icon";
-    icon.textContent = extension;
+    icon.className = "project-file-icon" + (isFolder ? " folder" : "");
+    icon.textContent = isFolder
+      ? (expandedProjectFolders.has(node.path) ? "▾" : "▸") + " DIR"
+      : (node.name.includes(".") ? node.name.split(".").pop().slice(0, 4).toUpperCase() : "FILE");
     const info = document.createElement("span");
     info.className = "project-file-info";
     const name = document.createElement("span");
     name.className = "project-file-name";
-    name.textContent = file.path;
+    name.textContent = node.name;
     const meta = document.createElement("span");
     meta.className = "project-file-meta";
-    meta.textContent = isFolder ? "Folder · ketuk untuk membuat file di sini" : formatFileSize(Number(file.size) || 0);
+    meta.textContent = isFolder ? node.children.length + " item · folder" : formatFileSize(Number(node.size) || 0);
     info.append(name, meta);
     button.append(icon, info);
     if (isFolder) {
+      button.setAttribute("aria-expanded", String(expandedProjectFolders.has(node.path)));
       button.addEventListener("click", () => {
-        newFileName.value = file.path + "/";
-        newFileName.focus();
-        filesFooter.textContent = "Folder dipilih. Masukkan nama file untuk membuatnya di dalam folder ini.";
+        if (expandedProjectFolders.has(node.path)) expandedProjectFolders.delete(node.path);
+        else expandedProjectFolders.add(node.path);
+        renderFileList(files);
       });
-      const actions = document.createElement("span");
-      actions.className = "project-file-actions";
-      const rename = document.createElement("button");
-      rename.type = "button";
-      rename.textContent = "Rename";
-      rename.setAttribute("aria-label", "Rename folder " + file.name);
-      rename.addEventListener("click", event => {
-        event.stopPropagation();
-        void renameProjectFolder(file.path);
-      });
-      const remove = document.createElement("button");
-      remove.type = "button";
-      remove.textContent = "×";
-      remove.setAttribute("aria-label", "Delete folder " + file.name);
-      remove.addEventListener("click", event => {
-        event.stopPropagation();
-        void deleteProjectFolder(file.path, files);
-      });
-      actions.append(rename, remove);
-      row.append(button, actions);
     } else {
-      button.addEventListener("click", () => { void openProjectFile(file.path); });
-      const actions = document.createElement("span");
-      actions.className = "project-file-actions";
-      const rename = document.createElement("button");
-      rename.type = "button";
-      rename.textContent = "Rename";
-      rename.setAttribute("aria-label", "Rename " + file.name);
-      rename.addEventListener("click", event => { event.stopPropagation(); void renameProjectFile(file.path); });
-      const remove = document.createElement("button");
-      remove.type = "button";
-      remove.textContent = "×";
-      remove.setAttribute("aria-label", "Delete " + file.name);
-      remove.addEventListener("click", event => { event.stopPropagation(); void deleteProjectFile(file.path); });
-      actions.append(rename, remove);
-      row.append(button, actions);
+      button.addEventListener("click", () => { void openProjectFile(node.path); });
     }
+    row.append(button);
+
+    const actions = document.createElement("span");
+    actions.className = "project-file-actions";
+    if (isFolder) {
+      const add = document.createElement("button");
+      add.type = "button";
+      add.textContent = "+";
+      add.setAttribute("aria-label", "Create file in " + node.name);
+      add.addEventListener("click", event => {
+        event.stopPropagation();
+        newFileName.value = node.path + "/";
+        newFileName.focus();
+        filesFooter.textContent = "Masukkan nama file untuk membuatnya di folder " + node.path + ".";
+      });
+      actions.append(add);
+    }
+    const rename = document.createElement("button");
+    rename.type = "button";
+    rename.textContent = "Rename";
+    rename.setAttribute("aria-label", "Rename " + (isFolder ? "folder " : "file ") + node.name);
+    rename.addEventListener("click", event => {
+      event.stopPropagation();
+      if (isFolder) void renameProjectFolder(node.path);
+      else void renameProjectFile(node.path);
+    });
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.textContent = "×";
+    remove.setAttribute("aria-label", "Delete " + (isFolder ? "folder " : "file ") + node.name);
+    remove.addEventListener("click", event => {
+      event.stopPropagation();
+      if (isFolder) void deleteProjectFolder(node.path, files);
+      else void deleteProjectFile(node.path);
+    });
+    actions.append(rename, remove);
+    row.append(actions);
     filesList.append(row);
+
+    if (isFolder && expandedProjectFolders.has(node.path)) {
+      for (const child of node.children) renderNode(child, depth + 1);
+    }
   }
+
+  for (const node of root.children) renderNode(node, 0);
 }
 
 async function refreshFileList() {
