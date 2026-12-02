@@ -203,8 +203,8 @@ public final class MainActivity extends Activity {
 
     private WebResourceResponse serveStandalonePreview(String projectName, String requestedPath) {
         try {
-            String path = Uri.decode(requestedPath);
-            if (path.startsWith("/")) path = path.substring(1);
+            String path = stripProjectRoute(projectName, requestedPath);
+            if (path == null || path.isEmpty()) return notFoundResponse();
             String fileName = path.substring(path.lastIndexOf('/') + 1);
             long fileLength;
             if (sharedProjectStorage != null) {
@@ -220,8 +220,9 @@ public final class MainActivity extends Activity {
             String lower = fileName.toLowerCase(java.util.Locale.ROOT);
             String baseDirectory = path.contains("/") ? path.substring(0, path.lastIndexOf('/') + 1) : "";
             String origin = projectPreviewOrigin(projectName);
-            String baseUrl = origin + "/project/" + encodeProjectPath(baseDirectory);
-            String resourceUrl = origin + "/project/" + encodeProjectPath(path);
+            String projectRoute = encodeProjectPath(projectName) + "/";
+            String baseUrl = origin + "/project/" + projectRoute + encodeProjectPath(baseDirectory);
+            String resourceUrl = origin + "/project/" + projectRoute + encodeProjectPath(path);
             String html = "<!doctype html><html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><base href='" + baseUrl + "'>" + previewDiagnosticsScript();
             if (lower.endsWith(".css")) {
                 html += "<link rel='stylesheet' href='" + resourceUrl + "'></head><body><main style='font:14px system-ui;padding:20px'><h2>CSS preview</h2><p>Style diterapkan pada halaman demonstrasi.</p><button>Button</button></main></body></html>";
@@ -254,8 +255,8 @@ public final class MainActivity extends Activity {
 
     private WebResourceResponse serveProjectFile(String projectName, String requestedPath) {
         try {
-            String path = Uri.decode(requestedPath);
-            if (path.startsWith("/")) path = path.substring(1);
+            String path = stripProjectRoute(projectName, requestedPath);
+            if (path == null || path.isEmpty()) return notFoundResponse();
             String fileName = path.substring(path.lastIndexOf('/') + 1);
             String mime = mimeTypeFor(fileName);
             InputStream stream;
