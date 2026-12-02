@@ -163,9 +163,7 @@ final class SafProjectStorage {
         String oldName = getProjectName();
         if (oldName.equals(name)) return name;
         if (projectsDirectory.findFile(name) != null) throw new IllegalArgumentException("Nama proyek sudah digunakan");
-        if (!projectDirectory.renameTo(name)) throw new IllegalStateException("Penyedia penyimpanan gagal mengubah nama proyek");
-        projectDirectory = projectsDirectory.findFile(name);
-        if (projectDirectory == null) throw new IllegalStateException("Proyek berganti nama tetapi tidak dapat dibuka kembali");
+        projectDirectory = renameAndResolve(projectsDirectory, projectDirectory, name, true);
         return name;
     }
 
@@ -383,6 +381,32 @@ final class SafProjectStorage {
         return restored != null && restored.isFile();
     }
 
+    private DocumentFile resolveParent(String[] segments) throws Exception {
+        DocumentFile cursor = projectDirectory;
+        for (int i = 0; i < segments.length - 1; i++) {
+            DocumentFile next = cursor.findFile(segments[i]);
+            if (next == null || !next.isDirectory()) {
+                throw new IllegalStateException("Folder induk tidak dapat ditemukan saat mengubah nama");
+            }
+            cursor = next;
+        }
+        return cursor;
+    }
+
+    private DocumentFile renameAndResolve(DocumentFile parent, DocumentFile source,
+                                          String newName, boolean directory) throws Exception {
+        if (!source.renameTo(newName)) {
+            throw new IllegalStateException("Penyedia penyimpanan gagal mengubah nama");
+        }
+        DocumentFile renamed = parent.findFile(newName);
+        if (renamed == null || (directory ? !renamed.isDirectory() : !renamed.isFile())) {
+            throw new IllegalStateException(
+                    "Penyedia melaporkan perubahan nama berhasil, tetapi hasilnya tidak dapat diverifikasi. "
+                            + "Periksa isi folder sebelum mencoba rename lagi.");
+        }
+        return renamed;
+    }
+
     void rename(String path, String newPath, boolean folder) throws Exception {
         String[] sourceParts = validatePath(path);
         String[] targetParts = validatePath(newPath);
@@ -392,9 +416,10 @@ final class SafProjectStorage {
         }
         DocumentFile source = resolve(path);
         if (source == null || (folder ? !source.isDirectory() : !source.isFile())) throw new IllegalArgumentException(folder ? "Folder tidak ditemukan" : "File tidak ditemukan");
-        DocumentFile parent = source.getParentFile();
-        if (parent == null || parent.findFile(targetParts[targetParts.length - 1]) != null) throw new IllegalArgumentException("Nama tujuan sudah digunakan");
-        if (!source.renameTo(targetParts[targetParts.length - 1])) throw new IllegalStateException("Penyedia penyimpanan gagal mengubah nama");
+        DocumentFile parent = resolveParent(sourceParts);
+        String targetName = targetParts[targetParts.length - 1];
+        if (parent.findFile(targetName) != null) throw new IllegalArgumentException("Nama tujuan sudah digunakan");
+        renameAndResolve(parent, source, targetName, folder);
     }
 
     JSONArray deleteFile(String path) throws Exception {
