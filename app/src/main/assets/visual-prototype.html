@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <title>DamnEditor · Visual Lab</title>
+  <link rel="stylesheet" href="visual-prototype.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="back-link" href="index.html" aria-label="Back to code editor">← Editor</a>
+    <div class="brand"><span class="brand-mark">D</span><strong>Visual Lab</strong><span class="experiment-tag">EXPERIMENT</span></div>
+    <span id="sync-status" class="sync-status" role="status" aria-live="polite">Prototype only · not saved</span>
+  </header>
+  <main class="layout">
+    <aside class="panel layers-panel" aria-label="Page structure">
+      <div class="panel-heading"><strong>Layers</strong><span id="layer-count">0</span></div>
+      <div id="layers-list" class="layers-list"></div>
+      <div class="panel-note">Tap a layer to select it. Use the order controls to move it.</div>
+    </aside>
+    <section class="work-area">
+      <div class="toolbar" role="toolbar" aria-label="Add page elements">
+        <button type="button" data-add="section">+ Section</button>
+        <button type="button" data-add="heading">+ Heading</button>
+        <button type="button" data-add="paragraph">+ Paragraph</button>
+        <button type="button" data-add="button">+ Button</button>
+        <button type="button" id="reset-page" class="quiet-button">Reset</button>
+      </div>
+      <div class="canvas-wrap">
+        <div class="canvas-label"><span>PAGE CANVAS</span><span>Tap to select · double-tap text to edit</span></div>
+        <div id="canvas" class="canvas" aria-label="Visual page canvas"></div>
+      </div>
+      <section class="source-panel" aria-label="HTML source experiment">
+        <div class="source-heading"><div><strong>HTML source</strong><span>Experimental round-trip · supported elements only</span></div><button id="apply-source" type="button">Apply source</button></div>
+        <textarea id="source-code" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Editable HTML source"></textarea>
+        <p id="source-message" class="source-message">Source is generated from the prototype model. Unsupported tags/attributes are rejected on apply.</p>
+      </section>
+    </section>
+    <aside class="panel inspector-panel" aria-label="Properties inspector">
+      <div class="panel-heading"><strong>Inspector</strong><span id="selected-type">None</span></div>
+      <div id="inspector-empty" class="empty-state">Select an element on the canvas or in Layers.</div>
+      <div id="inspector-fields" class="inspector-fields" hidden>
+        <label>Text <textarea id="field-text" rows="3"></textarea></label>
+        <div class="field-row"><label>Width (px)<input id="field-width" type="number" min="40" max="1200" step="1"></label><label>Height (px)<input id="field-height" type="number" min="24" max="900" step="1"></label></div>
+        <label>Text color <input id="field-color" type="color" value="#20242c"></label>
+        <label>Background <input id="field-background" type="color" value="#ffffff"></label>
+        <div class="order-controls"><button type="button" id="move-up">Move up</button><button type="button" id="move-down">Move down</button></div>
+        <button type="button" id="delete-node" class="danger-button">Delete element</button>
+      </div>
+      <div class="panel-note inspector-note">This spike tests a small document model and interaction surface. It does not edit your real project files.</div>
+    </aside>
+  </main>
+  <script src="visual-prototype.js"></script>
+</body>
+</html>

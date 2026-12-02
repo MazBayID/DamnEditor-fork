@@ -317,3 +317,8 @@ body{display:flex;flex-direction:column}
   .project-file-row:not(:hover)>.project-file-more{opacity:.55}
   .project-file-row:hover>.project-file-more{opacity:1}
 }
+
+
+/* Isolated visual editor prototype entry point */
+.visual-lab-toggle{flex:none;border:1px solid var(--border);border-radius:7px;padding:6px 9px;background:var(--surface-2);color:#b8d0ff;font:inherit;font-size:12px;font-weight:600;text-decoration:none;white-space:nowrap}
+.visual-lab-toggle:active{background:var(--accent);color:#fff}
