@@ -15,12 +15,13 @@ The first clean application milestone establishes:
 - Mobile coding shortcut toolbar for brackets, braces, quotes, punctuation, Find, Undo, and Redo.
 - Preview viewport presets (Fit, Mobile, Tablet, Desktop) and manual refresh.
 - Project explorer supports nested file/folder creation, file rename, and file deletion with save-before-rename protection.
+- SAF-based project ZIP import/export through Android's system document picker. Import validates archive paths and size/count limits, stages extraction, then replaces the current internal project.
 - A CSS color reference with 148 named colors, HEX/RGB/RGBA/HSL/HSLA output, opacity control, preview, and copy actions. Color values are not inserted into the editor; the separate HTML/CSS/JavaScript dictionary retains its example-insertion action. 
 - An initial internal project file explorer: list existing project files, create root-level files, open HTML/CSS/JS documents, and keep recovery drafts per file. CodeMirror switches syntax mode by extension.
 - Project-aware HTML preview: relative CSS, JavaScript, images, and other project resources are served from an isolated preview origin; standalone CSS/JS files have a basic demonstration preview.
 - Preview console/runtime diagnostics are injected into project HTML responses and standalone preview wrappers. The native bridge remains restricted to the editor origin.
 
-The current storage adapter is intentionally an internal prototype. SAF-backed external projects, full project/file management, preview viewport controls, richer Android coding ergonomics, and comprehensive device testing remain later milestones. They are not marked complete. The dictionary is a learning/reference feature and is not an autocomplete replacement.
+The current storage adapter is intentionally an internal prototype. Multi-project management, richer Android coding ergonomics, and comprehensive device testing remain later milestones. SAF ZIP import/export is implemented as a copy-in/copy-out workflow; direct editing of external document-provider folders is intentionally not enabled. The dictionary is a learning/reference feature and is not an autocomplete replacement.
 
 ## Build
 
