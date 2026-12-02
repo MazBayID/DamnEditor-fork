@@ -354,10 +354,9 @@ function renderFileList(files) {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "project-file" + (isFolder ? " folder" : "") + (node.path === entryPath ? " active" : "");
-    button.setAttribute("role", "treeitem");
+    button.setAttribute("role", "listitem");
     button.dataset.path = node.path;
     button.dataset.type = isFolder ? "folder" : "file";
-    button.style.setProperty("--tree-depth", String(depth));
 
     const icon = document.createElement("span");
     icon.className = "project-file-icon " + (isFolder ? "folder" : "file");
