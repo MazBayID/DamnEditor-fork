@@ -82,6 +82,11 @@
       <button type="button" id="import-html-button">Import HTML</button>
       <button type="button" id="export-project-button">Export ZIP</button>
     </div>
+    <div class="project-tree-toolbar" role="group" aria-label="File tree controls">
+      <input id="project-tree-search" type="search" placeholder="Search files..." autocomplete="off" aria-label="Search project files">
+      <button type="button" id="project-tree-hidden-toggle" aria-pressed="true">Hidden: On</button>
+      <button type="button" id="project-tree-refresh" aria-label="Refresh file tree" title="Refresh file tree">↻</button>
+    </div>
     <div class="files-list" id="files-list" role="list" aria-label="Daftar file proyek"></div>
     <div class="files-footer" id="files-footer">Pilih folder DamnEditor untuk menggunakan penyimpanan bersama; proyek internal tetap menjadi cadangan.</div>
   </section>
