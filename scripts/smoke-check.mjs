@@ -128,6 +128,11 @@ assert.ok(activity.includes('"list-projects".equals(action)') && activity.includ
 assert.ok(activity.includes('getString("active_project", "first-project")') && activity.includes('putString("active_project", name)'), "Active shared project must persist across app restarts and renames");
 assert.ok(safStorage.includes("JSONArray listProjects()") && safStorage.includes("String createProject(") && safStorage.includes("String openProject(") && safStorage.includes("String renameActiveProject(") && safStorage.includes("JSONArray deleteProject("), "SAF storage must implement safe multi-project operations");
 assert.ok(safStorage.includes('String activeName = getProjectName()') && safStorage.includes('staging.renameTo(activeName)'), "Project imports must replace the active project without assuming first-project");
+assert.ok(editor.includes('p-" + projectToken + ".damneditor-preview.local') && editor.includes("currentProjectName"), "Preview URLs must use a distinct origin for each active project");
+assert.ok(activity.includes("projectNameFromPreviewHost") && activity.includes("projectAssetLoaders.computeIfAbsent") && activity.includes("serveProjectFile(projectName, path)"), "Preview resource routing must retain project identity across asynchronous requests");
+assert.ok(activity.includes("resolveSafeFileForProject(projectName, path)") && safStorage.includes("resolveInProject(String requestedProjectName"), "Preview reads must stay inside the project encoded by the preview origin");
+assert.ok(activity.includes("private volatile File projectDirectory") && activity.includes("private volatile SafProjectStorage sharedProjectStorage"), "Project storage changes must be visible to preview request threads");
+
 
 
 console.log("DamnEditor foundation smoke checks passed.");
