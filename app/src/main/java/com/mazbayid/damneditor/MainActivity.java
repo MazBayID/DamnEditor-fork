@@ -607,7 +607,7 @@ public final class MainActivity extends Activity {
                         throw new IllegalArgumentException("Files can only be renamed in the same folder");
                     }
                     if (target.exists()) throw new IllegalArgumentException("A file with that name already exists");
-                    Files.move(source.toPath(), target.toPath());
+                    moveInternalEntryAndVerify(source, target, false);
                     data.put("path", targetPath);
                     ok = true;
                 } else if ("delete-file".equals(action)) {
@@ -627,7 +627,7 @@ public final class MainActivity extends Activity {
                         throw new IllegalArgumentException("Folders can only be renamed in the same parent folder");
                     }
                     if (target.exists()) throw new IllegalArgumentException("A file or folder with that name already exists");
-                    Files.move(source.toPath(), target.toPath());
+                    moveInternalEntryAndVerify(source, target, true);
                     data.put("path", targetPath);
                     ok = true;
                 } else if ("delete-folder".equals(action)) {
@@ -681,6 +681,15 @@ public final class MainActivity extends Activity {
         }
     }
 
+
+    private void moveInternalEntryAndVerify(File source, File target, boolean directory) throws Exception {
+        Files.move(source.toPath(), target.toPath());
+        boolean targetMatches = directory ? target.isDirectory() : target.isFile();
+        if (source.exists() || !targetMatches || Files.isSymbolicLink(target.toPath())) {
+            throw new IllegalStateException(
+                    "Rename belum dapat diverifikasi. Jangan ulangi operasi sebelum memeriksa folder sumber dan tujuan.");
+        }
+    }
 
     private void writeAtomically(File file, String content) throws Exception {
         File parent = file.getParentFile();
@@ -1201,7 +1210,7 @@ public final class MainActivity extends Activity {
                 return true;
             }
             if (target.exists()) throw new IllegalArgumentException("Nama proyek sudah digunakan");
-            Files.move(source.toPath(), target.toPath());
+            moveInternalEntryAndVerify(source, target, true);
             projectDirectory = target;
             getSharedPreferences("damneditor-storage", MODE_PRIVATE).edit().putString("internal_active_project", name).apply();
             data.put("projectName", name);
