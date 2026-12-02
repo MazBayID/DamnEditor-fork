@@ -54,7 +54,7 @@ assert.ok(packageJson.includes("save-controller-test.mjs"), "CI must execute sav
 assert.ok(css.includes(".files-panel") && css.includes(".project-file"), "Project file explorer must have responsive styling");
 assert.ok(editor.includes('buildProjectTree(files)') && editor.includes('project-folder-content') && editor.includes('aria-expanded'), "Project explorer must render nested, expandable folder groups");
 assert.ok(editor.includes('childContainer.dataset.rendered !== "true"') && editor.includes('expandedProjectFolders'), "Collapsed folder contents must be rendered lazily and preserve expanded state");
-assert.ok(editor.includes('project-file-icon file') && editor.includes('project-file-icon folder'), "Project tree must distinguish file and folder icons");
+assert.ok(editor.includes('icon.className = "project-file-icon "') && editor.includes('(isFolder ? "folder" : "file")'), "Project tree must distinguish file and folder icons");
 assert.ok(packageJson.includes("project-tree-test.mjs"), "CI must execute project tree structure tests");
 assert.ok(activity.includes("WebViewCompat.addWebMessageListener"), "The native bridge must use the origin-restricted message API");
 assert.ok(activity.includes("webView.setWebChromeClient(new WebChromeClient()"), "Editor WebView must handle JavaScript dialogs");
