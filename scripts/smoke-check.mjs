@@ -66,15 +66,15 @@ assert.ok(editor.includes("await saveController.flushNow()") && editor.includes(
 assert.ok(editor.includes("suppressEditorChange") && editor.includes("renderPreview()"), "Opening a file must not mark it dirty and must refresh the preview");
 assert.ok(activity.includes("damneditor-console") && activity.includes("console[level]") && editor.includes("consoleEntries.length > 200") && editor.includes("consoleOutput.firstElementChild?.remove()"), "Preview console must capture and bound runtime messages");
 assert.ok(editor.includes("event.source !== preview.contentWindow") && editor.includes("text.textContent = entry.message"), "Preview console must validate source and render messages as text");
-assert.ok(editor.includes('event.origin !== "https://damneditor-preview.local"'), "Preview diagnostics must be accepted only from the isolated preview origin");
+assert.ok(editor.includes("event.origin !== projectPreviewOrigin()"), "Preview diagnostics must be accepted only from the active project's isolated origin");
 assert.ok(css.includes(".preview-console") && css.includes(".console-entry.warn") && css.includes(".console-entry.error"), "Console panel must be styled by diagnostic severity");
 assert.ok(css.includes("flex-direction:column"), "Phone workspace must stack editor and preview");
 assert.ok(css.includes("orientation:landscape"), "Wide landscape workspace must support side-by-side panes");
 assert.ok(activity.includes("setAllowFileAccess(false)"), "WebView file access must stay disabled");
 assert.ok(activity.includes("setAllowContentAccess(false)"), "WebView content access must stay disabled");
 assert.ok(activity.includes("WebViewAssetLoader"), "Local app assets must use WebViewAssetLoader");
-assert.ok(activity.includes('setDomain("damneditor-preview.local")') && activity.includes('addPathHandler("/project/"') && activity.includes('addPathHandler("/preview/"'), "Project resources must be served from the isolated preview origin");
-assert.ok(activity.includes("serveProjectFile") && activity.includes("resolveSafeFile(path)") && activity.includes("mimeTypeFor"), "Preview resource serving must validate paths and use resource MIME types");
+assert.ok(activity.includes(".setDomain(key)") && activity.includes('addPathHandler("/project/"') && activity.includes('addPathHandler("/preview/"'), "Project resources must be served from project-specific preview origins");
+assert.ok(activity.includes("serveProjectFile(projectName, path)") && activity.includes("resolveSafeFileForProject(projectName, path)") && activity.includes("mimeTypeFor"), "Preview resource serving must validate paths within the correct project and use resource MIME types");
 assert.ok(activity.includes("previewDiagnosticsScript") && activity.includes("injectPreviewDiagnostics"), "HTML and standalone previews must forward console and runtime diagnostics");
 assert.ok(editor.includes("damneditor-preview.local/") && editor.includes('? "project" : "preview"'), "Preview must use project URLs for HTML and standalone resource wrappers for CSS/JS");
 assert.ok(html.includes('sandbox="allow-scripts allow-same-origin'), "Preview same-origin access must be limited to the separate preview host");
