@@ -179,10 +179,10 @@ final class SafProjectStorage {
         List<DocumentFile> entries = new ArrayList<>();
         int[] count = {0};
         collectDelete(project, name, deleted, entries, count, 0);
-        for (DocumentFile entry : entries) {
-            if (!entry.delete()) throw new IllegalStateException("Tidak dapat menghapus " + entry.getName());
+        deleteCollectedEntries(entries, "proyek " + name);
+        if (!project.delete()) {
+            throw new IllegalStateException("Isi proyek sudah dihapus, tetapi folder proyek masih tersisa: " + name);
         }
-        if (!project.delete()) throw new IllegalStateException("Tidak dapat menghapus proyek");
         return deleted;
     }
 
@@ -375,11 +375,25 @@ final class SafProjectStorage {
         List<DocumentFile> entries = new ArrayList<>();
         int[] count = {0};
         collectDelete(folder, path, deleted, entries, count, 0);
-        for (DocumentFile entry : entries) {
-            if (!entry.delete()) throw new IllegalStateException("Tidak dapat menghapus " + entry.getName());
+        deleteCollectedEntries(entries, "folder " + path);
+        if (!folder.delete()) {
+            throw new IllegalStateException("Isi folder sudah dihapus, tetapi folder masih tersisa: " + path);
         }
-        if (!folder.delete()) throw new IllegalStateException("Tidak dapat menghapus folder");
         return deleted;
+    }
+
+    private void deleteCollectedEntries(List<DocumentFile> entries, String description) throws Exception {
+        int deletedCount = 0;
+        for (DocumentFile entry : entries) {
+            String entryName = entry.getName() == null ? "(nama tidak diketahui)" : entry.getName();
+            if (!entry.delete()) {
+                throw new IllegalStateException(
+                        "Penghapusan " + description + " terhenti: " + deletedCount + " dari "
+                                + entries.size() + " entri berhasil dihapus. Entri bermasalah: "
+                                + entryName + ". Periksa sisa isi folder sebelum mencoba lagi.");
+            }
+            deletedCount++;
+        }
     }
 
     private void collectDelete(DocumentFile directory, String path, JSONArray deleted,
