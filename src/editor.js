@@ -170,6 +170,26 @@ function migrateProjectRecoveryDrafts(oldName, newName) {
   } catch (_) {}
 }
 
+function migrateFolderRecoveryDrafts(oldPath, newPath) {
+  const prefix = "damneditor:recovery:" + encodeURIComponent(currentProjectName) + ":";
+  try {
+    const moves = [];
+    for (let index = 0; index < localStorage.length; index++) {
+      const key = localStorage.key(index);
+      if (!key || !key.startsWith(prefix)) continue;
+      const oldEncodedPath = key.slice(prefix.length);
+      const storedPath = decodeURIComponent(oldEncodedPath);
+      if (storedPath !== oldPath && !storedPath.startsWith(oldPath + "/")) continue;
+      const updatedPath = newPath + storedPath.slice(oldPath.length);
+      moves.push([key, prefix + encodeURIComponent(updatedPath), localStorage.getItem(key)]);
+    }
+    for (const [oldKey, newKey, value] of moves) {
+      localStorage.setItem(newKey, value);
+      localStorage.removeItem(oldKey);
+    }
+  } catch (_) {}
+}
+
 function languageExtensionForPath(path) {
   const extension = path.split(".").pop().toLowerCase();
   if (extension === "css") return css();
@@ -777,19 +797,13 @@ async function renameProjectFolder(path) {
       }
     }
     await nativeRequest("rename-folder", { path, newPath });
+    migrateFolderRecoveryDrafts(path, newPath);
     if (activeIsInside) {
-      const previousPath = entryPath;
       const updatedPath = newPath + entryPath.slice(path.length);
-      let recovery = null;
-      try { recovery = localStorage.getItem(recoveryStorageKey(previousPath)); } catch (_) {}
       entryPath = updatedPath;
       currentFileName.textContent = updatedPath;
       activeEditorFile.textContent = updatedPath;
       editor.dispatch({ effects: languageCompartment.reconfigure(languageExtensionForPath(updatedPath)) });
-      try {
-        if (recovery !== null) localStorage.setItem(recoveryStorageKey(updatedPath), recovery);
-        localStorage.removeItem(recoveryStorageKey(previousPath));
-      } catch (_) {}
       renderPreview();
     }
     await refreshFileList();
@@ -870,12 +884,7 @@ async function chooseProjectsFolder() {
       opened = await nativeRequest("read-file", { path: nextPath });
     }
     if (!opened.exists) throw new Error("Proyek tidak memiliki index.html. Folder lama tetap aman.");
-    try {
-      for (let index = localStorage.length - 1; index >= 0; index--) {
-        const key = localStorage.key(index);
-        if (key && key.startsWith("damneditor:recovery:")) localStorage.removeItem(key);
-      }
-    } catch (_) {}
+    clearRecoveryDrafts();
     entryPath = nextPath;
     currentFileName.textContent = nextPath;
     activeEditorFile.textContent = nextPath;
@@ -919,12 +928,7 @@ async function importHtmlDocument() {
     entryPath = "index.html";
     const imported = await nativeRequest("read-file", { path: entryPath });
     const content = typeof imported.content === "string" ? imported.content : starter;
-    try {
-      for (let index = localStorage.length - 1; index >= 0; index--) {
-        const key = localStorage.key(index);
-        if (key && key.startsWith("damneditor:recovery:")) localStorage.removeItem(key);
-      }
-    } catch (_) {}
+    clearRecoveryDrafts(currentProjectName);
     currentFileName.textContent = entryPath;
     activeEditorFile.textContent = entryPath;
     activeLanguage.textContent = "HTML";
@@ -963,12 +967,7 @@ async function importProjectArchive() {
     entryPath = "index.html";
     const imported = await nativeRequest("read-file", { path: entryPath });
     const content = typeof imported.content === "string" ? imported.content : starter;
-    try {
-      for (let index = localStorage.length - 1; index >= 0; index--) {
-        const key = localStorage.key(index);
-        if (key && key.startsWith("damneditor:recovery:")) localStorage.removeItem(key);
-      }
-    } catch (_) {}
+    clearRecoveryDrafts(currentProjectName);
     currentFileName.textContent = entryPath;
     activeEditorFile.textContent = entryPath;
     activeLanguage.textContent = "HTML";
