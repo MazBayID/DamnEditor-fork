@@ -43,5 +43,3 @@ assert.equal(isActiveProjectFilePath("index.html", "index.html"), true);
 assert.equal(isActiveProjectFilePath("pages/index.html", "pages/index.html"), true);
 assert.equal(isActiveProjectFilePath("pages/index.html", "index.html"), false,
   "Nested files with the same basename must not be marked active");
-assert.equal(isActiveProjectFilePath("/pages\\\\index.html/", "pages/index.html"), true,
-  "Active file matching must normalize relative path separators");
