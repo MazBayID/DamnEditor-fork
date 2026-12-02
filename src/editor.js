@@ -640,7 +640,7 @@ async function chooseProjectsFolder() {
     const snapshot = saveController.getSnapshot();
     if (snapshot.savedRevision !== snapshot.revision) throw new Error("Perubahan terakhir belum tersimpan; pemilihan folder dibatalkan.");
     chooseProjectFolderButton.disabled = true;
-    filesFooter.textContent = "Pilih folder projects di dalam DamnEditor melalui pemilih folder Android...";
+    filesFooter.textContent = "Pilih folder DamnEditor (atau folder projects jika sudah ada). DamnEditor akan menyiapkan folder projects...";
     const selected = await nativeRequest("choose-project-folder");
     const previousPath = entryPath;
     let nextPath = previousPath;
