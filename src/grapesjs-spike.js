@@ -88,9 +88,9 @@ document.querySelector('#apply-source').addEventListener('click', () => {
   const html = htmlSource.value;
   const css = cssSource.value;
   try {
-    if (/<\\s*(?:script|iframe|object|embed)\\b/i.test(html)
-      || /\\son[a-z]+\\s*=/i.test(html)
-      || /(?:href|src)\\s*=\\s*[\"']?\\s*javascript:/i.test(html)) {
+    if (/<\s*(?:script|iframe|object|embed)\b/i.test(html)
+      || /\son[a-z]+\s*=/i.test(html)
+      || /(?:href|src)\s*=\s*[\"']?\s*javascript:/i.test(html)) {
       throw new Error('Scripts, embedded content, inline event handlers, and javascript: URLs are unsupported in this spike.');
     }
     // Parse first with scripts and unsafe inline event attributes disabled.
