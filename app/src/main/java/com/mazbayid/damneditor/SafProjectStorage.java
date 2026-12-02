@@ -49,9 +49,9 @@ final class SafProjectStorage {
             throw new IllegalStateException("Tidak dapat membuat folder first-project.");
         }
         SafProjectStorage storage = new SafProjectStorage(context, root, project);
-        if (created && seedDirectory != null && seedDirectory.isDirectory()) {
+        if ((created || project.listFiles().length == 0) && seedDirectory != null && seedDirectory.isDirectory()) {
             try {
-                storage.copySeedDirectory(seedDirectory, project, 0);
+                storage.copySeedDirectory(seedDirectory, project, 0, new int[]{0}, new long[]{0L});
             } catch (Exception error) {
                 storage.deleteTree(project);
                 throw error;
@@ -249,19 +249,30 @@ final class SafProjectStorage {
         }
     }
 
-    private void copySeedDirectory(File source, DocumentFile target, int depth) throws Exception {
-        if (depth > MAX_DEPTH) return;
+    private void copySeedDirectory(File source, DocumentFile target, int depth, int[] count, long[] total) throws Exception {
+        if (depth > MAX_DEPTH) throw new IllegalArgumentException("Folder proyek terlalu dalam");
         File[] children = source.listFiles();
         if (children == null) return;
         for (File child : children) {
             if (Files.isSymbolicLink(child.toPath()) || child.getName().endsWith(".saving") || child.getName().startsWith(".de-")) continue;
+            if (++count[0] > MAX_ENTRIES) throw new IllegalArgumentException("Proyek memiliki lebih dari 300 entri");
             if (child.isDirectory()) {
                 DocumentFile directory = target.createDirectory(child.getName());
-                if (directory != null) copySeedDirectory(child, directory, depth + 1);
-            } else if (child.isFile() && child.length() <= 10 * 1024 * 1024) {
+                if (directory == null) throw new IllegalStateException("Tidak dapat menyalin folder " + child.getName());
+                copySeedDirectory(child, directory, depth + 1, count, total);
+            } else if (child.isFile()) {
+                if (child.length() > 10L * 1024L * 1024L) throw new IllegalArgumentException("File terlalu besar untuk dipindahkan");
+                total[0] += child.length();
+                if (total[0] > 50L * 1024L * 1024L) throw new IllegalArgumentException("Ukuran proyek melebihi 50 MB");
+                total[0] += child.length();
+                if (total[0] > 50L * 1024L * 1024L) throw new IllegalArgumentException("Ukuran proyek melebihi 50 MB");
                 DocumentFile file = target.createFile(mimeType(child.getName()), child.getName());
-                if (file != null) try (InputStream input = new FileInputStream(child); OutputStream output = resolver.openOutputStream(file.getUri(), "wt")) {
-                    if (output != null) { byte[] buffer = new byte[8192]; int read; while ((read = input.read(buffer)) != -1) output.write(buffer, 0, read); }
+                if (file == null) throw new IllegalStateException("Tidak dapat menyalin file " + child.getName());
+                try (InputStream input = new FileInputStream(child);
+                     OutputStream output = resolver.openOutputStream(file.getUri(), "wt")) {
+                    if (output == null) throw new IllegalStateException("Penyedia penyimpanan tidak dapat menulis file");
+                    byte[] buffer = new byte[8192]; int read;
+                    while ((read = input.read(buffer)) != -1) output.write(buffer, 0, read);
                 }
             }
         }
@@ -412,7 +423,7 @@ final class SafProjectStorage {
             backup.renameTo("first-project");
             throw new IllegalStateException("Proyek baru tidak dapat dibuka; proyek lama dipulihkan");
         }
-        deleteTree(backup);
+        try { deleteTree(backup); } catch (Exception ignored) { }
     }
 
 
@@ -420,10 +431,10 @@ final class SafProjectStorage {
         if (!destination.exists() && !destination.mkdirs()) {
             throw new IllegalStateException("Tidak dapat menyiapkan salinan proyek");
         }
-        copyDocumentDirectory(projectDirectory, destination, 0, new int[]{0});
+        copyDocumentDirectory(projectDirectory, destination, 0, new int[]{0}, new long[]{0L});
     }
 
-    private void copyDocumentDirectory(DocumentFile source, File destination, int depth, int[] count) throws Exception {
+    private void copyDocumentDirectory(DocumentFile source, File destination, int depth, int[] count, long[] total) throws Exception {
         if (depth > MAX_DEPTH) throw new IllegalArgumentException("Folder proyek terlalu dalam");
         DocumentFile[] children = source.listFiles();
         for (DocumentFile child : children) {
@@ -433,7 +444,7 @@ final class SafProjectStorage {
             File target = new File(destination, name);
             if (child.isDirectory()) {
                 if (!target.mkdir() && !target.isDirectory()) throw new IllegalStateException("Tidak dapat menyalin folder proyek");
-                copyDocumentDirectory(child, target, depth + 1, count);
+                copyDocumentDirectory(child, target, depth + 1, count, total);
             } else if (child.isFile()) {
                 if (child.length() > 10L * 1024L * 1024L) throw new IllegalArgumentException("File terlalu besar untuk dipindahkan");
                 try (InputStream input = resolver.openInputStream(child.getUri());
