@@ -8,6 +8,7 @@ import { html } from "@codemirror/lang-html";
 import { css } from "@codemirror/lang-css";
 import { javascript } from "@codemirror/lang-javascript";
 import { createSaveController } from "./save-controller.mjs";
+import { createRequestGuard } from "./request-guard.mjs";
 import { mountDictionary } from "./dictionary.js";
 import { buildProjectTree, filterProjectTree, getProjectTreeIcon, isActiveProjectFilePath } from "./project-tree.mjs";
 
@@ -82,6 +83,7 @@ const projectTreeRefresh = document.querySelector("#project-tree-refresh");
 let currentProjectFiles = [];
 let showHiddenProjectFiles = true;
 const pendingRequests = new Map();
+const fileListRequests = createRequestGuard();
 let requestSequence = 0;
 let previewTimer = 0;
 let editor;
@@ -532,9 +534,10 @@ function renderFileList(files) {
 }
 
 
-async function refreshProjectList() {
+async function refreshProjectList(requestId = null) {
   try {
     const result = await nativeRequest("list-projects");
+    if (requestId !== null && !fileListRequests.isCurrent(requestId)) return false;
     const projects = Array.isArray(result.projects) ? result.projects : [];
     if (result.projectName) currentProjectName = result.projectName;
     if (result.projectToken) currentProjectToken = result.projectToken;
@@ -554,30 +557,39 @@ async function refreshProjectList() {
     projectNewButton.disabled = projects.length >= 100;
     try {
       const storage = await nativeRequest("storage-info");
+      if (requestId !== null && !fileListRequests.isCurrent(requestId)) return false;
       if (storage.location) storageLocation.textContent = storage.location;
     } catch (_) {}
+    return true;
   } catch (error) {
+    if (requestId !== null && !fileListRequests.isCurrent(requestId)) return false;
     projectSelect.disabled = true;
     projectRenameButton.disabled = true;
     projectDeleteButton.disabled = true;
     filesFooter.textContent = error.message || "Daftar proyek tidak dapat dibaca.";
+    return false;
   }
 }
 
 async function refreshFileList() {
+  const requestId = fileListRequests.begin();
+  const requestedProject = currentProjectName;
   filesList.replaceChildren();
   const loading = document.createElement("div");
   loading.className = "files-empty";
   loading.textContent = "Memuat file proyek...";
   filesList.append(loading);
   try {
-    await refreshProjectList();
+    const projectListCurrent = await refreshProjectList(requestId);
+    if (!projectListCurrent || !fileListRequests.isCurrent(requestId) || currentProjectName !== requestedProject) return;
     const result = await nativeRequest("list-files");
+    if (!fileListRequests.isCurrent(requestId) || currentProjectName !== requestedProject) return;
     const files = Array.isArray(result.files) ? result.files : [];
     currentProjectFiles = files;
     renderFileList(files);
     filesFooter.textContent = files.length + " item · Maksimal 300 entri, kedalaman folder 8 tingkat";
   } catch (error) {
+    if (!fileListRequests.isCurrent(requestId)) return;
     filesList.replaceChildren();
     const message = document.createElement("div");
     message.className = "files-error";
@@ -587,6 +599,7 @@ async function refreshFileList() {
 }
 
 function loadProjectEntry(projectName, content, savedContent, projectToken) {
+  fileListRequests.invalidate();
   currentProjectName = projectName;
   if (projectToken) currentProjectToken = projectToken;
   entryPath = "index.html";
@@ -614,6 +627,7 @@ async function switchProject(name) {
   const previousProject = currentProjectName;
   const previousToken = currentProjectToken;
   let nativeSwitched = false;
+  fileListRequests.invalidate();
   projectSelect.disabled = true;
   try {
     await saveController.flushNow();
@@ -645,6 +659,7 @@ async function switchProject(name) {
     currentProjectToken = previousToken;
     projectNameLabel.textContent = previousProject;
     projectSelect.value = previousProject;
+    renderFileList(currentProjectFiles);
   } finally {
     projectSelect.disabled = false;
   }
