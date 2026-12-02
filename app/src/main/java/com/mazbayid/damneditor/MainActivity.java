@@ -46,13 +46,15 @@ import java.util.List;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public final class MainActivity extends Activity {
     private volatile WebView webView;
-    private File projectDirectory;
-    private SafProjectStorage sharedProjectStorage;
+    private volatile File projectDirectory;
+    private volatile SafProjectStorage sharedProjectStorage;
+    private final ConcurrentHashMap<String, WebViewAssetLoader> projectAssetLoaders = new ConcurrentHashMap<>();
     private final ExecutorService storageExecutor = Executors.newSingleThreadExecutor();
     private static final int REQUEST_IMPORT_PROJECT = 9101;
     private static final int REQUEST_EXPORT_PROJECT = 9102;
@@ -80,12 +82,6 @@ public final class MainActivity extends Activity {
         WebViewAssetLoader appAssetLoader = new WebViewAssetLoader.Builder()
                 .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))
                 .build();
-        WebViewAssetLoader projectAssetLoader = new WebViewAssetLoader.Builder()
-                .setDomain("damneditor-preview.local")
-                .addPathHandler("/project/", path -> serveProjectFile(path))
-                .addPathHandler("/preview/", path -> serveStandalonePreview(path))
-                .build();
-
         webView = new WebView(this);
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -165,9 +161,20 @@ public final class MainActivity extends Activity {
             @Override
             public android.webkit.WebResourceResponse shouldInterceptRequest(
                     WebView view, android.webkit.WebResourceRequest request) {
-                WebResourceResponse projectResponse = projectAssetLoader.shouldInterceptRequest(request.getUrl());
-                if (projectResponse != null) return projectResponse;
-                return appAssetLoader.shouldInterceptRequest(request.getUrl());
+                Uri requestUri = request.getUrl();
+                String host = requestUri.getHost();
+                String projectName = projectNameFromPreviewHost(host);
+                if (projectName != null) {
+                    WebViewAssetLoader loader = projectAssetLoaders.computeIfAbsent(host, key ->
+                            new WebViewAssetLoader.Builder()
+                                    .setDomain(key)
+                                    .addPathHandler("/project/", path -> serveProjectFile(projectName, path))
+                                    .addPathHandler("/preview/", path -> serveStandalonePreview(projectName, path))
+                                    .build());
+                    WebResourceResponse projectResponse = loader.shouldInterceptRequest(requestUri);
+                    if (projectResponse != null) return projectResponse;
+                }
+                return appAssetLoader.shouldInterceptRequest(requestUri);
             }
         });
 
@@ -194,26 +201,27 @@ public final class MainActivity extends Activity {
                 && "appassets.androidplatform.net".equalsIgnoreCase(uri.getHost());
     }
 
-    private WebResourceResponse serveStandalonePreview(String requestedPath) {
+    private WebResourceResponse serveStandalonePreview(String projectName, String requestedPath) {
         try {
             String path = Uri.decode(requestedPath);
             if (path.startsWith("/")) path = path.substring(1);
             String fileName = path.substring(path.lastIndexOf('/') + 1);
             long fileLength;
             if (sharedProjectStorage != null) {
-                DocumentFile document = sharedProjectStorage.resolve(path);
+                DocumentFile document = sharedProjectStorage.resolveInProject(projectName, path);
                 if (document == null || !document.isFile()) return notFoundResponse();
                 fileLength = document.length();
             } else {
-                File file = resolveSafeFile(path);
+                File file = resolveSafeFileForProject(projectName, path);
                 if (!file.isFile()) return notFoundResponse();
                 fileLength = file.length();
             }
             if (fileLength > 2 * 1024 * 1024) return notFoundResponse();
             String lower = fileName.toLowerCase(java.util.Locale.ROOT);
             String baseDirectory = path.contains("/") ? path.substring(0, path.lastIndexOf('/') + 1) : "";
-            String baseUrl = "https://damneditor-preview.local/project/" + encodeProjectPath(baseDirectory);
-            String resourceUrl = "https://damneditor-preview.local/project/" + encodeProjectPath(path);
+            String origin = projectPreviewOrigin(projectName);
+            String baseUrl = origin + "/project/" + encodeProjectPath(baseDirectory);
+            String resourceUrl = origin + "/project/" + encodeProjectPath(path);
             String html = "<!doctype html><html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><base href='" + baseUrl + "'>" + previewDiagnosticsScript();
             if (lower.endsWith(".css")) {
                 html += "<link rel='stylesheet' href='" + resourceUrl + "'></head><body><main style='font:14px system-ui;padding:20px'><h2>CSS preview</h2><p>Style diterapkan pada halaman demonstrasi.</p><button>Button</button></main></body></html>";
@@ -244,7 +252,7 @@ public final class MainActivity extends Activity {
         return "<script>(function(){function send(level,args){var msg=Array.prototype.map.call(args,function(v){try{return typeof v==='string'?v:JSON.stringify(v)}catch(e){return String(v)}}).join(' ').slice(0,4000);parent.postMessage({type:'damneditor-console',level:level,message:msg,timestamp:Date.now()},'*')}['log','info','warn','error'].forEach(function(level){var original=console[level];console[level]=function(){send(level,arguments);if(original)original.apply(console,arguments)}});window.addEventListener('error',function(e){var m=e.message||'Script error';send('error',[m]);parent.postMessage({type:'damneditor-preview-error',message:m},'*')});window.addEventListener('unhandledrejection',function(e){var m=String(e.reason);send('error',['Unhandled promise rejection: '+m]);parent.postMessage({type:'damneditor-preview-error',message:m},'*')})})();</script>";
     }
 
-    private WebResourceResponse serveProjectFile(String requestedPath) {
+    private WebResourceResponse serveProjectFile(String projectName, String requestedPath) {
         try {
             String path = Uri.decode(requestedPath);
             if (path.startsWith("/")) path = path.substring(1);
@@ -252,7 +260,7 @@ public final class MainActivity extends Activity {
             String mime = mimeTypeFor(fileName);
             InputStream stream;
             if (sharedProjectStorage != null) {
-                DocumentFile document = sharedProjectStorage.resolve(path);
+                DocumentFile document = sharedProjectStorage.resolveInProject(projectName, path);
                 if (document == null || !document.isFile() || document.length() > 10 * 1024 * 1024) return notFoundResponse();
                 InputStream source = getContentResolver().openInputStream(document.getUri());
                 if (source == null) return notFoundResponse();
@@ -267,7 +275,7 @@ public final class MainActivity extends Activity {
                     stream = source;
                 }
             } else {
-                File file = resolveSafeFile(path);
+                File file = resolveSafeFileForProject(projectName, path);
                 if (!file.isFile() || file.length() > 10 * 1024 * 1024) return notFoundResponse();
                 if ("text/html".equals(mime)) {
                     String html = new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
@@ -284,6 +292,68 @@ public final class MainActivity extends Activity {
         } catch (Exception ignored) {
             return notFoundResponse();
         }
+    }
+
+    private String projectPreviewOrigin(String projectName) throws Exception {
+        String safeName = SafProjectStorage.validateProjectName(projectName);
+        byte[] bytes = safeName.getBytes(StandardCharsets.UTF_8);
+        StringBuilder token = new StringBuilder(bytes.length * 2);
+        for (byte value : bytes) token.append(String.format(java.util.Locale.ROOT, "%02x", value & 0xff));
+        return "https://p-" + token + ".damneditor-preview.local";
+    }
+
+    private String projectNameFromPreviewHost(String host) {
+        if (host == null) return null;
+        String suffix = ".damneditor-preview.local";
+        String normalized = host.toLowerCase(java.util.Locale.ROOT);
+        if (!normalized.endsWith(suffix)) return null;
+        String label = normalized.substring(0, normalized.length() - suffix.length());
+        if (!label.startsWith("p-")) return null;
+        String token = label.substring(2);
+        if (token.isEmpty() || token.length() > 160 || token.length() % 2 != 0) return null;
+        byte[] bytes = new byte[token.length() / 2];
+        for (int i = 0; i < bytes.length; i++) {
+            int high = Character.digit(token.charAt(i * 2), 16);
+            int low = Character.digit(token.charAt(i * 2 + 1), 16);
+            if (high < 0 || low < 0) return null;
+            bytes[i] = (byte) ((high << 4) | low);
+        }
+        try {
+            return SafProjectStorage.validateProjectName(new String(bytes, StandardCharsets.UTF_8));
+        } catch (IllegalArgumentException invalid) {
+            return null;
+        }
+    }
+
+    private File resolveSafeFileForProject(String projectName, String relativePath) throws Exception {
+        File root = projectDirectory.getParentFile();
+        if (root == null) throw new SecurityException("Project root is unavailable");
+        File project = new File(root, SafProjectStorage.validateProjectName(projectName)).getCanonicalFile();
+        File canonicalRoot = root.getCanonicalFile();
+        if (!project.getParentFile().equals(canonicalRoot) || !project.isDirectory()
+                || Files.isSymbolicLink(project.toPath())) throw new SecurityException("Project does not exist");
+        if (relativePath == null || relativePath.trim().isEmpty() || relativePath.length() > 240) {
+            throw new IllegalArgumentException("Invalid project path");
+        }
+        String normalized = relativePath.replace('\\', '/');
+        if (normalized.startsWith("/") || normalized.endsWith("/")) throw new SecurityException("Invalid project path");
+        String[] segments = normalized.split("/", -1);
+        if (segments.length > 8) throw new SecurityException("Project path is too deep");
+        File cursor = project;
+        for (String segment : segments) {
+            if (segment.isEmpty() || segment.equals(".") || segment.equals("..")
+                    || segment.indexOf(':') >= 0 || segment.indexOf(0) >= 0
+                    || !segment.matches("[A-Za-z0-9][A-Za-z0-9._ -]{0,79}")) {
+                throw new SecurityException("Invalid project path");
+            }
+            cursor = new File(cursor, segment);
+            if (Files.isSymbolicLink(cursor.toPath())) throw new SecurityException("Symbolic links are not allowed in the project");
+        }
+        File target = cursor.getCanonicalFile();
+        if (!target.getPath().startsWith(project.getCanonicalPath() + File.separator)) {
+            throw new SecurityException("Path escapes project");
+        }
+        return target;
     }
 
     private WebResourceResponse notFoundResponse() {
