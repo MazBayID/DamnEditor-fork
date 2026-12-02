@@ -70,10 +70,11 @@ final class SafProjectStorage {
         return storage;
     }
 
-    private SafProjectStorage(Context context, DocumentFile projectsDirectory, DocumentFile projectDirectory) {
+    private SafProjectStorage(Context context, DocumentFile projectsDirectory, DocumentFile projectDirectory, String projectsDisplayPath) {
         this.context = context.getApplicationContext();
         this.resolver = context.getContentResolver();
         this.projectsDirectory = projectsDirectory;
+        this.projectsDisplayPath = projectsDisplayPath;
         this.projectDirectory = projectDirectory;
     }
 
@@ -93,7 +94,7 @@ final class SafProjectStorage {
         }
     }
 
-    String getProjectsName() { return projectsDirectory.getName() == null ? "projects" : projectsDirectory.getName(); }
+    String getProjectsName() { return projectsDisplayPath; }
     DocumentFile getProjectDirectory() { return projectDirectory; }
 
     DocumentFile resolve(String relativePath) throws Exception {
