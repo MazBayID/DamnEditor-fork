@@ -48,7 +48,12 @@ final class SafProjectStorage {
         }
         SafProjectStorage storage = new SafProjectStorage(context, root, project);
         if (created && seedDirectory != null && seedDirectory.isDirectory()) {
-            storage.copySeedDirectory(seedDirectory, project, 0);
+            try {
+                storage.copySeedDirectory(seedDirectory, project, 0);
+            } catch (Exception error) {
+                storage.deleteTree(project);
+                throw error;
+            }
         }
         return storage;
     }
@@ -116,7 +121,7 @@ final class SafProjectStorage {
         for (DocumentFile child : children) {
             if (result.length() >= MAX_ENTRIES) break;
             String name = child.getName();
-            if (name == null || name.isEmpty() || name.endsWith(".saving")) continue;
+            if (name == null || name.isEmpty() || name.endsWith(".saving") || name.startsWith(".de-")) continue;
             String path = relative.isEmpty() ? name : relative + "/" + name;
             if (child.isDirectory()) {
                 JSONObject item = new JSONObject();
@@ -407,7 +412,7 @@ final class SafProjectStorage {
     }
 
     private String[] validatePath(String path) {
-        if (path == null || path.trim().isEmpty() || path.length() > 240 || path.startsWith("/") || path.endsWith("/") || path.contains("\\\\")) {
+        if (path == null || path.trim().isEmpty() || path.length() > 240 || path.startsWith("/") || path.endsWith("/") || path.contains("\\")) {
             throw new SecurityException("Path proyek tidak valid");
         }
         String[] parts = path.split("/", -1);
