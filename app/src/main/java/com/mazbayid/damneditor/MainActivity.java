@@ -769,7 +769,7 @@ public final class MainActivity extends Activity {
             File entry = new File(staging, "index.html");
             if (!entry.isFile()) {
                 try (FileOutputStream output = new FileOutputStream(entry)) {
-                    output.write("<!doctype html><html><head><meta charset=\\"utf-8\\"><meta name=\\"viewport\\" content=\\"width=device-width,initial-scale=1\\"><title>Imported project</title></head><body><h1>Imported project</h1></body></html>".getBytes(StandardCharsets.UTF_8));
+                    output.write("<!doctype html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Imported project</title></head><body><h1>Imported project</h1></body></html>".getBytes(StandardCharsets.UTF_8));
                 }
             }
             File backup = new File(projectsRoot, ".backup-" + UUID.randomUUID());
