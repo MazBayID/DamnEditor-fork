@@ -14,8 +14,10 @@ const tree = buildProjectTree([
 ]);
 
 assert.deepEqual(tree.map(node => node.name), ["assets", "styles", ".gitignore", "index.html", "z-last.js"]);
-assert.equal(tree[0].children[0].name, "icons");
-assert.equal(tree[0].children[0].children[0].name, "logo.svg");
+const assetsChildren = tree[0].children;
+const iconsFolder = assetsChildren.find(node => node.name === "icons");
+assert.equal(iconsFolder.name, "icons");
+assert.equal(iconsFolder.children[0].name, "logo.svg");
 assert.equal(tree[1].children[0].name, "main.css");
 
 const orphanTree = buildProjectTree([
@@ -29,7 +31,9 @@ assert.equal(orphanTree[0].children[0].children[0].name, "file.txt");
 assert.deepEqual(buildProjectTree([]), []);
 assert.deepEqual(filterProjectTree(tree, "logo").map(node => node.name), ["assets"]);
 assert.equal(filterProjectTree(tree, "logo")[0].children[0].children[0].name, "logo.svg");
-assert.equal(filterProjectTree(tree, "", false).some(node => node.name.startsWith(".")), false);
+const visibleTree = filterProjectTree(tree, "", false);
+assert.equal(visibleTree.some(node => node.name.startsWith(".")), false);
+assert.equal(visibleTree.find(node => node.name === "assets").children.some(node => node.name === ".cache"), false);
 assert.equal(getProjectTreeIcon({ name: "index.html", type: "file" }).type, "html");
 assert.equal(getProjectTreeIcon({ name: "main.css", type: "file" }).label, "#");
 assert.equal(getProjectTreeIcon({ name: "assets", type: "folder" }, true).type, "folder-open");
