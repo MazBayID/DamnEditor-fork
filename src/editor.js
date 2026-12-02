@@ -218,7 +218,11 @@ let previewRenderToken = 0;
 
 function projectPreviewUrl(path, version, mode = "project") {
   const encoded = path.split("/").map(encodeURIComponent).join("/");
-  return "https://damneditor-preview.local/" + mode + "/" + encoded + "?v=" + version;
+  const projectToken = Array.from(currentProjectName)
+    .map(character => character.charCodeAt(0).toString(16).padStart(2, "0"))
+    .join("");
+  const origin = "https://p-" + projectToken + ".damneditor-preview.local";
+  return origin + "/" + mode + "/" + encoded + "?v=" + version;
 }
 
 async function renderPreview() {
@@ -579,6 +583,7 @@ async function renameActiveProject() {
     migrateProjectRecoveryDrafts(oldName, currentProjectName);
     projectNameLabel.textContent = currentProjectName;
     await refreshProjectList();
+    renderPreview();
     filesFooter.textContent = "Proyek berhasil diubah namanya.";
   } catch (error) {
     filesFooter.textContent = error.message || "Nama proyek tidak dapat diubah.";
