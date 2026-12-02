@@ -405,6 +405,37 @@ final class SafProjectStorage {
         deleteTree(backup);
     }
 
+
+    void copyProjectTo(File destination) throws Exception {
+        if (!destination.exists() && !destination.mkdirs()) {
+            throw new IllegalStateException("Tidak dapat menyiapkan salinan proyek");
+        }
+        copyDocumentDirectory(projectDirectory, destination, 0, new int[]{0});
+    }
+
+    private void copyDocumentDirectory(DocumentFile source, File destination, int depth, int[] count) throws Exception {
+        if (depth > MAX_DEPTH) throw new IllegalArgumentException("Folder proyek terlalu dalam");
+        DocumentFile[] children = source.listFiles();
+        for (DocumentFile child : children) {
+            if (++count[0] > MAX_ENTRIES) throw new IllegalArgumentException("Proyek memiliki lebih dari 300 entri");
+            String name = child.getName();
+            if (name == null || name.startsWith(".de-")) continue;
+            File target = new File(destination, name);
+            if (child.isDirectory()) {
+                if (!target.mkdir() && !target.isDirectory()) throw new IllegalStateException("Tidak dapat menyalin folder proyek");
+                copyDocumentDirectory(child, target, depth + 1, count);
+            } else if (child.isFile()) {
+                if (child.length() > 10L * 1024L * 1024L) throw new IllegalArgumentException("File terlalu besar untuk dipindahkan");
+                try (InputStream input = resolver.openInputStream(child.getUri());
+                     OutputStream output = new java.io.FileOutputStream(target)) {
+                    if (input == null) throw new IllegalStateException("Tidak dapat membaca file proyek");
+                    byte[] buffer = new byte[8192]; int read;
+                    while ((read = input.read(buffer)) != -1) output.write(buffer, 0, read);
+                }
+            }
+        }
+    }
+
     private void deleteTree(DocumentFile file) throws Exception {
         if (file.isDirectory()) {
             for (DocumentFile child : file.listFiles()) deleteTree(child);
