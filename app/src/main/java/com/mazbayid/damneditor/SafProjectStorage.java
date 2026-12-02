@@ -15,6 +15,7 @@ import java.io.FileInputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.UUID;
@@ -235,7 +236,7 @@ final class SafProjectStorage {
         File[] children = source.listFiles();
         if (children == null) return;
         for (File child : children) {
-            if (child.isSymbolicLink() || child.getName().endsWith(".saving") || child.getName().startsWith(".de-")) continue;
+            if (Files.isSymbolicLink(child.toPath()) || child.getName().endsWith(".saving") || child.getName().startsWith(".de-")) continue;
             if (child.isDirectory()) {
                 DocumentFile directory = target.createDirectory(child.getName());
                 if (directory != null) copySeedDirectory(child, directory, depth + 1);
@@ -249,7 +250,7 @@ final class SafProjectStorage {
     }
 
     private String[] validatePath(String path) {
-        if (path == null || path.trim().isEmpty() || path.length() > 240 || path.startsWith("/") || path.endsWith("/") || path.indexOf('\\\\') >= 0) {
+        if (path == null || path.trim().isEmpty() || path.length() > 240 || path.startsWith("/") || path.endsWith("/") || path.contains("\\\\")) {
             throw new SecurityException("Path proyek tidak valid");
         }
         String[] parts = path.split("/", -1);
