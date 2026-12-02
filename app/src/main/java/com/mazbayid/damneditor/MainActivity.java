@@ -206,17 +206,21 @@ public final class MainActivity extends Activity {
             String path = stripProjectRoute(projectName, requestedPath);
             if (path == null || path.isEmpty()) return notFoundResponse();
             String fileName = path.substring(path.lastIndexOf('/') + 1);
-            long fileLength;
             if (sharedProjectStorage != null) {
                 DocumentFile document = sharedProjectStorage.resolveInProject(projectName, path);
-                if (document == null || !document.isFile()) return notFoundResponse();
-                fileLength = document.length();
+                if (document == null || !document.isFile()
+                        || document.length() > 2L * 1024L * 1024L) return notFoundResponse();
+                try (InputStream input = getContentResolver().openInputStream(document.getUri())) {
+                    if (input == null) return notFoundResponse();
+                    ensureStreamWithinLimit(input, 2L * 1024L * 1024L);
+                }
             } else {
                 File file = resolveSafeFileForProject(projectName, path);
-                if (!file.isFile()) return notFoundResponse();
-                fileLength = file.length();
+                if (!file.isFile() || file.length() > 2L * 1024L * 1024L) return notFoundResponse();
+                try (InputStream input = Files.newInputStream(file.toPath())) {
+                    ensureStreamWithinLimit(input, 2L * 1024L * 1024L);
+                }
             }
-            if (fileLength > 2 * 1024 * 1024) return notFoundResponse();
             String lower = fileName.toLowerCase(java.util.Locale.ROOT);
             String baseDirectory = path.contains("/") ? path.substring(0, path.lastIndexOf('/') + 1) : "";
             String origin = projectPreviewOrigin(projectName);
@@ -262,28 +266,32 @@ public final class MainActivity extends Activity {
             InputStream stream;
             if (sharedProjectStorage != null) {
                 DocumentFile document = sharedProjectStorage.resolveInProject(projectName, path);
-                if (document == null || !document.isFile() || document.length() > 10 * 1024 * 1024) return notFoundResponse();
+                if (document == null || !document.isFile()
+                        || document.length() > 10L * 1024L * 1024L) return notFoundResponse();
                 InputStream source = getContentResolver().openInputStream(document.getUri());
                 if (source == null) return notFoundResponse();
                 if ("text/html".equals(mime)) {
-                    try (InputStream input = source; ByteArrayOutputStream output = new ByteArrayOutputStream()) {
-                        byte[] buffer = new byte[8192]; int read;
-                        while ((read = input.read(buffer)) != -1) output.write(buffer, 0, read);
-                        String html = injectPreviewDiagnostics(output.toString("UTF-8"));
+                    try (InputStream input = source) {
+                        byte[] bytes = readLimitedBytes(input, 10L * 1024L * 1024L);
+                        String html = injectPreviewDiagnostics(new String(bytes, StandardCharsets.UTF_8));
                         stream = new ByteArrayInputStream(html.getBytes(StandardCharsets.UTF_8));
                     }
                 } else {
-                    stream = source;
+                    stream = new LimitedInputStream(source, 10L * 1024L * 1024L);
                 }
             } else {
                 File file = resolveSafeFileForProject(projectName, path);
-                if (!file.isFile() || file.length() > 10 * 1024 * 1024) return notFoundResponse();
+                if (!file.isFile() || file.length() > 10L * 1024L * 1024L) return notFoundResponse();
                 if ("text/html".equals(mime)) {
-                    String html = new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
-                    html = injectPreviewDiagnostics(html);
+                    byte[] bytes;
+                    try (InputStream input = Files.newInputStream(file.toPath())) {
+                        bytes = readLimitedBytes(input, 10L * 1024L * 1024L);
+                    }
+                    String html = injectPreviewDiagnostics(new String(bytes, StandardCharsets.UTF_8));
                     stream = new ByteArrayInputStream(html.getBytes(StandardCharsets.UTF_8));
                 } else {
-                    stream = Files.newInputStream(file.toPath());
+                    stream = new LimitedInputStream(Files.newInputStream(file.toPath()),
+                            10L * 1024L * 1024L);
                 }
             }
             java.util.Map<String, String> headers = new java.util.HashMap<>();
@@ -377,6 +385,72 @@ public final class MainActivity extends Activity {
             throw new SecurityException("Path escapes project");
         }
         return target;
+    }
+
+    private static byte[] readLimitedBytes(InputStream input, long maxBytes) throws java.io.IOException {
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
+        byte[] buffer = new byte[8192];
+        long total = 0L;
+        int read;
+        while ((read = input.read(buffer)) != -1) {
+            total += read;
+            if (total > maxBytes) {
+                throw new java.io.IOException("Stream exceeds the allowed size limit");
+            }
+            output.write(buffer, 0, read);
+        }
+        return output.toByteArray();
+    }
+
+    private static void ensureStreamWithinLimit(InputStream input, long maxBytes)
+            throws java.io.IOException {
+        byte[] buffer = new byte[8192];
+        long total = 0L;
+        int read;
+        while ((read = input.read(buffer)) != -1) {
+            total += read;
+            if (total > maxBytes) {
+                throw new java.io.IOException("Stream exceeds the allowed size limit");
+            }
+        }
+    }
+
+    private static final class LimitedInputStream extends java.io.FilterInputStream {
+        private final long maxBytes;
+        private long bytesRead;
+
+        LimitedInputStream(InputStream input, long maxBytes) {
+            super(input);
+            if (maxBytes < 0L) throw new IllegalArgumentException("maxBytes must not be negative");
+            this.maxBytes = maxBytes;
+        }
+
+        @Override
+        public int read() throws java.io.IOException {
+            if (bytesRead >= maxBytes) {
+                int extra = in.read();
+                if (extra == -1) return -1;
+                throw new java.io.IOException("Stream exceeds the allowed size limit");
+            }
+            int value = in.read();
+            if (value != -1) bytesRead++;
+            return value;
+        }
+
+        @Override
+        public int read(byte[] buffer, int offset, int length) throws java.io.IOException {
+            if (length == 0) return 0;
+            long remaining = maxBytes - bytesRead;
+            if (remaining <= 0L) {
+                int extra = in.read();
+                if (extra == -1) return -1;
+                throw new java.io.IOException("Stream exceeds the allowed size limit");
+            }
+            int allowed = (int) Math.min((long) length, remaining);
+            int read = in.read(buffer, offset, allowed);
+            if (read > 0) bytesRead += read;
+            return read;
+        }
     }
 
     private WebResourceResponse notFoundResponse() {
@@ -485,8 +559,11 @@ public final class MainActivity extends Activity {
                     boolean exists = file.isFile();
                     String content = "";
                     if (exists) {
-                        if (file.length() > 2 * 1024 * 1024) throw new IllegalArgumentException("File exceeds the 2 MB editor limit");
-                        content = new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
+                        if (file.length() > 2L * 1024L * 1024L) throw new IllegalArgumentException("File exceeds the 2 MB editor limit");
+                        try (InputStream input = Files.newInputStream(file.toPath())) {
+                            content = new String(readLimitedBytes(input, 2L * 1024L * 1024L),
+                                    StandardCharsets.UTF_8);
+                        }
                     }
                     data.put("exists", exists);
                     data.put("content", content);
