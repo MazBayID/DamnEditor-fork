@@ -185,3 +185,14 @@ body{display:flex;flex-direction:column}
 /* Project folder management actions */
 .project-file-actions button{min-width:48px}
 .project-file-actions button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* Expandable project tree */
+.project-file{padding-left:calc(10px + var(--tree-depth,0) * 14px)}
+.project-file-icon.folder{width:38px;border:0;background:transparent;color:#a9c7f3;font-size:11px;white-space:nowrap}
+.project-folder-row{position:relative}
+.project-folder-row>.project-file{font-weight:650}
+.project-file-row{gap:4px}
+.project-file-actions button{min-width:30px}
+.files-header>div span{max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.project-transfer{flex-wrap:wrap}
+.project-transfer button{flex:1 1 calc(50% - 7px)}

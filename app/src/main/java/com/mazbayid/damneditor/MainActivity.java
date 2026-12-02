@@ -22,6 +22,7 @@ import android.webkit.WebResourceResponse;
 import android.net.Uri;
 
 import androidx.webkit.WebViewAssetLoader;
+import androidx.documentfile.provider.DocumentFile;
 import androidx.webkit.WebMessageCompat;
 import androidx.webkit.WebViewCompat;
 import androidx.webkit.WebViewFeature;
@@ -32,6 +33,7 @@ import org.json.JSONArray;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -50,10 +52,12 @@ import java.util.concurrent.Executors;
 public final class MainActivity extends Activity {
     private volatile WebView webView;
     private File projectDirectory;
+    private SafProjectStorage sharedProjectStorage;
     private final ExecutorService storageExecutor = Executors.newSingleThreadExecutor();
     private static final int REQUEST_IMPORT_PROJECT = 9101;
     private static final int REQUEST_EXPORT_PROJECT = 9102;
     private static final int REQUEST_IMPORT_HTML = 9103;
+    private static final int REQUEST_PROJECTS_TREE = 9104;
     private static final long MAX_HTML_IMPORT_BYTES = 2L * 1024L * 1024L;
     private static final long MAX_ARCHIVE_BYTES = 50L * 1024L * 1024L;
     private static final long MAX_ARCHIVE_FILE_BYTES = 10L * 1024L * 1024L;
@@ -71,6 +75,7 @@ public final class MainActivity extends Activity {
             throw new IllegalStateException("Cannot create the default project directory");
         }
         ensureStarterFile();
+        restoreSharedProjectStorage();
 
         WebViewAssetLoader appAssetLoader = new WebViewAssetLoader.Builder()
                 .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))
@@ -193,9 +198,19 @@ public final class MainActivity extends Activity {
         try {
             String path = Uri.decode(requestedPath);
             if (path.startsWith("/")) path = path.substring(1);
-            File file = resolveSafeFile(path);
-            if (!file.isFile() || file.length() > 2 * 1024 * 1024) return notFoundResponse();
-            String lower = file.getName().toLowerCase(java.util.Locale.ROOT);
+            String fileName = path.substring(path.lastIndexOf('/') + 1);
+            long fileLength;
+            if (sharedProjectStorage != null) {
+                DocumentFile document = sharedProjectStorage.resolve(path);
+                if (document == null || !document.isFile()) return notFoundResponse();
+                fileLength = document.length();
+            } else {
+                File file = resolveSafeFile(path);
+                if (!file.isFile()) return notFoundResponse();
+                fileLength = file.length();
+            }
+            if (fileLength > 2 * 1024 * 1024) return notFoundResponse();
+            String lower = fileName.toLowerCase(java.util.Locale.ROOT);
             String baseDirectory = path.contains("/") ? path.substring(0, path.lastIndexOf('/') + 1) : "";
             String baseUrl = "https://damneditor-preview.local/project/" + encodeProjectPath(baseDirectory);
             String resourceUrl = "https://damneditor-preview.local/project/" + encodeProjectPath(path);
@@ -233,17 +248,34 @@ public final class MainActivity extends Activity {
         try {
             String path = Uri.decode(requestedPath);
             if (path.startsWith("/")) path = path.substring(1);
-            File file = resolveSafeFile(path);
-            if (!file.isFile()) return notFoundResponse();
-            if (file.length() > 10 * 1024 * 1024) return notFoundResponse();
-            String mime = mimeTypeFor(file.getName());
+            String fileName = path.substring(path.lastIndexOf('/') + 1);
+            String mime = mimeTypeFor(fileName);
             InputStream stream;
-            if ("text/html".equals(mime)) {
-                String html = new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
-                html = injectPreviewDiagnostics(html);
-                stream = new ByteArrayInputStream(html.getBytes(StandardCharsets.UTF_8));
+            if (sharedProjectStorage != null) {
+                DocumentFile document = sharedProjectStorage.resolve(path);
+                if (document == null || !document.isFile() || document.length() > 10 * 1024 * 1024) return notFoundResponse();
+                InputStream source = getContentResolver().openInputStream(document.getUri());
+                if (source == null) return notFoundResponse();
+                if ("text/html".equals(mime)) {
+                    try (InputStream input = source; ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+                        byte[] buffer = new byte[8192]; int read;
+                        while ((read = input.read(buffer)) != -1) output.write(buffer, 0, read);
+                        String html = injectPreviewDiagnostics(output.toString("UTF-8"));
+                        stream = new ByteArrayInputStream(html.getBytes(StandardCharsets.UTF_8));
+                    }
+                } else {
+                    stream = source;
+                }
             } else {
-                stream = Files.newInputStream(file.toPath());
+                File file = resolveSafeFile(path);
+                if (!file.isFile() || file.length() > 10 * 1024 * 1024) return notFoundResponse();
+                if ("text/html".equals(mime)) {
+                    String html = new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
+                    html = injectPreviewDiagnostics(html);
+                    stream = new ByteArrayInputStream(html.getBytes(StandardCharsets.UTF_8));
+                } else {
+                    stream = Files.newInputStream(file.toPath());
+                }
             }
             java.util.Map<String, String> headers = new java.util.HashMap<>();
             headers.put("Cache-Control", "no-store, no-cache, must-revalidate");
@@ -327,12 +359,21 @@ public final class MainActivity extends Activity {
             launchHtmlImportPicker(id, replyProxy);
             return;
         }
+        if ("choose-project-folder".equals(action)) {
+            launchProjectsFolderPicker(id, replyProxy);
+            return;
+        }
         storageExecutor.execute(() -> {
             boolean ok = false;
             JSONObject data = new JSONObject();
             String error = null;
             try {
-                if ("read-file".equals(action)) {
+                if ("storage-info".equals(action) && sharedProjectStorage == null) {
+                    data.put("location", "Internal app storage · private fallback");
+                    ok = true;
+                } else if (sharedProjectStorage != null) {
+                    ok = handleSharedStorageAction(action, request, data);
+                } else if ("read-file".equals(action)) {
                     String path = request.optString("path", "");
                     File file = resolveSafeFile(path);
                     boolean exists = file.isFile();
@@ -678,6 +719,40 @@ public final class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQUEST_PROJECTS_TREE) {
+            if (resultCode != RESULT_OK || data == null || data.getData() == null) {
+                finishSafRequest(false, null, "Pemilihan folder dibatalkan");
+                return;
+            }
+            Uri treeUri = data.getData();
+            int flags = data.getFlags() & (Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+            storageExecutor.execute(() -> {
+                try {
+                    getContentResolver().takePersistableUriPermission(treeUri, flags);
+                    File migrationSeed = projectDirectory;
+                    File temporarySeed = null;
+                    SafProjectStorage selected;
+                    try {
+                        if (sharedProjectStorage != null) {
+                            temporarySeed = new File(getCacheDir(), "damneditor-migration-" + UUID.randomUUID());
+                            sharedProjectStorage.copyProjectTo(temporarySeed);
+                            migrationSeed = temporarySeed;
+                        }
+                        selected = SafProjectStorage.open(this, treeUri, migrationSeed);
+                    } finally {
+                        if (temporarySeed != null) deleteRecursively(temporarySeed);
+                    }
+                    sharedProjectStorage = selected;
+                    getSharedPreferences("damneditor-storage", MODE_PRIVATE).edit().putString("projects_tree_uri", treeUri.toString()).apply();
+                    JSONObject result = new JSONObject();
+                    result.put("location", selected.getProjectsName() + "/first-project");
+                    runOnUiThread(() -> finishSafRequest(true, result, null));
+                } catch (Exception error) {
+                    runOnUiThread(() -> finishSafRequest(false, null, "Folder proyek tidak dapat digunakan: " + safeError(error)));
+                }
+            });
+            return;
+        }
         if (requestCode != REQUEST_IMPORT_PROJECT && requestCode != REQUEST_EXPORT_PROJECT
                 && requestCode != REQUEST_IMPORT_HTML) return;
         if (resultCode != RESULT_OK || data == null || data.getData() == null) {
@@ -735,6 +810,73 @@ public final class MainActivity extends Activity {
         }
     }
 
+
+    private void restoreSharedProjectStorage() {
+        String saved = getSharedPreferences("damneditor-storage", MODE_PRIVATE)
+                .getString("projects_tree_uri", null);
+        if (saved == null) return;
+        try {
+            sharedProjectStorage = SafProjectStorage.open(this, Uri.parse(saved), projectDirectory);
+        } catch (Exception ignored) {
+            sharedProjectStorage = null;
+        }
+    }
+
+    private void launchProjectsFolderPicker(String id, androidx.webkit.JavaScriptReplyProxy replyProxy) {
+        if (pendingSafReply != null) {
+            replyBridge(replyProxy, id, false, null, "Operasi penyimpanan lain masih berjalan");
+            return;
+        }
+        try {
+            pendingSafReply = replyProxy;
+            pendingSafRequestId = id;
+            Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
+                    | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                    | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+            startActivityForResult(intent, REQUEST_PROJECTS_TREE);
+        } catch (Exception error) {
+            clearPendingSaf();
+            replyBridge(replyProxy, id, false, null, "Tidak dapat membuka pemilih folder: " + safeError(error));
+        }
+    }
+
+    private boolean handleSharedStorageAction(String action, JSONObject request, JSONObject data) throws Exception {
+        if ("storage-info".equals(action)) {
+            data.put("location", sharedProjectStorage.getProjectsName() + "/first-project");
+        } else if ("read-file".equals(action)) {
+            JSONObject read = sharedProjectStorage.readFile(request.optString("path", ""));
+            data.put("exists", read.optBoolean("exists"));
+            data.put("content", read.optString("content", ""));
+        } else if ("list-files".equals(action)) {
+            data.put("files", sharedProjectStorage.listFiles());
+        } else if ("create-file".equals(action)) {
+            sharedProjectStorage.createFile(request.optString("path", ""), request.optString("content", ""));
+            data.put("path", request.optString("path", ""));
+        } else if ("create-folder".equals(action)) {
+            sharedProjectStorage.createFolder(request.optString("path", ""));
+            data.put("path", request.optString("path", ""));
+        } else if ("rename-file".equals(action)) {
+            sharedProjectStorage.rename(request.optString("path", ""), request.optString("newPath", ""), false);
+            data.put("path", request.optString("newPath", ""));
+        } else if ("rename-folder".equals(action)) {
+            sharedProjectStorage.rename(request.optString("path", ""), request.optString("newPath", ""), true);
+            data.put("path", request.optString("newPath", ""));
+        } else if ("delete-file".equals(action)) {
+            data.put("deletedFiles", sharedProjectStorage.deleteFile(request.optString("path", "")));
+        } else if ("delete-folder".equals(action)) {
+            data.put("deletedFiles", sharedProjectStorage.deleteFolder(request.optString("path", "")));
+        } else if ("save-file".equals(action)) {
+            int revision = request.optInt("revision", -1);
+            if (revision < 0) throw new IllegalArgumentException("Invalid save revision");
+            sharedProjectStorage.saveFile(request.optString("path", ""), request.optString("content", ""));
+            data.put("revision", revision);
+        } else {
+            throw new IllegalArgumentException("Aksi penyimpanan tidak didukung");
+        }
+        return true;
+    }
+
     private void finishSafRequest(boolean ok, JSONObject data, String error) {
         androidx.webkit.JavaScriptReplyProxy reply = pendingSafReply;
         String id = pendingSafRequestId == null ? "" : pendingSafRequestId;
@@ -752,6 +894,10 @@ public final class MainActivity extends Activity {
     }
 
     private void writeProjectArchive(File archive) throws Exception {
+        if (sharedProjectStorage != null) {
+            sharedProjectStorage.writeArchive(archive);
+            return;
+        }
         long[] total = {0L};
         int[] count = {0};
         try (ZipOutputStream zip = new ZipOutputStream(new java.io.BufferedOutputStream(
@@ -809,6 +955,10 @@ public final class MainActivity extends Activity {
         if (!htmlExtension && !htmlMime) {
             throw new IllegalArgumentException("Pilih file HTML (.html atau .htm)");
         }
+        if (sharedProjectStorage != null) {
+            sharedProjectStorage.importHtml(htmlUri);
+            return;
+        }
 
         File projectsRoot = projectDirectory.getParentFile();
         if (projectsRoot == null || (!projectsRoot.exists() && !projectsRoot.mkdirs())) {
@@ -850,6 +1000,10 @@ public final class MainActivity extends Activity {
     }
 
     private void importProjectArchive(Uri archiveUri) throws Exception {
+        if (sharedProjectStorage != null) {
+            sharedProjectStorage.importArchive(archiveUri);
+            return;
+        }
         File projectsRoot = projectDirectory.getParentFile();
         if (projectsRoot == null || (!projectsRoot.exists() && !projectsRoot.mkdirs())) {
             throw new IllegalStateException("Folder penyimpanan proyek tidak tersedia");

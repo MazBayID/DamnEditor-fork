@@ -14,14 +14,15 @@ The first clean application milestone establishes:
 - A searchable Indonesian learning dictionary for HTML, CSS, JavaScript, and CSS colors.
 - Mobile coding shortcut toolbar for brackets, braces, quotes, punctuation, Find, Undo, and Redo.
 - Preview viewport presets (Fit, Mobile, Tablet, Desktop) and manual refresh.
-- Project explorer supports nested file/folder creation, file rename, and file deletion with save-before-rename protection.
-- SAF-based project ZIP import/export and standalone HTML import through Android's system document picker. ZIP import validates archive paths and size/count limits; HTML import accepts .html/.htm files up to 2 MB. Both stage the new project before replacing the active internal project.
+- Project explorer renders an expandable GitHub-style nested tree. Folders can be expanded/collapsed; files and folders support create, rename, and delete with active-file save protection.
+- SAF-based project ZIP import/export and standalone HTML import through Android's system document picker. ZIP import validates archive paths and size/count limits; HTML import accepts .html/.htm files up to 2 MB. Both stage the new project before replacing the active project.
 - A CSS color reference with 148 named colors, HEX/RGB/RGBA/HSL/HSLA output, opacity control, preview, and copy actions. Color values are not inserted into the editor; the separate HTML/CSS/JavaScript dictionary retains its example-insertion action. 
 - An initial internal project file explorer: list existing project files, create root-level files, open HTML/CSS/JS documents, and keep recovery drafts per file. CodeMirror switches syntax mode by extension.
-- Project-aware HTML preview: relative CSS, JavaScript, images, and other project resources are served from an isolated preview origin; standalone CSS/JS files have a basic demonstration preview.
+- Project-aware HTML preview: relative CSS, JavaScript, images, fonts, and other project resources are served from an isolated preview origin; standalone CSS/JS files have a basic demonstration preview.
+- Shared project storage uses Android's Storage Access Framework. Select `DamnEditor` (the app creates `projects/`) or select an existing `DamnEditor/projects` folder. The active workspace is `projects/first-project`; the selected URI permission is persisted across app restarts. Existing internal project files are copied into a newly created/empty `first-project` folder once. Reads, autosaves, tree operations, preview resources, and ZIP/HTML transfer then operate directly on that shared folder.
 - Preview console/runtime diagnostics are injected into project HTML responses and standalone preview wrappers. The native bridge remains restricted to the editor origin.
 
-The current storage adapter is intentionally an internal prototype. Multi-project management, richer Android coding ergonomics, and comprehensive device testing remain later milestones. SAF ZIP import/export is implemented as a copy-in/copy-out workflow; direct editing of external document-provider folders is intentionally not enabled. The dictionary is a learning/reference feature and is not an autocomplete replacement.
+The app still opens one active workspace named `first-project`; a project-switcher for multiple projects is not included yet. Shared storage depends on the selected document provider supporting create, write, and rename operations. If a provider does not support safe rename-based saves, DamnEditor reports a save error rather than silently replacing the original file. The dictionary is a learning/reference feature and is not an autocomplete replacement. The dictionary is a learning/reference feature and is not an autocomplete replacement.
 
 ## Build
 

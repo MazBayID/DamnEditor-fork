@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 
-const [html, css, editor, controller, controllerTests, activity, manifest, gradle, packageJson, dictionary, dictionaryData] = await Promise.all([
+const [html, css, editor, controller, controllerTests, activity, manifest, gradle, packageJson, dictionary, dictionaryData, safStorage] = await Promise.all([
   readFile("app/src/main/assets/index.html", "utf8"),
   readFile("app/src/main/assets/styles.css", "utf8"),
   readFile("src/editor.js", "utf8"),
@@ -12,7 +12,8 @@ const [html, css, editor, controller, controllerTests, activity, manifest, gradl
   readFile("app/build.gradle.kts", "utf8"),
   readFile("package.json", "utf8"),
   readFile("src/dictionary.js", "utf8"),
-  readFile("src/dictionary-data.js", "utf8")
+  readFile("src/dictionary-data.js", "utf8"),
+  readFile("app/src/main/java/com/mazbayid/damneditor/SafProjectStorage.java", "utf8")
 ]);
 
 const ids = html.split('id="').slice(1).map(part => part.split('"')[0]);
@@ -95,7 +96,7 @@ assert.ok(editor.includes("renameProjectFolder") && editor.includes("deleteProje
 assert.ok(editor.includes("File di dalam folder belum tersimpan") && editor.includes("Buka file lain sebelum menghapus folder"), "Folder operations must protect the active document and its pending saves");
 assert.ok(activity.includes('"rename-folder".equals(action)') && activity.includes('"delete-folder".equals(action)'), "Native storage must support folder rename and deletion");
 assert.ok(activity.includes("collectFolderEntries") && activity.includes("Files.isSymbolicLink(child.toPath())") && activity.includes("Folder contains more than 300 entries"), "Folder deletion must reject symlinks and enforce a bounded recursive traversal");
-assert.ok(activity.includes('folder.put("type", "folder")') && editor.includes('file.type === "folder"') && editor.includes('newFileName.value = file.path + "/"'), "Project explorer must display folders and allow creating files inside them");
+assert.ok(activity.includes('folder.put("type", "folder")') && editor.includes('node.type === "folder"') && editor.includes('newFileName.value = node.path + "/"'), "Project explorer must display folders and allow creating files inside them");
 assert.ok(editor.includes("await saveController.flushNow()") && editor.includes("File belum tersimpan; rename dibatalkan."), "Renaming the active file must flush autosave first");
 assert.ok(html.includes('id="new-folder-button"') && css.includes(".project-file-actions"), "Folder and file actions must be visible in the project explorer");
 assert.ok(activity.includes("Files.isSymbolicLink") && activity.includes("visitedDirectories") && activity.includes("result.length() >= 300"), "File listing must skip symlinks and bound traversal");
@@ -107,4 +108,17 @@ assert.ok(activity.includes("relativePath.length() > 240") && activity.includes(
 assert.ok(manifest.includes('android:name=".MainActivity"'), "Manifest must point to the new native shell");
 assert.ok(gradle.includes('applicationId = "com.mazbayid.damneditor"'), "Existing application ID must be preserved");
 assert.ok(gradle.includes("app_logo.webp"), "Existing launcher icon asset must be retained");
+
+assert.ok(html.includes('id="choose-project-folder-button"') && html.includes('id="storage-location"'), "Project explorer must expose persistent shared-folder setup");
+assert.ok(gradle.includes("androidx.documentfile:documentfile:1.0.1"), "Shared folder access must use AndroidX DocumentFile");
+assert.ok(activity.includes("Intent.ACTION_OPEN_DOCUMENT_TREE") && activity.includes("takePersistableUriPermission") && activity.includes("REQUEST_PROJECTS_TREE"), "Shared projects folder must use a persistent SAF tree permission");
+assert.ok(activity.includes("SafProjectStorage.open") && activity.includes("projects_tree_uri"), "Selected projects folder must be restored after app restarts");
+assert.ok(safStorage.includes("DocumentFile.fromTreeUri") && safStorage.includes("listFiles()") && safStorage.includes("createDirectory"), "Shared project storage must operate on SAF directory trees");
+assert.ok(safStorage.includes('selectedRoot.findFile("projects")') && safStorage.includes('selectedRoot.createDirectory("projects")'), "Selecting DamnEditor must create its projects subdirectory automatically");
+assert.ok(safStorage.includes("saveFile(") && safStorage.includes(".de-saving-") && safStorage.includes("renameTo(name)"), "Shared storage saves must stage and replace files before reporting success");
+assert.ok(safStorage.includes("validatePath") && safStorage.includes("MAX_ENTRIES") && safStorage.includes("MAX_DEPTH"), "Shared storage paths and recursive operations must be bounded");
+assert.ok(activity.includes("sharedProjectStorage.resolve(path)") && activity.includes("openInputStream(document.getUri())"), "Preview resources must be served from the selected shared project folder");
+assert.ok(editor.includes("const expandedProjectFolders = new Set()") && editor.includes("expandedProjectFolders.has(node.path)") && editor.includes("renderNode(child, depth + 1)"), "File explorer must render an expandable nested tree");
+assert.ok(editor.includes('nativeRequest("choose-project-folder")') && editor.includes('nativeRequest("storage-info")'), "Editor must connect the shared-folder picker and storage status");
+
 console.log("DamnEditor foundation smoke checks passed.");
