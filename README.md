@@ -26,7 +26,8 @@ The rebuild's product and engineering decisions are maintained in `docs/`:
 | [Visual editor specification](docs/VISUAL_EDITOR_SPEC.md) | Canvas behavior, panels, interactions, and responsive UX |
 | [Code synchronization](docs/CODE_SYNCHRONIZATION.md) | HTML/CSS/JS editing, parsing, conflict handling, and round-trip safety |
 | [Rebuild roadmap](docs/ROADMAP.md) | Ordered milestones, acceptance criteria, and current status |
-| [Engine evaluation](docs/ENGINE_EVALUATION.md) | Initial candidate comparison and Android WebView prototype findings |
+| [Engine evaluation](docs/ENGINE_EVALUATION.md) | Candidate comparison and Android WebView prototype findings |
+| [Open-source integration strategy](docs/OPEN_SOURCE_INTEGRATION_STRATEGY.md) | Reuse strategy, candidate roles, integration gates, and source-safety rules |
 | [Project notes](docs/README.md) | Repository-specific notes and build validation |
 | [Source and license record](KNOW.md) | Upstream attribution, third-party licensing, and compliance checks |
 
@@ -55,6 +56,8 @@ These commands validate/build the current baseline. They do not imply that the v
 
 - [Acode](https://github.com/Acode-Foundation/Acode) — Android editor workflow, project management, extensibility, and source-editing reference. Acode is MIT-licensed; see [KNOW.md](KNOW.md).
 - [GrapesJS](https://github.com/GrapesJS/grapesjs) — a candidate visual-editor framework whose component model, canvas, and code-generation concepts are relevant to evaluation. It is **not yet selected**. Its repository declares BSD 3-Clause; review the exact license and dependency tree before adoption.
-- [GrapesJS documentation](https://grapesjs.com/docs/) — useful technical reference for component models, canvas, and editor customization.
+- [VvvebJs](https://github.com/givanz/VvvebJs) — Apache-2.0 visual page-builder candidate for a separate Android WebView spike.
+- [Amagon HTML Editor](https://github.com/Shin-Aska/amagon-html-editor) — GPL-3.0 desktop editor used as a workflow/synchronization reference; source reuse requires a separate license decision.
+- [GrapesJS documentation](https://grapesjs.com/docs/) — technical reference for component models, canvas, and editor customization.
 
-See the architecture and roadmap documents before changing the editor engine.
+See [the open-source integration strategy](docs/OPEN_SOURCE_INTEGRATION_STRATEGY.md), architecture, and roadmap before changing the editor engine.
