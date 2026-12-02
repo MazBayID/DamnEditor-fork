@@ -977,6 +977,7 @@ public final class MainActivity extends Activity {
             data.put("projects", sharedProjectStorage.listProjects());
             data.put("projectName", sharedProjectStorage.getProjectName());
             data.put("previewScope", previewStorageScope());
+            data.put("projectToken", projectPreviewToken(sharedProjectStorage.getProjectName()));
         } else if ("create-project".equals(action)) {
             String name = sharedProjectStorage.createProject(request.optString("name", ""));
             sharedProjectStorage.openProject(name);
@@ -1095,6 +1096,7 @@ public final class MainActivity extends Activity {
             getSharedPreferences("damneditor-storage", MODE_PRIVATE).edit().putString("internal_active_project", name).apply();
             data.put("projectName", name);
             data.put("previewScope", previewStorageScope());
+            data.put("projectToken", projectPreviewToken(name));
             return true;
         }
         if ("rename-project".equals(action)) {
@@ -1109,6 +1111,7 @@ public final class MainActivity extends Activity {
             getSharedPreferences("damneditor-storage", MODE_PRIVATE).edit().putString("internal_active_project", name).apply();
             data.put("projectName", name);
             data.put("previewScope", previewStorageScope());
+            data.put("projectToken", projectPreviewToken(name));
             return true;
         }
         if ("delete-project".equals(action)) {
