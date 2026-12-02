@@ -1210,8 +1210,22 @@ public final class MainActivity extends Activity {
     private void deleteInternalProjectTree(File target, File root, int[] count, int depth) throws Exception {
         List<File> entries = new ArrayList<>();
         collectInternalProjectEntries(target, root, entries, count, depth);
+        int deletedCount = 0;
         for (File entry : entries) {
-            if (!entry.delete()) throw new IllegalStateException("Tidak dapat menghapus " + entry.getName());
+            if (!entry.delete()) {
+                String entryPath;
+                try {
+                    entryPath = root.toPath().relativize(entry.toPath()).toString()
+                            .replace(File.separatorChar, '/');
+                } catch (Exception ignored) {
+                    entryPath = entry.getName();
+                }
+                throw new IllegalStateException(
+                        "Penghapusan terhenti: " + deletedCount + " dari " + entries.size()
+                                + " entri berhasil dihapus. Entri bermasalah: " + entryPath
+                                + ". Periksa sisa isi proyek sebelum mencoba lagi.");
+            }
+            deletedCount++;
         }
     }
 
