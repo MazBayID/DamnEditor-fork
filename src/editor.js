@@ -9,7 +9,7 @@ import { css } from "@codemirror/lang-css";
 import { javascript } from "@codemirror/lang-javascript";
 import { createSaveController } from "./save-controller.mjs";
 import { mountDictionary } from "./dictionary.js";
-import { buildProjectTree, filterProjectTree, getProjectTreeIcon } from "./project-tree.mjs";
+import { buildProjectTree, filterProjectTree, getProjectTreeIcon, isActiveProjectFilePath } from "./project-tree.mjs";
 
 let entryPath = "index.html";
 let suppressEditorChange = false;
@@ -380,7 +380,7 @@ function renderFileList(files) {
 
     const button = document.createElement("button");
     button.type = "button";
-    button.className = "project-file" + (isFolder ? " folder" : "") + (node.path === entryPath ? " active" : "");
+    button.className = "project-file" + (isFolder ? " folder" : "") + (isActiveProjectFilePath(node.path, entryPath) ? " active" : "");
     button.setAttribute("role", "listitem");
     button.dataset.path = node.path;
     button.dataset.type = isFolder ? "folder" : "file";
@@ -993,7 +993,7 @@ async function deleteProjectFolder(path, files) {
 function renderFileListFromCurrent() {
   for (const button of filesList.querySelectorAll(".project-file")) {
     const name = button.querySelector(".project-file-name");
-    button.classList.toggle("active", Boolean(name && name.textContent === entryPath));
+    button.classList.toggle("active", isActiveProjectFilePath(button.dataset.path, entryPath));
   }
 }
 
