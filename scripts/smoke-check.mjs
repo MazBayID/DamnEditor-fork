@@ -18,7 +18,7 @@ const [html, css, editor, controller, controllerTests, activity, manifest, gradl
 
 const ids = html.split('id="').slice(1).map(part => part.split('"')[0]);
 assert.equal(ids.length, new Set(ids).size, "HTML IDs must be unique");
-for (const id of ["editor-host", "preview", "splitter", "save-state", "preview-error", "dictionary-toggle", "dictionary-panel", "dictionary-tabs", "dictionary-search", "dictionary-list", "dictionary-detail", "dictionary-color-picker", "dictionary-color-format", "dictionary-color-opacity", "console-toggle", "console-count", "preview-console", "console-output", "console-clear", "console-close", "files-toggle", "files-panel", "files-close", "new-file-form", "new-file-name", "new-folder-button", "import-project-button", "import-html-button", "export-project-button", "files-list", "files-footer", "current-file-name", "code-tools", "code-undo", "code-redo", "code-find", "code-complete", "project-select", "project-new-button", "project-rename-button", "project-delete-button", "preview-refresh"]) {
+for (const id of ["editor-host", "preview", "splitter", "save-state", "preview-error", "dictionary-toggle", "dictionary-panel", "dictionary-tabs", "dictionary-search", "dictionary-list", "dictionary-detail", "dictionary-color-picker", "dictionary-color-format", "dictionary-color-opacity", "console-toggle", "console-count", "preview-console", "console-output", "console-clear", "console-close", "files-toggle", "files-panel", "files-close", "new-file-form", "new-file-name", "new-folder-button", "import-project-button", "import-html-button", "export-project-button", "files-list", "project-tree-search", "project-tree-hidden-toggle", "project-tree-refresh", "files-footer", "current-file-name", "code-tools", "code-undo", "code-redo", "code-find", "code-complete", "project-select", "project-new-button", "project-rename-button", "project-delete-button", "preview-refresh"]) {
   assert.ok(ids.includes(id), `Missing required element #${id}`);
 }
 assert.ok(html.includes('src="editor.bundle.js"'), "HTML must load the CodeMirror bundle");
@@ -54,7 +54,10 @@ assert.ok(packageJson.includes("save-controller-test.mjs"), "CI must execute sav
 assert.ok(css.includes(".files-panel") && css.includes(".project-file"), "Project file explorer must have responsive styling");
 assert.ok(editor.includes('buildProjectTree(files)') && editor.includes('project-folder-content') && editor.includes('aria-expanded'), "Project explorer must render nested, expandable folder groups");
 assert.ok(editor.includes('childContainer.dataset.rendered !== "true"') && editor.includes('expandedProjectFolders'), "Collapsed folder contents must be rendered lazily and preserve expanded state");
-assert.ok(editor.includes('icon.className = "project-file-icon "') && editor.includes('(isFolder ? "folder" : "file")'), "Project tree must distinguish file and folder icons");
+assert.ok(editor.includes('icon.className = "project-file-icon " + iconData.type') && editor.includes("getProjectTreeIcon(node, nextExpanded)"), "Project tree must use type-aware file and expanded-folder icons");
+assert.ok(editor.includes("filterProjectTree(fullTree, searchTerm, showHiddenProjectFiles)") && editor.includes("projectTreeSearch.addEventListener(\"input\""), "Project tree must filter files and reveal matching nested paths");
+assert.ok(editor.includes("projectTreeHiddenToggle.addEventListener(\"click\"") && editor.includes("projectTreeRefresh.addEventListener(\"click\""), "Project tree must toggle hidden files and refresh the listing");
+assert.ok(editor.includes("project-file-menu") && editor.includes("More actions for "), "File and folder actions must be grouped in an accessible context menu");
 assert.ok(packageJson.includes("project-tree-test.mjs"), "CI must execute project tree structure tests");
 assert.ok(activity.includes("WebViewCompat.addWebMessageListener"), "The native bridge must use the origin-restricted message API");
 assert.ok(activity.includes("webView.setWebChromeClient(new WebChromeClient()"), "Editor WebView must handle JavaScript dialogs");
