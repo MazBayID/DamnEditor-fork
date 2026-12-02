@@ -3,11 +3,11 @@ plugins {
 }
 
 android {
-    namespace = "com.mazbayid.damneditor"
+    namespace = "com.damn.editor"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.mazbayid.damneditor"
+        applicationId = "com.damn.editor"
         minSdk = 26
         targetSdk = 36
         versionCode = 1
