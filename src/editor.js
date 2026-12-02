@@ -268,6 +268,8 @@ function renderFileList(files) {
     return;
   }
   for (const file of files) {
+    const row = document.createElement("div");
+    row.className = "project-file-row";
     const button = document.createElement("button");
     button.type = "button";
     button.className = "project-file" + (file.path === entryPath ? " active" : "");
@@ -287,7 +289,21 @@ function renderFileList(files) {
     info.append(name, meta);
     button.append(icon, info);
     button.addEventListener("click", () => { void openProjectFile(file.path); });
-    filesList.append(button);
+    const actions = document.createElement("span");
+    actions.className = "project-file-actions";
+    const rename = document.createElement("button");
+    rename.type = "button";
+    rename.textContent = "Rename";
+    rename.setAttribute("aria-label", "Rename " + file.name);
+    rename.addEventListener("click", event => { event.stopPropagation(); void renameProjectFile(file.path); });
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.textContent = "×";
+    remove.setAttribute("aria-label", "Delete " + file.name);
+    remove.addEventListener("click", event => { event.stopPropagation(); void deleteProjectFile(file.path); });
+    actions.append(rename, remove);
+    row.append(button, actions);
+    filesList.append(row);
   }
 }
 
@@ -383,6 +399,79 @@ async function createProjectFile(name) {
   }
 }
 
+async function createProjectFolder() {
+  const name = window.prompt("Nama folder baru:");
+  if (name === null) return;
+  const safeName = String(name).trim();
+  if (!/^[A-Za-z0-9][A-Za-z0-9._ -]{0,79}$/.test(safeName) || safeName === "." || safeName === "..") {
+    filesFooter.textContent = "Gunakan nama folder sederhana tanpa slash atau karakter khusus.";
+    return;
+  }
+  try {
+    await nativeRequest("create-folder", { path: safeName });
+    await refreshFileList();
+    filesFooter.textContent = "Folder " + safeName + " berhasil dibuat.";
+  } catch (error) {
+    filesFooter.textContent = error.message || "Folder tidak dapat dibuat.";
+  }
+}
+
+async function renameProjectFile(path) {
+  const oldName = path.split("/").pop();
+  const nextName = window.prompt("Nama file baru:", oldName);
+  if (nextName === null) return;
+  const safeName = String(nextName).trim();
+  if (!/^[A-Za-z0-9][A-Za-z0-9._ -]{0,79}$/.test(safeName) || safeName === "." || safeName === "..") {
+    filesFooter.textContent = "Gunakan nama file sederhana tanpa slash atau karakter khusus.";
+    return;
+  }
+  if (safeName === oldName) return;
+  const parent = path.includes("/") ? path.slice(0, path.lastIndexOf("/") + 1) : "";
+  const newPath = parent + safeName;
+  try {
+    if (path === entryPath) {
+      await saveController.flushNow();
+      const snapshot = saveController.getSnapshot();
+      if (snapshot.savedRevision !== snapshot.revision) throw new Error("File belum tersimpan; rename dibatalkan.");
+    }
+    await nativeRequest("rename-file", { path, newPath });
+    if (path === entryPath) {
+      let recovery = null;
+      try { recovery = localStorage.getItem(recoveryStorageKey(path)); } catch (_) {}
+      entryPath = newPath;
+      currentFileName.textContent = newPath;
+      activeEditorFile.textContent = newPath;
+      editor.dispatch({ effects: languageCompartment.reconfigure(languageExtensionForPath(newPath)) });
+      try {
+        if (recovery !== null) localStorage.setItem(recoveryStorageKey(newPath), recovery);
+        localStorage.removeItem(recoveryStorageKey(path));
+      } catch (_) {}
+      renderPreview();
+    }
+    await refreshFileList();
+    renderFileListFromCurrent();
+    filesFooter.textContent = "File berhasil diubah namanya.";
+  } catch (error) {
+    filesFooter.textContent = error.message || "File tidak dapat diubah namanya.";
+  }
+}
+
+async function deleteProjectFile(path) {
+  if (path === entryPath) {
+    filesFooter.textContent = "Buka file lain sebelum menghapus file yang sedang aktif.";
+    return;
+  }
+  if (!window.confirm("Hapus file " + path + "? Tindakan ini tidak dapat dibatalkan.")) return;
+  try {
+    await nativeRequest("delete-file", { path });
+    try { localStorage.removeItem(recoveryStorageKey(path)); } catch (_) {}
+    await refreshFileList();
+    filesFooter.textContent = "File berhasil dihapus.";
+  } catch (error) {
+    filesFooter.textContent = error.message || "File tidak dapat dihapus.";
+  }
+}
+
 function renderFileListFromCurrent() {
   for (const button of filesList.querySelectorAll(".project-file")) {
     const name = button.querySelector(".project-file-name");
@@ -407,6 +496,7 @@ newFileForm.addEventListener("submit", event => {
   event.preventDefault();
   void createProjectFile(newFileName.value);
 });
+document.querySelector("#new-folder-button").addEventListener("click", () => { void createProjectFolder(); });
 
 async function initializeEditor() {
   let savedContent = "";
