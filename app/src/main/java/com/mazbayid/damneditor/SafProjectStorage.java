@@ -27,6 +27,7 @@ import java.util.UUID;
 
 final class SafProjectStorage {
     private static final int MAX_ENTRIES = 300;
+    private static final int MAX_PROJECTS = 100;
     private static final int MAX_DEPTH = 8;
     private static final int MAX_EDITOR_BYTES = 2 * 1024 * 1024;
     private final Context context;
@@ -36,6 +37,10 @@ final class SafProjectStorage {
     private volatile DocumentFile projectDirectory;
 
     static SafProjectStorage open(Context context, Uri treeUri, File seedDirectory) throws Exception {
+        return open(context, treeUri, seedDirectory, "first-project");
+    }
+
+    static SafProjectStorage open(Context context, Uri treeUri, File seedDirectory, String requestedProjectName) throws Exception {
         DocumentFile selectedRoot = DocumentFile.fromTreeUri(context, treeUri);
         if (selectedRoot == null || !selectedRoot.isDirectory() || !selectedRoot.canRead() || !selectedRoot.canWrite()) {
             throw new IllegalStateException("Folder proyek tidak dapat diakses. Pilih folder lain.");
@@ -46,19 +51,24 @@ final class SafProjectStorage {
             if (root == null) root = selectedRoot.createDirectory("projects");
             if (root == null || !root.isDirectory()) throw new IllegalStateException("Tidak dapat membuat folder projects.");
         }
-        DocumentFile project = root.findFile("first-project");
+        String projectName = requestedProjectName == null ? "first-project" : validateProjectName(requestedProjectName);
+        DocumentFile project = root.findFile(projectName);
         boolean created = false;
+        if (project == null && !"first-project".equals(projectName)) {
+            project = root.findFile("first-project");
+            projectName = "first-project";
+        }
         if (project == null) {
-            project = root.createDirectory("first-project");
+            project = root.createDirectory(projectName);
             created = true;
         }
         if (project == null || !project.isDirectory()) {
-            throw new IllegalStateException("Tidak dapat membuat folder first-project.");
+            throw new IllegalStateException("Tidak dapat membuka folder proyek.");
         }
         String selectedName = selectedRoot.getName() == null ? "DamnEditor" : selectedRoot.getName();
         String displayPath = "projects".equalsIgnoreCase(selectedName) ? "projects" : selectedName + "/projects";
         SafProjectStorage storage = new SafProjectStorage(context, root, project, displayPath);
-        if ((created || project.listFiles().length == 0) && seedDirectory != null && seedDirectory.isDirectory()) {
+        if ((created || ("first-project".equals(projectName) && project.listFiles().length == 0)) && seedDirectory != null && seedDirectory.isDirectory()) {
             try {
                 storage.copySeedDirectory(seedDirectory, project, 0, new int[]{0}, new long[]{0L});
             } catch (Exception error) {
@@ -80,12 +90,16 @@ final class SafProjectStorage {
 
 
     private void ensureEntryFile() throws Exception {
-        DocumentFile existing = projectDirectory.findFile("index.html");
+        ensureEntryFile(projectDirectory);
+    }
+
+    private void ensureEntryFile(DocumentFile directory) throws Exception {
+        DocumentFile existing = directory.findFile("index.html");
         if (existing != null) {
             if (existing.isFile()) return;
             throw new IllegalStateException("Nama index.html sudah digunakan oleh folder");
         }
-        DocumentFile entry = projectDirectory.createFile("text/html", "index.html");
+        DocumentFile entry = directory.createFile("text/html", "index.html");
         if (entry == null) throw new IllegalStateException("Tidak dapat menyiapkan index.html");
         String starter = "<!doctype html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\">\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n  <title>My first page</title>\n</head>\n<body>\n  <h1>Hello, web.</h1>\n</body>\n</html>\n";
         try (OutputStream output = resolver.openOutputStream(entry.getUri(), "wt")) {
@@ -95,11 +109,103 @@ final class SafProjectStorage {
     }
 
     String getProjectsName() { return projectsDisplayPath; }
+    String getProjectName() { return projectDirectory.getName() == null ? "first-project" : projectDirectory.getName(); }
     DocumentFile getProjectDirectory() { return projectDirectory; }
+
+    static String validateProjectName(String value) {
+        String name = value == null ? "" : value.trim();
+        if (!name.matches("[A-Za-z0-9][A-Za-z0-9._ -]{0,79}") || name.equals(".") || name.equals("..") || name.startsWith(".de-")) {
+            throw new IllegalArgumentException("Nama proyek tidak valid. Gunakan 1–80 karakter huruf, angka, spasi, titik, garis bawah, atau tanda hubung.");
+        }
+        return name;
+    }
+
+    JSONArray listProjects() throws Exception {
+        JSONArray result = new JSONArray();
+        DocumentFile[] children = projectsDirectory.listFiles();
+        Arrays.sort(children, Comparator.comparing(file -> file.getName() == null ? "" : file.getName(), String.CASE_INSENSITIVE_ORDER));
+        for (DocumentFile child : children) {
+            String name = child.getName();
+            if (!child.isDirectory() || name == null || name.startsWith(".de-")) continue;
+            try { validateProjectName(name); } catch (IllegalArgumentException ignored) { continue; }
+            JSONObject item = new JSONObject();
+            item.put("name", name);
+            item.put("active", name.equals(getProjectName()));
+            result.put(item);
+        }
+        return result;
+    }
+
+    String createProject(String requestedName) throws Exception {
+        String name = validateProjectName(requestedName);
+        if (listProjects().length() >= MAX_PROJECTS) throw new IllegalStateException("Maksimal 100 proyek dapat dikelola");
+        if (projectsDirectory.findFile(name) != null) throw new IllegalArgumentException("Nama proyek sudah digunakan");
+        DocumentFile project = projectsDirectory.createDirectory(name);
+        if (project == null) throw new IllegalStateException("Tidak dapat membuat proyek");
+        try {
+            ensureEntryFile(project);
+            return name;
+        } catch (Exception error) {
+            try { deleteTree(project); } catch (Exception ignored) { }
+            throw error;
+        }
+    }
+
+    String openProject(String requestedName) throws Exception {
+        String name = validateProjectName(requestedName);
+        DocumentFile project = projectsDirectory.findFile(name);
+        if (project == null || !project.isDirectory() || name.startsWith(".de-")) {
+            throw new IllegalArgumentException("Proyek tidak ditemukan");
+        }
+        ensureEntryFile(project);
+        projectDirectory = project;
+        return name;
+    }
+
+    String renameActiveProject(String requestedName) throws Exception {
+        String name = validateProjectName(requestedName);
+        String oldName = getProjectName();
+        if (oldName.equals(name)) return name;
+        if (projectsDirectory.findFile(name) != null) throw new IllegalArgumentException("Nama proyek sudah digunakan");
+        if (!projectDirectory.renameTo(name)) throw new IllegalStateException("Penyedia penyimpanan gagal mengubah nama proyek");
+        projectDirectory = projectsDirectory.findFile(name);
+        if (projectDirectory == null) throw new IllegalStateException("Proyek berganti nama tetapi tidak dapat dibuka kembali");
+        return name;
+    }
+
+    JSONArray deleteProject(String requestedName) throws Exception {
+        String name = validateProjectName(requestedName);
+        if (name.equals(getProjectName())) throw new IllegalArgumentException("Buka proyek lain sebelum menghapus proyek aktif");
+        DocumentFile project = projectsDirectory.findFile(name);
+        if (project == null || !project.isDirectory()) throw new IllegalArgumentException("Proyek tidak ditemukan");
+        if (listProjects().length() <= 1) throw new IllegalArgumentException("Minimal satu proyek harus tetap tersedia");
+        JSONArray deleted = new JSONArray();
+        List<DocumentFile> entries = new ArrayList<>();
+        int[] count = {0};
+        collectDelete(project, name, deleted, entries, count, 0);
+        for (DocumentFile entry : entries) {
+            if (!entry.delete()) throw new IllegalStateException("Tidak dapat menghapus " + entry.getName());
+        }
+        if (!project.delete()) throw new IllegalStateException("Tidak dapat menghapus proyek");
+        return deleted;
+    }
 
     DocumentFile resolve(String relativePath) throws Exception {
         String[] segments = validatePath(relativePath);
         DocumentFile cursor = projectDirectory;
+        for (String segment : segments) {
+            cursor = cursor.findFile(segment);
+            if (cursor == null) return null;
+        }
+        return cursor;
+    }
+
+    DocumentFile resolveInProject(String requestedProjectName, String relativePath) throws Exception {
+        String name = validateProjectName(requestedProjectName);
+        DocumentFile project = projectsDirectory.findFile(name);
+        if (project == null || !project.isDirectory()) return null;
+        String[] segments = validatePath(relativePath);
+        DocumentFile cursor = project;
         for (String segment : segments) {
             cursor = cursor.findFile(segment);
             if (cursor == null) return null;
@@ -435,25 +541,27 @@ final class SafProjectStorage {
     }
 
     private void replaceProject(DocumentFile staging) throws Exception {
+        String activeName = getProjectName();
         String backupName = ".de-backup-" + UUID.randomUUID();
         if (!projectDirectory.renameTo(backupName)) throw new IllegalStateException("Penyedia penyimpanan tidak mendukung penggantian proyek dengan aman");
         DocumentFile backup = projectsDirectory.findFile(backupName);
         if (backup == null) {
-            projectDirectory.renameTo("first-project");
+            projectDirectory.renameTo(activeName);
             throw new IllegalStateException("Folder cadangan tidak dapat ditemukan; pemulihan otomatis dicoba");
         }
-        if (!staging.renameTo("first-project")) {
-            backup.renameTo("first-project");
+        if (!staging.renameTo(activeName)) {
+            backup.renameTo(activeName);
+            projectDirectory = projectsDirectory.findFile(activeName);
             throw new IllegalStateException("Tidak dapat memasang proyek baru; proyek lama dipulihkan");
         }
-        projectDirectory = projectsDirectory.findFile("first-project");
+        projectDirectory = projectsDirectory.findFile(activeName);
         if (projectDirectory == null) {
-            backup.renameTo("first-project");
+            backup.renameTo(activeName);
+            projectDirectory = projectsDirectory.findFile(activeName);
             throw new IllegalStateException("Proyek baru tidak dapat dibuka; proyek lama dipulihkan");
         }
         try { deleteTree(backup); } catch (Exception ignored) { }
     }
-
 
     void copyProjectTo(File destination) throws Exception {
         if (!destination.exists() && !destination.mkdirs()) {
