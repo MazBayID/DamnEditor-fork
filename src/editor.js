@@ -105,7 +105,7 @@ function nativeRequest(action, payload = {}) {
     const timeout = setTimeout(() => {
       pendingRequests.delete(id);
       reject(new Error("Storage request timed out"));
-    }, action === "import-project" || action === "export-project" ? 600000 : 20000);
+    }, action === "import-project" || action === "import-html" || action === "export-project" ? 600000 : 20000);
     pendingRequests.set(id, { resolve, reject, timeout });
     try {
       window.DamnEditorNative.postMessage(JSON.stringify({ id, action, ...payload }));
@@ -511,6 +511,51 @@ newFileForm.addEventListener("submit", event => {
 });
 document.querySelector("#new-folder-button").addEventListener("click", () => { void createProjectFolder(); });
 
+
+
+async function importHtmlDocument() {
+  const button = document.querySelector("#import-html-button");
+  try {
+    await saveController.flushNow();
+    const snapshot = saveController.getSnapshot();
+    if (snapshot.savedRevision !== snapshot.revision) {
+      throw new Error("Perubahan terakhir belum tersimpan; impor dibatalkan.");
+    }
+    if (!window.confirm("Impor HTML akan mengganti seluruh isi proyek yang sedang dibuka. Lanjutkan?")) return;
+    button.disabled = true;
+    filesFooter.textContent = "Pilih file HTML dari penyimpanan Android...";
+    await nativeRequest("import-html");
+    entryPath = "index.html";
+    const imported = await nativeRequest("read-file", { path: entryPath });
+    const content = typeof imported.content === "string" ? imported.content : starter;
+    try {
+      for (let index = localStorage.length - 1; index >= 0; index--) {
+        const key = localStorage.key(index);
+        if (key && key.startsWith("damneditor:recovery:")) localStorage.removeItem(key);
+      }
+    } catch (_) {}
+    currentFileName.textContent = entryPath;
+    activeEditorFile.textContent = entryPath;
+    activeLanguage.textContent = "HTML";
+    suppressEditorChange = true;
+    editor.dispatch({
+      changes: { from: 0, to: editor.state.doc.length, insert: content },
+      effects: languageCompartment.reconfigure(languageExtensionForPath(entryPath))
+    });
+    suppressEditorChange = false;
+    setSaveStatus("saved", "Saved");
+    await refreshFileList();
+    renderPreview();
+    filesFooter.textContent = "File HTML berhasil diimpor sebagai index.html.";
+  } catch (error) {
+    suppressEditorChange = false;
+    filesFooter.textContent = error.message || "Impor HTML gagal.";
+  } finally {
+    button.disabled = false;
+  }
+}
+
+document.querySelector("#import-html-button").addEventListener("click", () => { void importHtmlDocument(); });
 
 async function importProjectArchive() {
   try {
