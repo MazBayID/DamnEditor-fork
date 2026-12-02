@@ -342,9 +342,16 @@ function renderFileList(files) {
 
   const tree = buildProjectTree(files);
   const validFolders = new Set();
+  const collectFolderPaths = nodes => {
+    for (const node of nodes) {
+      if (node.type !== "folder") continue;
+      validFolders.add(node.path);
+      collectFolderPaths(node.children);
+    }
+  };
+  collectFolderPaths(tree);
   const renderNode = (node, depth, parent) => {
     const isFolder = node.type === "folder";
-    if (isFolder) validFolders.add(node.path);
 
     const row = document.createElement("div");
     row.className = "project-file-row" + (isFolder ? " project-folder-row" : "");
