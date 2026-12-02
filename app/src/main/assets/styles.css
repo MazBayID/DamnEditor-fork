@@ -219,6 +219,7 @@ body{display:flex;flex-direction:column}
   align-items: center;
 }
 .project-file-tree .project-file {
+  padding-left: 8px;
   min-height: 40px;
   padding: 6px 8px;
   gap: 8px;
