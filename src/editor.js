@@ -67,6 +67,7 @@ const projectNewButton = document.querySelector("#project-new-button");
 const projectRenameButton = document.querySelector("#project-rename-button");
 const projectDeleteButton = document.querySelector("#project-delete-button");
 let currentProjectName = "first-project";
+let currentProjectToken = "";
 let currentPreviewScope = "00000000000000000000000000000000";
 const chooseProjectFolderButton = document.querySelector("#choose-project-folder-button");
 const currentFileName = document.querySelector("#current-file-name");
@@ -218,15 +219,13 @@ const saveController = createSaveController({
 let previewRenderToken = 0;
 
 function projectPreviewOrigin() {
-  const projectToken = Array.from(currentProjectName)
-    .map(character => character.charCodeAt(0).toString(16).padStart(2, "0"))
-    .join("");
-  return "https://p-" + currentPreviewScope + "-" + projectToken + ".damneditor-preview.local";
+  return "https://p-" + currentPreviewScope.slice(0, 24) + "-" + currentProjectToken + ".damneditor-preview.local";
 }
 
 function projectPreviewUrl(path, version, mode = "project") {
   const encoded = path.split("/").map(encodeURIComponent).join("/");
-  return projectPreviewOrigin() + "/" + mode + "/" + encoded + "?v=" + version;
+  const projectSegment = encodeURIComponent(currentProjectName);
+  return projectPreviewOrigin() + "/" + mode + "/" + projectSegment + "/" + encoded + "?v=" + version;
 }
 
 async function renderPreview() {
@@ -439,6 +438,7 @@ async function refreshProjectList() {
     const result = await nativeRequest("list-projects");
     const projects = Array.isArray(result.projects) ? result.projects : [];
     if (result.projectName) currentProjectName = result.projectName;
+    if (result.projectToken) currentProjectToken = result.projectToken;
     if (result.previewScope) currentPreviewScope = result.previewScope;
     projectNameLabel.textContent = currentProjectName;
     projectSelect.replaceChildren();
@@ -486,8 +486,9 @@ async function refreshFileList() {
   }
 }
 
-function loadProjectEntry(projectName, content, savedContent) {
+function loadProjectEntry(projectName, content, savedContent, projectToken) {
   currentProjectName = projectName;
+  if (projectToken) currentProjectToken = projectToken;
   entryPath = "index.html";
   projectNameLabel.textContent = projectName;
   currentFileName.textContent = entryPath;
@@ -521,12 +522,13 @@ async function switchProject(name) {
     const openedProject = await nativeRequest("open-project", { name });
     nativeSwitched = true;
     const projectName = openedProject.projectName || name;
+    currentProjectToken = openedProject.projectToken || currentProjectToken;
     const result = await nativeRequest("read-file", { path: "index.html" });
     if (!result.exists) throw new Error("Proyek tidak memiliki index.html.");
     const savedContent = typeof result.content === "string" ? result.content : "";
     let draft = null;
     try { draft = localStorage.getItem(recoveryStorageKey("index.html", projectName)); } catch (_) {}
-    loadProjectEntry(projectName, draft !== null ? draft : savedContent, savedContent);
+    loadProjectEntry(projectName, draft !== null ? draft : savedContent, savedContent, openedProject.projectToken);
     await refreshFileList();
     filesFooter.textContent = "Proyek aktif: " + currentProjectName;
   } catch (error) {
@@ -557,9 +559,10 @@ async function createProject() {
     if (snapshot.savedRevision !== snapshot.revision) throw new Error("Perubahan terakhir belum tersimpan; proyek baru tidak dibuat.");
     const created = await nativeRequest("create-project", { name: safeName });
     const projectName = created.projectName || safeName;
+    currentProjectToken = created.projectToken || currentProjectToken;
     const result = await nativeRequest("read-file", { path: "index.html" });
     const content = typeof result.content === "string" ? result.content : "";
-    loadProjectEntry(projectName, content, content);
+    loadProjectEntry(projectName, content, content, created.projectToken);
     await refreshFileList();
     filesFooter.textContent = "Proyek " + projectName + " berhasil dibuat.";
   } catch (error) {
@@ -585,6 +588,7 @@ async function renameActiveProject() {
     const oldName = currentProjectName;
     const result = await nativeRequest("rename-project", { name: safeName });
     currentProjectName = result.projectName || safeName;
+    currentProjectToken = result.projectToken || currentProjectToken;
     migrateProjectRecoveryDrafts(oldName, currentProjectName);
     projectNameLabel.textContent = currentProjectName;
     await refreshProjectList();
@@ -616,13 +620,14 @@ async function deleteActiveProject() {
     await saveController.flushNow();
     const snapshot = saveController.getSnapshot();
     if (snapshot.savedRevision !== snapshot.revision) throw new Error("Perubahan terakhir belum tersimpan; penghapusan dibatalkan.");
-    await nativeRequest("open-project", { name: replacement.name });
+    const openedProject = await nativeRequest("open-project", { name: replacement.name });
+    currentProjectToken = openedProject.projectToken || currentProjectToken;
     const result = await nativeRequest("read-file", { path: "index.html" });
     if (!result.exists) throw new Error("Proyek pengganti tidak memiliki index.html.");
     const savedContent = result.content || "";
     let draft = null;
     try { draft = localStorage.getItem(recoveryStorageKey("index.html", replacement.name)); } catch (_) {}
-    loadProjectEntry(replacement.name, draft !== null ? draft : savedContent, savedContent);
+    loadProjectEntry(replacement.name, draft !== null ? draft : savedContent, savedContent, openedProject.projectToken);
     await nativeRequest("delete-project", { name: deletingName });
     clearRecoveryDrafts(deletingName);
     await refreshFileList();
@@ -889,6 +894,7 @@ async function chooseProjectsFolder() {
     filesFooter.textContent = "Pilih folder DamnEditor (atau folder projects jika sudah ada). DamnEditor akan menyiapkan folder projects...";
     const selected = await nativeRequest("choose-project-folder");
     currentProjectName = selected.projectName || "first-project";
+    currentProjectToken = selected.projectToken || currentProjectToken;
     currentPreviewScope = selected.previewScope || currentPreviewScope;
     projectNameLabel.textContent = currentProjectName;
     const previousPath = entryPath;
@@ -1031,6 +1037,7 @@ async function initializeEditor() {
   try {
     const storage = await nativeRequest("storage-info");
     currentProjectName = storage.projectName || "first-project";
+    currentProjectToken = storage.projectToken || currentProjectToken;
     currentPreviewScope = storage.previewScope || currentPreviewScope;
     storageLocation.textContent = storage.location || "Internal app storage";
     projectNameLabel.textContent = currentProjectName;
