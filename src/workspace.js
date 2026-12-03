@@ -452,7 +452,7 @@ async function renameProject() {
 async function switchProject() {
   try {
     const result=await nativeRequest("list-projects");
-    const names=(result.projects||[]).map(item=>item.name);
+    const names=(result.projects||[]).map(item=>typeof item==="string"?item:item.name);
     const name=window.prompt("Open project:\n"+names.join("\n"),projectName);
     if(!name||name===projectName||!names.includes(name))return;
     await flushSaves();
