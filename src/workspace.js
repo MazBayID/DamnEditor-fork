@@ -33,7 +33,7 @@ let sourceVersions = new Map();
 let editor;
 let loadingProject = false;
 let visualConversionBlocked = false;
-let projectFiles = [];
+let projectFiles = [];\nconst expandedFolders = new Set();
 let toastTimer;
 const labels = {add:"Elements",layers:"Layers",style:"Design",code:"Code",files:"Files"};
 const starterHtml = '<!doctype html>\n<html lang="en">\n<head>\n  <meta charset="utf-8">\n  <meta name="viewport" content="width=device-width, initial-scale=1">\n  <title>My Website</title>\n  <link rel="stylesheet" href="style.css">\n</head>\n<body>\n  <main class="site-shell">\n    <section class="hero">\n      <span class="eyebrow">YOUR NEXT IDEA STARTS HERE</span>\n      <h1>Build something<br><em>remarkable.</em></h1>\n      <p>Start with a visual canvas. Shape every section, detail and interaction as your website comes to life.</p>\n      <a class="hero-button" href="#features">Explore the page <span>↗</span></a>\n    </section>\n    <section id="features" class="feature-grid">\n      <article><b>01</b><h2>Design visually</h2><p>Select and arrange elements directly on the canvas.</p></article>\n      <article><b>02</b><h2>Stay in control</h2><p>Open HTML, CSS and JavaScript whenever you need precision.</p></article>\n      <article><b>03</b><h2>Build for every screen</h2><p>Switch between mobile, tablet and desktop layouts.</p></article>\n    </section>\n  </main>\n</body>\n</html>\n';
@@ -282,16 +282,23 @@ async function loadProjectFiles() {
 function flattenFiles(files){return [...files].sort((a,b)=>a.path.localeCompare(b.path,undefined,{sensitivity:"base"}));}
 async function refreshFiles() {
   try {
-    const result=await nativeRequest("list-files");projectFiles=flattenFiles(Array.isArray(result.files)?result.files:[]);
+    const result=await nativeRequest("list-files");
+    projectFiles=flattenFiles(Array.isArray(result.files)?result.files:[]);
     fileTree.replaceChildren();
     if(!projectFiles.length){fileTree.textContent="No project files yet.";return;}
     for(const file of projectFiles){
-      const row=document.createElement("button");row.type="button";row.className="file-row"+(file.path===activeFile?" active":"");
-      const icon=document.createElement("span");icon.className="file-icon";icon.textContent=file.type==="folder"?"▰":"·";
-      const name=document.createElement("span");name.className="file-name";name.textContent=file.path;
+      const parts=file.path.split("/");
+      const ancestors=parts.slice(0,-1);
+      if(ancestors.some((_,index)=>!expandedFolders.has(parts.slice(0,index+1).join("/"))))continue;
+      const row=document.createElement("button");row.type="button";
+      row.className="file-row"+(file.path===activeFile?" active":"");
+      const isFolder=file.type==="folder";
+      const icon=document.createElement("span");icon.className="file-icon";
+      icon.textContent=isFolder?(expandedFolders.has(file.path)?"▾":"▸"):"·";
+      const name=document.createElement("span");name.className="file-name";name.textContent=file.name||parts[parts.length-1];
       row.append(icon,name);
-      row.style.paddingLeft=(8+(file.path.split("/").length-1)*13)+"px";
-      if(file.type==="folder")row.addEventListener("click",()=>{});
+      row.style.paddingLeft=(8+ancestors.length*13)+"px";
+      if(isFolder)row.addEventListener("click",()=>{if(expandedFolders.has(file.path))expandedFolders.delete(file.path);else expandedFolders.add(file.path);void refreshFiles();});
       else row.addEventListener("click",()=>openFile(file.path));
       fileTree.append(row);
     }
