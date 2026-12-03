@@ -94,6 +94,8 @@ Do not silently choose the visual model or the source buffer as the winner.
 
 - Save source files, not only serialized canvas state.
 - Persist unsaved buffers or recovery drafts before high-risk operations.
+- Keep best-effort per-project local recovery drafts for HTML/CSS/JavaScript source changes before the debounce save, and clear each draft only after the matching content is committed.
+- Restore differing recovery drafts when reopening a project or supported source file, then retry writing them to project storage.
 - Keep recovery independent of canvas rendering success.
 - Do not mark a project clean until required writes have succeeded.
 - On storage failure, retain the in-memory edit and show the save failure.
