@@ -338,19 +338,38 @@ async function handleFileContextMenu(event,file,isFolder) {
   try {
     await flushSaves();
     if(action==="rename") {
+      if(visualConversionBlocked||pendingSourceChanges.size)throw new Error("Resolve or apply source changes before renaming project files.");
       const newPath=window.prompt("New relative path:",file.path);
       if(!newPath||!validRelativePath(newPath)||newPath===file.path)return;
+      const oldHtmlPath=htmlPath,oldCssPath=cssPath,oldJsPath=jsPath;
       await nativeRequest(isFolder?"rename-folder":"rename-file",{path:file.path,newPath});
       const remap=value=>value===file.path?newPath:value.startsWith(file.path+"/")?newPath+value.slice(file.path.length):value;
       htmlPath=remap(htmlPath);cssPath=remap(cssPath);jsPath=remap(jsPath);activeFile=remap(activeFile);
+      if(htmlDocument) {
+        const oldCssHref=relativeProjectPath(oldHtmlPath,oldCssPath);
+        const newCssHref=relativeProjectPath(htmlPath,cssPath);
+        for(const link of Array.from(htmlDocument.head.querySelectorAll("link[rel~=stylesheet]"))) {
+          const href=link.getAttribute("href")||"";
+          if(href===oldCssHref||href==="./"+oldCssHref)link.setAttribute("href",newCssHref);
+        }
+        const oldJsHref=relativeProjectPath(oldHtmlPath,oldJsPath);
+        const newJsHref=relativeProjectPath(htmlPath,jsPath);
+        for(const script of Array.from(htmlDocument.head.querySelectorAll("script[src]"))) {
+          const src=script.getAttribute("src")||"";
+          if(src===oldJsHref||src==="./"+oldJsHref)script.setAttribute("src",newJsHref);
+        }
+        const updatedHtml=readDocumentSource();
+        setSource("html",updatedHtml);
+        queueSave(htmlPath,updatedHtml);
+      }
       $("#page-title").textContent=activeFile;
       toast("Renamed");
     } else if(action==="delete"&&window.confirm("Delete "+file.path+"?")) {
+      const activeSourcePaths=[htmlPath,cssPath,jsPath];
+      if(activeSourcePaths.some(path=>path===file.path||path.startsWith(file.path+"/")))throw new Error("This file or folder is currently used by the active page. Remove its references first.");
+      const sourceText=sourceValue("html")+"\n"+sourceValue("css");
+      if(sourceText.includes(file.path))throw new Error("This file is referenced by the active page. Remove the reference before deleting it.");
       await nativeRequest(isFolder?"delete-folder":"delete-file",{path:file.path});
-      if(activeFile===file.path||activeFile.startsWith(file.path+"/")) {
-        activeFile="index.html";htmlPath="index.html";cssPath="style.css";jsPath="script.js";
-        await loadProjectFiles();
-      }
       toast("Deleted");
     }
     await refreshFiles();
