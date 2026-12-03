@@ -151,11 +151,17 @@ public final class MainActivity extends Activity {
         webView.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, android.webkit.WebResourceRequest request) {
-                if (!request.isForMainFrame()
-                        && "appassets.androidplatform.net".equals(request.getUrl().getHost())) {
+                Uri target = request.getUrl();
+                if (request.isForMainFrame()) {
+                    // The privileged editor WebView must never navigate to imported or remote pages.
+                    return !isTrustedEditorNavigation(target);
+                }
+                String scheme = target.getScheme();
+                if (!"https".equalsIgnoreCase(scheme) && !"http".equalsIgnoreCase(scheme)) {
                     return true;
                 }
-                return false;
+                // Do not allow the trusted editor origin to be embedded as untrusted frame content.
+                return "appassets.androidplatform.net".equalsIgnoreCase(target.getHost());
             }
 
             @Override
@@ -194,11 +200,16 @@ public final class MainActivity extends Activity {
         webView.loadUrl("https://appassets.androidplatform.net/assets/index.html");
     }
 
+    private boolean isTrustedEditorNavigation(Uri uri) {
+        if (uri == null || uri.getUserInfo() != null) return false;
+        return "https".equalsIgnoreCase(uri.getScheme())
+                && "appassets.androidplatform.net".equalsIgnoreCase(uri.getHost())
+                && (uri.getPort() == -1 || uri.getPort() == 443);
+    }
+
     private boolean isEditorDialogOrigin(String url) {
         if (url == null) return false;
-        Uri uri = Uri.parse(url);
-        return "https".equalsIgnoreCase(uri.getScheme())
-                && "appassets.androidplatform.net".equalsIgnoreCase(uri.getHost());
+        return isTrustedEditorNavigation(Uri.parse(url));
     }
 
     private WebResourceResponse serveStandalonePreview(String projectName, String requestedPath) {
