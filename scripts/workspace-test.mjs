@@ -19,6 +19,7 @@ assert.doesNotMatch(html, /editor\.bundle\.js|visual-prototype|grapesjs-spike|vv
 assert.equal(pkg.dependencies.grapesjs, "0.23.9");
 assert.match(pkg.scripts.build, /src\/workspace\.js/);
 assert.match(js, /grapesjs\.init/);
+assert.match(js, /sourceTheme=EditorView\.theme/);
 assert.match(js, /storageManager:false/);
 assert.match(js, /safeHtmlForCanvas/);
 assert.match(js, /safeCssForCanvas/);
