@@ -9,6 +9,7 @@ import { css } from "@codemirror/lang-css";
 import { javascript } from "@codemirror/lang-javascript";
 import { undo as sourceUndo, redo as sourceRedo, undoDepth, redoDepth } from "@codemirror/commands";
 import { resolveProjectPath, relativeProjectPath } from "./project-paths.mjs";
+import { rewriteCssAssetUrls, restoreCssAssetUrls } from "./css-project-assets.mjs";
 import { storeRecoveryDraft as persistDraft, restoreRecoveryDraft as recoverDraft, clearRecoveryDraft as discardDraft } from "./recovery-drafts.mjs";
 
 const $ = selector => document.querySelector(selector);
@@ -39,6 +40,7 @@ let editor;
 let historyContext = "canvas";
 let loadingProject = false;
 let visualConversionBlocked = false;
+let activeCssAssetMap = new Map();
 const pendingSourceChanges = new Set();
 let projectFiles = [];
 const expandedFolders = new Set();
@@ -232,16 +234,25 @@ function safeHtmlForCanvas(value) {
   }
   return {ok:true};
 }
-async function setCanvasProjectBase(path) {
+async function getProjectBaseUrl(path) {
   const result=await nativeRequest("project-preview-base",{path});
+  return result.baseUrl;
+}
+async function getCssProjectBaseUrl() {
+  const htmlBaseUrl=await getProjectBaseUrl(htmlPath);
+  const cssFileUrl=new URL(relativeProjectPath(htmlPath,cssPath),htmlBaseUrl);
+  return new URL(".",cssFileUrl).href;
+}
+async function setCanvasProjectBase(path) {
+  const baseUrl=await getProjectBaseUrl(path);
   const document=editor.Canvas.getDocument();
   if(!document||!document.head)throw new Error("Canvas frame is not ready to load project assets.");
   let base=document.head.querySelector("base[data-damn-editor-project-base]");
   if(!base){base=document.createElement("base");base.dataset.damnEditorProjectBase="true";document.head.prepend(base);}
-  base.href=result.baseUrl;
+  base.href=baseUrl;
 }
 function safeCssForCanvas(value) {
-  if(/\/\*|@import\b|expression\s*\(|javascript\s*:|url\s*\(/i.test(value)) return {ok:false,reason:"CSS comments, imports, asset URLs, or executable expressions are kept in source; visual conversion is paused to avoid losing them."};
+  if(/\/\*|@import\b|expression\s*\(|javascript\s*:/i.test(value)) return {ok:false,reason:"CSS comments, imports, or executable expressions are kept in source; visual conversion is paused to avoid losing them."};
   return {ok:true};
 }
 function parseHtmlSource(value) {
@@ -280,7 +291,7 @@ function readDocumentSource() {
 function syncCanvasToSource() {
   if(visualConversionBlocked)return;
   if(pendingSourceChanges.size){setVisualProtection(true,"You have source edits that are not yet applied. Apply the HTML/CSS source before continuing visual editing.");return;}
-  const html=readDocumentSource(),cssText=editor.getCss();
+  const html=readDocumentSource(),cssText=restoreCssAssetUrls(editor.getCss(),activeCssAssetMap);
   setSource("html",html);setSource("css",cssText);
   queueSave(htmlPath,html);queueSave(cssPath,cssText);
 }
@@ -345,11 +356,15 @@ $("#apply-source").addEventListener("click",async()=>{
     const cssSafety=safeCssForCanvas(sourceValue("css"));
     if(!cssSafety.ok)throw new Error(cssSafety.reason);
     await setCanvasProjectBase(htmlPath);
+    const cssBaseUrl=await getCssProjectBaseUrl();
+    const preparedCss=rewriteCssAssetUrls(sourceValue("css"),cssPath,cssBaseUrl);
+    if(!preparedCss.ok)throw new Error(preparedCss.reason);
+    activeCssAssetMap=preparedCss.reverseMap;
     loadingProject=true;
     htmlDocument=parsed.document||htmlDocument;
     originalBodyScripts=[];
     editor.setComponents(parsed.body);
-    editor.setStyle(sourceValue("css"));
+    editor.setStyle(preparedCss.css);
     loadingProject=false;
     pendingSourceChanges.clear();
     setVisualProtection(false);
@@ -406,11 +421,15 @@ async function loadProjectFiles() {
       const cssSafety=safeCssForCanvas(cssText);
       if(!cssSafety.ok)throw new Error(cssSafety.reason);
       await setCanvasProjectBase(htmlPath);
+      const cssBaseUrl=await getCssProjectBaseUrl();
+      const preparedCss=rewriteCssAssetUrls(cssText,cssPath,cssBaseUrl);
+      if(!preparedCss.ok)throw new Error(preparedCss.reason);
+      activeCssAssetMap=preparedCss.reverseMap;
       loadingProject=true;
       htmlDocument=parsed.document||new DOMParser().parseFromString(starterHtml,"text/html");
       originalBodyScripts=parsed.bodyScripts||[];
       editor.setComponents(parsed.body);
-      editor.setStyle(cssText);
+      editor.setStyle(preparedCss.css);
       loadingProject=false;
       setVisualProtection(false);
     } catch(error) {
