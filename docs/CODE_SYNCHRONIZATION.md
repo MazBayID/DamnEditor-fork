@@ -74,7 +74,7 @@ Examples requiring explicit handling:
 - Script-generated content.
 - Server-side template syntax embedded in HTML.
 - External stylesheets and scripts.
-- Relative `src` and `poster` media resources are resolved against a project-scoped preview origin in the canvas; responsive `srcset` and CSS `url()` remain source-only until their own round-trip support is implemented.
+- Relative HTML `src` and `poster` resources resolve against a project-scoped preview origin. Simple relative CSS `url()` assets are temporarily rewritten to absolute project-preview URLs in the canvas and mapped back to their original CSS tokens before source save; external/data/blob/fragment URLs remain unchanged. Escaped, nested, malformed, or project-escaping CSS URLs remain source-only.
 - Malformed or partially edited source.
 
 ## Conflict handling
