@@ -50,7 +50,8 @@ assert.match(androidHost, /sharedProjectStorage != null \? sharedProjectStorage\
 assert.match(js, /safeCssForCanvas/);
 assert.match(js, /rewriteCssAssetUrls\(cssText,cssPath,cssBaseUrl\)/);
 assert.match(js, /restoreCssAssetUrls\(editor\.getCss\(\),activeCssAssetMap\)/);
-assert.match(js, /getProjectBaseUrl\(cssPath\)/);
+assert.match(js, /async function getCssProjectBaseUrl\(\)/);
+assert.match(js, /new URL\(relativeProjectPath\(htmlPath,cssPath\),htmlBaseUrl\)/);
 assert.match(js, /async function findProjectReference\(targetPaths\)/);
 assert.match(js, /projectFiles\.length>=300/);
 assert.match(js, /relativeProjectPath\(base,target\)/);
