@@ -7,6 +7,7 @@ import { EditorView } from "@codemirror/view";
 import { html } from "@codemirror/lang-html";
 import { css } from "@codemirror/lang-css";
 import { javascript } from "@codemirror/lang-javascript";
+import { undo as sourceUndo, redo as sourceRedo, undoDepth, redoDepth } from "@codemirror/commands";
 import { resolveProjectPath, relativeProjectPath } from "./project-paths.mjs";
 import { storeRecoveryDraft as persistDraft, restoreRecoveryDraft as recoverDraft, clearRecoveryDraft as discardDraft } from "./recovery-drafts.mjs";
 
@@ -35,6 +36,7 @@ const inFlightSaves = new Set();
 const failedSaves = new Map();
 let sourceVersions = new Map();
 let editor;
+let historyContext = "canvas";
 let loadingProject = false;
 let visualConversionBlocked = false;
 const pendingSourceChanges = new Set();
@@ -120,10 +122,45 @@ editor = grapesjs.init({
   parser:{options:{allowScripts:false,allowUnsafeAttr:false}}
 });
 installBlocks();
+refreshHistoryControls();
 $("#canvas-loading").hidden = true;
 editor.on("update",() => { if (!loadingProject && !visualConversionBlocked) syncCanvasToSource(); });
-editor.on("component:selected",() => { if (!panel.hidden && panel.dataset.active !== "style") setPanel("style"); });
+editor.on("component:selected",() => { setHistoryContext("canvas"); if (!panel.hidden && panel.dataset.active !== "style") setPanel("style"); });
+editor.on("canvas:click",()=>setHistoryContext("canvas"));
+editor.on("undo",refreshHistoryControls);
+editor.on("redo",refreshHistoryControls);
+editor.on("update",refreshHistoryControls);
 
+function setHistoryContext(context) {
+  historyContext=context;
+  refreshHistoryControls();
+}
+function refreshHistoryControls() {
+  const undoButton=$("#undo"),redoButton=$("#redo");
+  if(!undoButton||!redoButton||!editor)return;
+  if(historyContext==="source") {
+    const view=sourceViews[currentSource];
+    undoButton.disabled=!view||undoDepth(view.state)===0;
+    redoButton.disabled=!view||redoDepth(view.state)===0;
+    undoButton.title="Undo source edit";
+    redoButton.title="Redo source edit";
+  } else {
+    const manager=editor.UndoManager;
+    undoButton.disabled=!manager||!manager.hasUndo();
+    redoButton.disabled=!manager||!manager.hasRedo();
+    undoButton.title="Undo canvas edit";
+    redoButton.title="Redo canvas edit";
+  }
+}
+function runContextUndo(direction) {
+  if(historyContext==="source") {
+    const view=sourceViews[currentSource];
+    if(view) (direction==="undo"?sourceUndo:sourceRedo)(view);
+  } else {
+    editor.runCommand(direction==="undo"?"core:undo":"core:redo");
+  }
+  refreshHistoryControls();
+}
 function languageFor(kind){return kind==="css"?css():kind==="js"?javascript():html();}
 const sourceTheme=EditorView.theme({
   "&":{height:"100%",color:"#e8edf5",backgroundColor:"#10151d"},
@@ -150,11 +187,12 @@ function ensureSourceView(kind) {
   const doc = kind==="html"?readDocumentSource():kind==="css"?editor.getCss():starterJs;
   const compartment = new Compartment();
   const view = new EditorView({state:EditorState.create({doc,extensions:[basicSetup,EditorView.lineWrapping,sourceTheme,compartment.of(languageFor(kind)),EditorView.updateListener.of(update=>{
-    if(!update.docChanged||suppressSourceEvents)return;
+    if(!update.docChanged||suppressSourceEvents){refreshHistoryControls();return;}
     const value=update.state.doc.toString();
     if(kind==="html"||kind==="css")pendingSourceChanges.add(kind);
     queueSave(currentFileFor(kind),value);
     $("#source-status").textContent="Source modified · saved automatically";
+    refreshHistoryControls();
   })]}),parent:sourceHost});
   view.languageCompartment=compartment; view.dom.style.display="none"; sourceViews[kind]=view;
   Object.entries(sourceViews).forEach(([key,v])=>{v.dom.style.display=key===kind?"block":"none"});
@@ -170,6 +208,7 @@ function setSource(kind,value) {
 function sourceValue(kind){return ensureSourceView(kind).state.doc.toString();}
 function selectSource(kind) {
   currentSource=kind;
+  setHistoryContext("source");
   document.querySelectorAll("[data-source]").forEach(button=>{const active=button.dataset.source===kind;button.classList.toggle("active",active);button.setAttribute("aria-selected",String(active));});
   ensureSourceView(kind);
   $("#apply-source").disabled=kind==="js";
@@ -310,8 +349,9 @@ function setDevice(name) {
   document.querySelectorAll("[data-device]").forEach(button=>{const active=button.dataset.device===name;button.classList.toggle("active",active);button.setAttribute("aria-pressed",String(active));});
 }
 document.querySelectorAll("[data-device]").forEach(button=>button.addEventListener("click",()=>setDevice(button.dataset.device)));
-$("#undo").addEventListener("click",()=>editor.runCommand("core:undo"));
-$("#redo").addEventListener("click",()=>editor.runCommand("core:redo"));
+$("#undo").addEventListener("click",()=>runContextUndo("undo"));
+$("#redo").addEventListener("click",()=>runContextUndo("redo"));
+sourceHost.addEventListener("focusin",()=>setHistoryContext("source"));
 $("#canvas-refresh").addEventListener("click",()=>{editor.refresh({tools:true});toast("Canvas refreshed");});
 
 async function ensureFile(path,content) {

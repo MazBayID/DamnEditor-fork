@@ -97,6 +97,7 @@ Do not silently choose the visual model or the source buffer as the winner.
 - Keep best-effort per-project local recovery drafts for HTML/CSS/JavaScript source changes before the debounce save, and clear each draft only after the matching content is committed.
 - Restore differing recovery drafts when reopening a project or supported source file, then retry writing them to project storage.
 - Keep recovery independent of canvas rendering success.
+- Route toolbar undo/redo to the focused editor: GrapesJS canvas history when the canvas is active, and the active CodeMirror buffer history when source editing is active. Keep each editor's history isolated until a safe cross-mode transaction model is available.
 - Do not mark a project clean until required writes have succeeded.
 - On storage failure, retain the in-memory edit and show the save failure.
 - Export should use the latest committed source state, with unsaved buffers handled explicitly.

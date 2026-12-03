@@ -21,6 +21,14 @@ assert.doesNotMatch(html, /editor\.bundle\.js|visual-prototype|grapesjs-spike|vv
 assert.equal(pkg.dependencies.grapesjs, "0.23.9");
 assert.match(pkg.scripts.build, /src\/workspace\.js/);
 assert.match(js, /grapesjs\.init/);
+assert.match(js, /undo as sourceUndo, redo as sourceRedo, undoDepth, redoDepth/);
+assert.match(js, /function setHistoryContext\(context\)/);
+assert.match(js, /function refreshHistoryControls\(\)/);
+assert.match(js, /function runContextUndo\(direction\)/);
+assert.match(js, /sourceHost\.addEventListener\("focusin"/);
+assert.match(js, /editor\.on\("canvas:click"/);
+assert.match(js, /runContextUndo\("undo"\)/);
+assert.match(js, /runContextUndo\("redo"\)/);
 assert.match(js, /sourceTheme=EditorView\.theme/);
 assert.match(js, /storageManager:false/);
 assert.match(js, /safeHtmlForCanvas/);
