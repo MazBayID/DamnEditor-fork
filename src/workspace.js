@@ -380,6 +380,43 @@ async function loadProjectFiles() {
   }
 }
 function flattenFiles(files){return [...files].sort((a,b)=>a.path.localeCompare(b.path,undefined,{sensitivity:"base"}));}
+async function findProjectReference(targetPaths) {
+  const result=await nativeRequest("list-files");
+  const files=Array.isArray(result.files)?result.files:[];
+  projectFiles=flattenFiles(files);
+  if(projectFiles.length>=300)return {source:"project file list",target:targetPaths[0],unverified:true};
+  const targets=new Set(targetPaths);
+  const htmlFiles=projectFiles.filter(item=>item.type!=="folder"&&/\.(?:html?|htm)$/i.test(item.path));
+  const sourceFiles=projectFiles.filter(item=>item.type!=="folder"&&/\.(?:html?|htm|css|js|mjs)$/i.test(item.path)&&!targets.has(item.path));
+  for(const source of sourceFiles) {
+    let sourceText;
+    try {
+      const file=await nativeRequest("read-file",{path:source.path});
+      if(!file.exists)continue;
+      sourceText=file.content||"";
+    } catch(error) {
+      return {source:source.path,target:targetPaths[0],unverified:true};
+    }
+    const ext=source.path.split(".").pop().toLowerCase();
+    const bases=ext==="js"||ext==="mjs"
+      ? [...new Set([source.path,...htmlFiles.map(item=>item.path),htmlPath])]
+      : [source.path];
+    for(const target of targetPaths) {
+      const candidates=new Set([target,"/"+target,encodeURI(target)]);
+      for(const base of bases) {
+        const relative=relativeProjectPath(base,target);
+        candidates.add(relative);
+        candidates.add("./"+relative);
+        candidates.add(encodeURI(relative));
+        candidates.add("./"+encodeURI(relative));
+      }
+      for(const candidate of candidates) {
+        if(candidate&&sourceText.includes(candidate))return {source:source.path,target};
+      }
+    }
+  }
+  return null;
+}
 async function handleFileContextMenu(event,file,isFolder) {
   event.preventDefault();
   const action=window.prompt((isFolder?"Folder":"File")+" actions: rename or delete","rename");
@@ -416,8 +453,14 @@ async function handleFileContextMenu(event,file,isFolder) {
     } else if(action==="delete"&&window.confirm("Delete "+file.path+"?")) {
       const activeSourcePaths=[htmlPath,cssPath,jsPath];
       if(activeSourcePaths.some(path=>path===file.path||path.startsWith(file.path+"/")))throw new Error("This file or folder is currently used by the active page. Remove its references first.");
-      const sourceText=sourceValue("html")+"\n"+sourceValue("css");
-      if(sourceText.includes(file.path))throw new Error("This file is referenced by the active page. Remove the reference before deleting it.");
+      const targetPaths=isFolder
+        ? projectFiles.filter(item=>item.path===file.path||item.path.startsWith(file.path+"/")).map(item=>item.path)
+        : [file.path];
+      const reference=await findProjectReference(targetPaths);
+      if(reference) {
+        if(reference.unverified)throw new Error("Deletion paused because references could not be checked in "+reference.source+".");
+        throw new Error("Deletion blocked: "+reference.target+" is referenced by "+reference.source+". Remove or update that reference first.");
+      }
       await nativeRequest(isFolder?"delete-folder":"delete-file",{path:file.path});
       toast("Deleted");
     }
