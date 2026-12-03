@@ -1,4 +1,4 @@
-package com.mazbayid.damneditor;
+package com.damn.editor;
 
 import android.content.ContentResolver;
 import android.content.Context;

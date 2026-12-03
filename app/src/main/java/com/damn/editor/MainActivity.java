@@ -1,4 +1,4 @@
-package com.mazbayid.damneditor;
+package com.damn.editor;
 
 import android.app.Activity;
 import android.app.AlertDialog;
