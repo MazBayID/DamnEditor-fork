@@ -30,6 +30,7 @@ let sourceViews = {};
 let suppressSourceEvents = false;
 let saveTimers = new Map();
 const inFlightSaves = new Set();
+const failedSaves = new Map();
 let sourceVersions = new Map();
 let editor;
 let loadingProject = false;
@@ -238,8 +239,13 @@ function queueSave(path,content) {
     saveTimers.delete(path);
     const version=(sourceVersions.get(path)||0)+1;sourceVersions.set(path,version);
     const task=(async()=>{
-      try {await nativeRequest("save-file",{path,content,revision:version});}
-      catch(error){if(sourceVersions.get(path)===version){setSaveState("error","Save failed");toast(error.message,4000);}}
+      try {
+        await nativeRequest("save-file",{path,content,revision:version});
+        failedSaves.delete(path);
+      } catch(error) {
+        failedSaves.set(path,error);
+        if(sourceVersions.get(path)===version){setSaveState("error","Save failed");toast(error.message,4000);}
+      }
     })();
     inFlightSaves.add(task);
     try {await task;}
@@ -250,10 +256,10 @@ function queueSave(path,content) {
   },550));
 }
 async function flushSaves() {
-  const entries=[...saveTimers.entries()];
-  for(const [path,timer] of entries){clearTimeout(timer);saveTimers.delete(path);}
+  const paths=new Set([...saveTimers.keys(),...failedSaves.keys()]);
+  for(const [path,timer] of saveTimers){clearTimeout(timer);saveTimers.delete(path);}
   await Promise.all([...inFlightSaves]);
-  for(const [path] of entries){
+  for(const path of paths){
     const kind=path===htmlPath?"html":path===cssPath?"css":path===jsPath?"js":null;
     if(!kind)continue;
     const view=sourceViews[kind];
@@ -261,10 +267,12 @@ async function flushSaves() {
     const version=(sourceVersions.get(path)||0)+1;sourceVersions.set(path,version);
     const task=nativeRequest("save-file",{path,content:view.state.doc.toString(),revision:version});
     inFlightSaves.add(task);
-    try {await task;}
+    try {await task;failedSaves.delete(path);}
+    catch(error){failedSaves.set(path,error);setSaveState("error","Save failed");throw error;}
     finally {inFlightSaves.delete(task);}
   }
   await Promise.all([...inFlightSaves]);
+  if(failedSaves.size)throw new Error("Some project files could not be saved. Check the connection or storage and try again.");
   setSaveState("saved","Saved");
 }
 function setVisualProtection(blocked,message="") {
