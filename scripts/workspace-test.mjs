@@ -9,6 +9,7 @@ const js = fs.readFileSync(root + "/src/workspace.js", "utf8");
 const pkg = JSON.parse(fs.readFileSync(root + "/package.json", "utf8"));
 const css = fs.readFileSync(root + "/app/src/main/assets/styles.css", "utf8");
 const cleanScript = fs.readFileSync(root + "/scripts/clean-legacy-assets.mjs", "utf8");
+const androidHost = fs.readFileSync(root + "/app/src/main/java/com/damn/editor/MainActivity.java", "utf8");
 
 assert.match(html, /id="gjs"/);
 assert.match(html, /data-panel="add"/);
@@ -21,6 +22,10 @@ assert.doesNotMatch(html, /editor\.bundle\.js|visual-prototype|grapesjs-spike|vv
 assert.equal(pkg.dependencies.grapesjs, "0.23.9");
 assert.match(pkg.scripts.build, /src\/workspace\.js/);
 assert.match(js, /grapesjs\.init/);
+assert.match(androidHost, /if \(request\.isForMainFrame\(\)\)[\s\S]*return !isTrustedEditorNavigation\(target\)/);
+assert.match(androidHost, /private boolean isTrustedEditorNavigation\(Uri uri\)/);
+assert.match(androidHost, /uri\.getPort\(\) == -1 \|\| uri\.getPort\(\) == 443/);
+assert.match(androidHost, /if \(!"https"\.equalsIgnoreCase\(scheme\) && !"http"\.equalsIgnoreCase\(scheme\)\)/);
 assert.match(js, /undo as sourceUndo, redo as sourceRedo, undoDepth, redoDepth/);
 assert.match(js, /function setHistoryContext\(context\)/);
 assert.match(js, /function refreshHistoryControls\(\)/);
