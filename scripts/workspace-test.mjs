@@ -30,6 +30,7 @@ assert.match(js, /queueSave\(cssPath,cssText\)/);
 assert.match(js, /const inFlightSaves = new Set\(\)/);
 assert.match(js, /const failedSaves = new Map\(\)/);
 assert.match(js, /failedSaves\.set\(path,error\)/);
+assert.match(js, /!failedSaves\.size\)setSaveState\("saved","Saved"\)/);
 assert.match(js, /Some project files could not be saved/);
 assert.match(js, /inFlightSaves\.add\(task\)/);
 assert.match(js, /inFlightSaves\.delete\(task\)/);
