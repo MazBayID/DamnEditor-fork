@@ -6,6 +6,7 @@ const html = fs.readFileSync(root + "/app/src/main/assets/index.html", "utf8");
 const js = fs.readFileSync(root + "/src/workspace.js", "utf8");
 const pkg = JSON.parse(fs.readFileSync(root + "/package.json", "utf8"));
 const css = fs.readFileSync(root + "/app/src/main/assets/styles.css", "utf8");
+const cleanScript = fs.readFileSync(root + "/scripts/clean-legacy-assets.mjs", "utf8");
 
 assert.match(html, /id="gjs"/);
 assert.match(html, /data-panel="add"/);
@@ -29,4 +30,6 @@ assert.match(js, /not executed/);
 assert.match(js, /DamnEditorNative\.postMessage/);
 assert.match(css, /\.canvas-stage/);
 assert.match(css, /\.bottom-nav/);
+assert.match(cleanScript, /assets\/vvvebjs/);
+assert.match(cleanScript, /assets\/editor\.bundle\.js/);
 console.log("DamnEditor visual-first workspace checks passed.");
