@@ -2,192 +2,86 @@
 
 ## Status
 
-This document defines the target architecture for the rebuild. It is not a description of completed implementation.
+This describes the new visual-first implementation direction. The legacy code-editor-first workspace is being removed from the product flow.
 
-The existing app is an Android Java host with a WebView-based JavaScript workspace. The existing CodeMirror editor and live-preview workflow are a legacy baseline to be evaluated and replaced or adapted in controlled stages.
+## Core rule
 
-## Architectural rule
+**Project source is the protected deliverable; the visual model is an editing interface for the supported subset.** Neither the canvas DOM nor a generated source buffer may silently replace user-authored files.
 
-**The document model is the shared editing state. Neither the canvas DOM nor the text editor buffer may become an independent source of truth.**
+## Layers
 
-The visual canvas and source panels are two interfaces over one project document. A synchronization service coordinates changes between them.
+### Android host
+- WebView lifecycle and secure local app content through AndroidX WebViewAssetLoader.
+- SAF folder selection and persisted document permissions.
+- Native project/file operations and ZIP/HTML import/export.
+- Restricted WebMessageListener bridge with structured responses.
+- No unrestricted filesystem access exposed to page scripts.
 
-## Logical layers
+### Workspace shell
+- Canvas-first layout and responsive device presets.
+- Element/block library, layer navigator and contextual inspector.
+- Companion CodeMirror HTML/CSS/JavaScript panels.
+- Project/file panel, save state, undo/redo and diagnostics.
+- Mobile bottom navigation and bottom-sheet panels; docked tools on wider screens.
 
-### 1. Android host
+### Visual engine
+GrapesJS 0.23.9 is the current canvas implementation candidate. It provides the component model and interaction primitives, but it is not a lossless representation of arbitrary websites. Its project JSON is not the portable user deliverable.
 
-Responsibilities:
+### Source and project core
+- Actual HTML/CSS/JS files remain the exportable project artifacts.
+- CodeMirror edits the real source files.
+- Visual edits serialize only validated supported HTML/CSS.
+- Unsupported markup, scripts, comments, custom elements, or CSS constructs remain in source and pause visual conversion.
+- JavaScript is source-only in the privileged editor WebView.
+- Native storage validates paths and serializes file writes.
 
-- Activity and WebView lifecycle.
-- System document picker and Storage Access Framework access.
-- Project file read/write operations.
-- Safe resource loading for local project assets.
-- App-level navigation, permissions, and lifecycle integration.
-- A narrowly scoped JavaScript bridge for explicitly authorized native operations.
+## Synchronization boundary
 
-The host must not expose unrestricted filesystem access to page content.
+1. Visual changes update the supported component model.
+2. The source serializer updates the project files only while the current source is in the validated subset.
+3. Source edits remain in CodeMirror and autosave to the actual file.
+4. Applying source to canvas runs validation first.
+5. If conversion is unsafe, the source remains intact and the canvas enters a protected state.
+6. Never overwrite the original source with a placeholder or stale canvas export.
 
-### 2. Editor workspace
+This is a conservative first implementation. It does not yet provide full region-level preservation or arbitrary HTML/CSS round trips.
 
-Responsibilities:
+## Project layout
 
-- Main workspace layout and responsive panel behavior.
-- Visual canvas and selection overlays.
-- Element/block library and hierarchy navigator.
-- Contextual properties and style controls.
-- HTML, CSS, and JavaScript source panels.
-- Command handling, keyboard shortcuts, undo/redo, and status feedback.
-
-The canvas must be the primary workspace in the default editing layout.
-
-### 3. Document and project core
-
-Responsibilities:
-
-- Project manifest and page/file relationships.
-- Structured document model for supported visual elements.
-- Stable component identifiers during editing.
-- HTML/CSS parsing and serialization.
-- Asset and resource references.
-- Undo/redo transaction history.
-- Dirty state, save coordination, and recovery.
-
-The model must represent both editable structure and source constructs that cannot safely be normalized.
-
-### 4. Synchronization coordinator
-
-Responsibilities:
-
-- Accept visual operations and apply them to the document model.
-- Serialize model changes into the relevant source files.
-- Parse source edits and reconcile them with the model.
-- Validate changes before committing them.
-- Detect conflicts and prevent destructive updates.
-- Debounce expensive rendering and source serialization without losing edits.
-
-### 5. Canvas renderer
-
-Responsibilities:
-
-- Render the current document in an isolated page surface.
-- Map rendered elements to stable document/component identifiers.
-- Support selection, hover, drag, resize, and inline text-edit interactions.
-- Display editor-only overlays outside exported page content.
-- Support viewport presets and responsive inspection.
-
-The renderer must not inject editor selection controls or bridge objects into exported HTML.
-
-### 6. Source editors
-
-Responsibilities:
-
-- Provide direct HTML, CSS, and JavaScript editing.
-- Show the actual project source, not an unrelated generated sample.
-- Report syntax/parse diagnostics.
-- Apply source changes through the synchronization coordinator.
-- Preserve source text when a safe model conversion is not possible.
-
-## Conceptual data flow
+Projects remain ordinary web files:
 
 ```text
-                 Visual canvas
-                 /           \
-          visual operation   selection/read
-               /                 \
-              v                   v
-         Synchronization <---- Document model ----> Source panels
-              |                    ^                    |
-              |                    |                    |
-              v                    |               source edit
-       HTML/CSS serializer         |                    |
-              |                    +--- parse/validate -+
-              v
-        Project files
-              |
-              v
-        Android storage
-```
-
-This diagram is conceptual. Exact libraries and module boundaries remain subject to a technical spike and implementation review.
-
-## Document model and source of truth
-
-The document model should contain:
-
-- Page metadata and document settings.
-- A tree of supported elements/components.
-- Attributes, text, and child ordering.
-- Style declarations and selector relationships.
-- References to external stylesheets, scripts, images, and fonts.
-- Stable IDs used by editor selection and history.
-- Source-preservation records for unsupported or opaque constructs.
-
-Do not assume every CSS selector or JavaScript behavior can be represented as a visual component property. Preserve original source for constructs that remain outside the visual editor's supported subset.
-
-## Engine evaluation
-
-GrapesJS is a candidate for the visual editing engine because its documented design includes a canvas, component models, component selection, style management, and HTML/CSS output. Its documentation describes the component model as the source for final code and the rendered view as a separate representation.
-
-However, DamnEditor must evaluate the candidate against these requirements before adopting it:
-
-1. Android WebView compatibility and touch behavior.
-2. Bundle size, startup time, memory use, and performance on low/mid-range devices.
-3. Import and export fidelity for real multi-file projects.
-4. Round-trip safety for manually edited HTML and CSS.
-5. JavaScript file handling and preservation.
-6. Accessibility, localization, and ability to build a custom Acode-inspired shell.
-7. License compatibility and complete dependency notices.
-
-GrapesJS core repository currently declares BSD 3-Clause, not MIT. Its license and the licenses of any preset/plugin/dependency must be reviewed individually. Do not assume every GrapesJS ecosystem package shares the core license.
-
-No engine is selected by this document. A small prototype and compatibility report must precede adoption.
-
-## Project file model
-
-A project should remain a normal web project, for example:
-
-```text
-MyWebsite/
+Website/
 ├── index.html
-├── pages/
-│   └── about.html
-├── css/
-│   └── style.css
-├── js/
-│   └── app.js
+├── style.css
+├── script.js
 └── assets/
     ├── images/
     └── fonts/
 ```
 
-The exact project manifest format is still to be designed. Avoid adding mandatory proprietary files to projects that can be represented with standard web files. Any editor metadata must be optional, documented, and safe to remove without breaking the exported website.
+No mandatory proprietary project format is required. Editor-specific metadata may be added only when optional and safely removable.
 
-## Security boundaries
+## Security
 
-- Keep WebView file access disabled unless a narrowly justified capability requires otherwise.
-- Serve project resources through an origin-scoped resource loader.
-- Do not grant untrusted project pages unrestricted access to Android bridge methods.
-- Separate editor-origin UI from project preview content.
-- Validate paths and archive entries during import/export.
-- Treat imported HTML, CSS, JavaScript, SVG, and other assets as untrusted content.
-- Do not expose secrets, arbitrary local files, or unrestricted native operations to project scripts.
+- Use WebViewAssetLoader for local app content; avoid file:// and universal file access.
+- Keep the native bridge scoped to the trusted editor origin and main frame.
+- Do not execute imported project scripts inside the privileged editor WebView.
+- Project preview, when implemented, must use a separate origin without native bridge access.
+- Validate archive paths, document paths and imported content.
+- Preserve scripts as source, not as editor runtime behavior.
 
-## Performance and reliability
+## Current limitations
 
-- Keep canvas interactions responsive during source serialization.
-- Avoid rebuilding the entire document for every keystroke when incremental updates are possible.
-- Use bounded history and predictable memory management.
-- Save through the existing safe storage abstraction where possible.
-- Keep recovery behavior independent from preview rendering.
-- Measure startup, memory, canvas interaction latency, and large-page behavior on physical Android devices.
+- Multi-file CSS/image/font resources are not yet resolved inside the GrapesJS canvas.
+- Source synchronization is conservative and currently blocks unsupported constructs rather than preserving arbitrary opaque regions through visual edits.
+- Crash recovery, revision conflict resolution and physical Android gesture validation remain incomplete.
+- Engine dependency and asset license inventory needs a final distribution audit.
 
-## Architecture decisions still open
+## References
 
-- Visual engine selection.
-- Model schema and stable ID strategy.
-- CSS parsing and selector ownership model.
-- Source editing strategy for unsupported constructs.
-- Multi-page project metadata.
-- JavaScript source editing and safe preview execution.
-- Undo/redo transaction boundaries.
-- Whether the first visual prototype uses a constrained supported subset or broad HTML import.
+- Android local WebView content: https://developer.android.com/develop/ui/views/layout/webapps/load-local-content
+- WebViewAssetLoader: https://developer.android.com/reference/androidx/webkit/WebViewAssetLoader
+- GrapesJS components: https://grapesjs.com/docs/modules/Components.html
+- GrapesJS storage model: https://grapesjs.com/docs/modules/Storage.html
+- CodeMirror: https://codemirror.net/
