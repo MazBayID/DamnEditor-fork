@@ -174,7 +174,7 @@ function parseHtmlSource(value) {
   const isDocument=/<\s*!doctype|<\s*html\b/i.test(value);
   const stylesheets=Array.from(parsed.querySelectorAll("link[rel~=stylesheet]"));
   const expectedCss=relativeProjectPath(htmlPath,cssPath);
-  for(const link of stylesheets){const href=link.getAttribute("href")||"";if(href!==expectedCss&&href!==cssPath&&href!=="./"+expectedCss)throw new Error("This page links to a stylesheet outside the active CSS file. Source is preserved; visual conversion is paused.");}
+  for(const link of stylesheets){const href=link.getAttribute("href")||"";if(href!==expectedCss&&href!=="./"+expectedCss)throw new Error("This page links to a stylesheet outside the active CSS file. Source is preserved; visual conversion is paused.");}
   const scripts=Array.from(parsed.querySelectorAll("script"));
   for(const script of scripts){if(!parsed.head.contains(script)||!script.getAttribute("src")||script.textContent.trim())throw new Error("Only external script references in the document head are currently supported. Inline/body scripts remain safely preserved in source.");}
   return {body:parsed.body.innerHTML,document:isDocument?parsed:null,bodyScripts:[]};
@@ -186,7 +186,7 @@ function readDocumentSource() {
   const expectedCss=relativeProjectPath(htmlPath,cssPath);
   const hasProjectCss=Array.from(clone.head.querySelectorAll("link[rel~=stylesheet]")).some(link=>{
     const href=link.getAttribute("href")||"";
-    return href===expectedCss||href===cssPath||href==="."+expectedCss;
+    return href===expectedCss||href==="."+expectedCss;
   });
   if(!hasProjectCss){
     const link=clone.createElement("link");
