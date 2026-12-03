@@ -121,12 +121,21 @@ editor.on("update",() => { if (!loadingProject && !visualConversionBlocked) sync
 editor.on("component:selected",() => { if (!panel.hidden && panel.dataset.active !== "style") setPanel("style"); });
 
 function languageFor(kind){return kind==="css"?css():kind==="js"?javascript():html();}
+const sourceTheme=EditorView.theme({
+  "&":{height:"100%",color:"#e8edf5",backgroundColor:"#10151d"},
+  ".cm-scroller":{fontFamily:"ui-monospace,monospace"},
+  ".cm-gutters":{backgroundColor:"#10151d",color:"#75849a",border:"none"},
+  ".cm-activeLine,.cm-activeLineGutter":{backgroundColor:"#1b2532"},
+  "&.cm-focused .cm-selectionBackground,.cm-selectionBackground":{backgroundColor:"#344b6b"},
+  ".cm-cursor,.cm-dropCursor":{borderLeftColor:"#9cc0ff"},
+  ".cm-tooltip":{backgroundColor:"#202b3a",border:"1px solid #3a4a60",color:"#e8edf5"}
+},{dark:true});
 function currentFileFor(kind){return kind==="css"?cssPath:kind==="js"?jsPath:htmlPath;}
 function ensureSourceView(kind) {
   if (sourceViews[kind]) { Object.entries(sourceViews).forEach(([key,view])=>{view.dom.style.display=key===kind?"block":"none"}); return sourceViews[kind]; }
   const doc = kind==="html"?readDocumentSource():kind==="css"?editor.getCss():starterJs;
   const compartment = new Compartment();
-  const view = new EditorView({state:EditorState.create({doc,extensions:[basicSetup,EditorView.lineWrapping,compartment.of(languageFor(kind)),EditorView.updateListener.of(update=>{
+  const view = new EditorView({state:EditorState.create({doc,extensions:[basicSetup,EditorView.lineWrapping,sourceTheme,compartment.of(languageFor(kind)),EditorView.updateListener.of(update=>{
     if(!update.docChanged||suppressSourceEvents)return;
     const value=update.state.doc.toString();
     if(kind==="html"||kind==="css")pendingSourceChanges.add(kind);
