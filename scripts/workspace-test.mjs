@@ -40,7 +40,7 @@ assert.match(js, /safeHtmlForCanvas/);
 assert.match(js, /async function setCanvasProjectBase\(path\)/);
 assert.match(js, /nativeRequest\("project-preview-base",\{path\}\)/);
 assert.match(js, /data-damn-editor-project-base/);
-assert.match(js, /querySelectorAll\("\\[src\\], \\[poster\\]"\)/);
+assert.ok(js.includes('querySelectorAll("[src], [poster]")'));
 assert.match(js, /Responsive srcset media is preserved in source/);
 assert.match(androidHost, /"project-preview-base"\.equals\(action\)/);
 assert.match(androidHost, /projectPreviewOrigin\(activeProject\)/);
