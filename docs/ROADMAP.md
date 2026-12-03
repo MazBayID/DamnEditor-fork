@@ -35,7 +35,9 @@ Status is evidence-based. A successful APK build does not prove Android touch us
 - [ ] Preserve complete HTML document shell, comments, custom attributes and unsupported elements.
 - [ ] Preserve CSS at-rules, selectors, variables, comments and external stylesheet relationships.
 - [ ] Ensure canvas changes update only intended source regions.
-- [x] Add per-project local recovery drafts for HTML/CSS/JavaScript source changes and restore them after restart.\n- [x] Drain in-flight native saves and prevent navigation from hiding failed writes.\n- [ ] Add cross-mode conflict detection and versioned recovery snapshots for visual/source revisions.
+- [x] Add per-project local recovery drafts for HTML/CSS/JavaScript source changes and restore them after restart.
+- [x] Drain in-flight native saves and prevent navigation from hiding failed writes.
+- [ ] Add cross-mode conflict detection and versioned recovery snapshots for visual/source revisions.
 - [ ] Add undo/redo integration across canvas and source edits.
 - [ ] Add automated round-trip fixtures covering real-world HTML/CSS.
 
@@ -44,7 +46,8 @@ Status is evidence-based. A successful APK build does not prove Android touch us
 **Status: Planned**
 
 - [ ] Resolve relative images, fonts and CSS resources from the active project.
-- [x] Load page-specific linked CSS and JavaScript when opening another HTML page.\n- [ ] Support multiple pages without flattening the project.
+- [x] Load page-specific linked CSS and JavaScript when opening another HTML page.
+- [ ] Support multiple pages without flattening the project.
 - [ ] Add asset library and safe asset replacement.
 - [ ] Ensure JS remains preserved and isolated from editor privileges.
 - [ ] Make source panels switch to the correct project file and maintain independent buffers.
