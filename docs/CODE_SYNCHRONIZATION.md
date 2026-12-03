@@ -74,6 +74,7 @@ Examples requiring explicit handling:
 - Script-generated content.
 - Server-side template syntax embedded in HTML.
 - External stylesheets and scripts.
+- Relative `src` and `poster` media resources are resolved against a project-scoped preview origin in the canvas; responsive `srcset` and CSS `url()` remain source-only until their own round-trip support is implemented.
 - Malformed or partially edited source.
 
 ## Conflict handling
