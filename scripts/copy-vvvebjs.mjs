@@ -64,8 +64,35 @@ editor = editor.replace(defaultPagesPattern, `\tlet defaultPages = {
     }
   };
   let pages = defaultPages;`);
+
+const menuButton = '<button class="btn px-2 menu-toggle"';
+if (!editor.includes(menuButton)) {
+  throw new Error('Could not locate the VvvebJs top-panel menu button for navigation insertion');
+}
+editor = editor.replace(menuButton, '<a class="btn btn-light btn-sm damn-editor-back" href="../index.html" aria-label="Back to DamnEditor" title="Back to DamnEditor">←</a>\n            ' + menuButton);
 editor = editor.replace('<title>VvvebJs</title>', '<title>DamnEditor · VvvebJs Spike</title>');
-editor = editor.replace('</head>', '<style> .save-btn, #showChangesBtn { display: none !important; } </style>\n</head>');
+editor = editor.replace('</head>', `<style>
+  .save-btn, #showChangesBtn { display: none !important; }
+  .damn-editor-back {
+    min-width: 36px;
+    min-height: 36px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 10px;
+    margin-right: 4px;
+    text-decoration: none;
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1;
+  }
+  @media (max-width: 480px) {
+    #top-panel { gap: 2px; }
+    #top-panel .damn-editor-back { min-width: 34px; padding: 0 8px; }
+    #top-panel .btn-group { margin-right: 2px !important; }
+  }
+</style>
+</head>`);
 fs.writeFileSync(editorPath, editor, 'utf8');
 
-console.log('Copied pinned VvvebJs 2.0.9 assets and prepared an isolated local starter page.');
+console.log('Copied pinned VvvebJs 2.0.9 assets, prepared a local starter page, and added an in-editor return link.');
