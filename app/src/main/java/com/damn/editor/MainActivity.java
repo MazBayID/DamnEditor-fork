@@ -556,7 +556,7 @@ public final class MainActivity extends Activity {
             try {
                 if ("project-preview-base".equals(action)) {
                     String path = request.optString("path", "");
-                    String activeProject = projectDirectory.getName();
+                    String activeProject = sharedProjectStorage != null ? sharedProjectStorage.getProjectName() : projectDirectory.getName();
                     if (sharedProjectStorage != null) {
                         DocumentFile page = sharedProjectStorage.resolveInProject(activeProject, path);
                         if (page == null || !page.isFile()) throw new IllegalArgumentException("Active HTML page is not available in the project");
