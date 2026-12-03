@@ -415,7 +415,7 @@ async function createFolder() {
 }
 async function importProject(){try{await flushSaves();await nativeRequest("import-project");await loadProjectFiles();toast("Project imported");}catch(error){toast(error.message,4000);}}
 async function exportProject(){try{await flushSaves();await nativeRequest("export-project");}catch(error){toast(error.message,4000);}}
-async function chooseFolder(){try{await nativeRequest("choose-project-folder");await loadProjectFiles();toast("Project folder connected");}catch(error){toast(error.message,4000);}}
+async function chooseFolder(){try{await flushSaves();await nativeRequest("choose-project-folder");await loadProjectFiles();toast("Project folder connected");}catch(error){toast(error.message,4000);}}
 $("#open-protected-source").addEventListener("click",()=>{setPanel("code");selectSource("html");});
 $("#new-file").addEventListener("click",createFile);$("#new-folder").addEventListener("click",createFolder);
 $("#import-project").addEventListener("click",importProject);$("#import-html").addEventListener("click",async()=>{try{await flushSaves();await nativeRequest("import-html");await loadProjectFiles();toast("HTML imported");}catch(error){toast(error.message,4000);}});$("#export-project").addEventListener("click",exportProject);$("#choose-folder").addEventListener("click",chooseFolder);
@@ -444,7 +444,7 @@ async function switchProject() {
 async function deleteProject() {
   if(!window.confirm("Delete another project? The active project cannot be deleted."))return;
   const name=window.prompt("Project name to delete:");if(!name)return;
-  try{await nativeRequest("delete-project",{name});toast("Project deleted");}catch(error){toast(error.message,4000);}
+  try{await flushSaves();await nativeRequest("delete-project",{name});toast("Project deleted");}catch(error){toast(error.message,4000);}
 }
 async function boot() {
   try {
