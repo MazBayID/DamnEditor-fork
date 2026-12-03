@@ -259,6 +259,7 @@ async function flushSaves() {
   const paths=new Set([...saveTimers.keys(),...failedSaves.keys()]);
   for(const [path,timer] of saveTimers){clearTimeout(timer);saveTimers.delete(path);}
   await Promise.all([...inFlightSaves]);
+  for(const path of failedSaves.keys())paths.add(path);
   for(const path of paths){
     const kind=path===htmlPath?"html":path===cssPath?"css":path===jsPath?"js":null;
     if(!kind)continue;
