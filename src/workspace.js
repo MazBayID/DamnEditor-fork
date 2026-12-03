@@ -349,6 +349,7 @@ async function refreshFiles() {
       icon.textContent=isFolder?(expandedFolders.has(file.path)?"▾":"▸"):"·";
       const name=document.createElement("span");name.className="file-name";name.textContent=file.name||parts[parts.length-1];
       row.append(icon,name);
+      row.addEventListener("contextmenu",event=>void handleFileContextMenu(event,file,isFolder));
       row.style.paddingLeft=(8+ancestors.length*13)+"px";
       if(isFolder)row.addEventListener("click",()=>{if(expandedFolders.has(file.path))expandedFolders.delete(file.path);else expandedFolders.add(file.path);void refreshFiles();});
       else row.addEventListener("click",()=>openFile(file.path));
