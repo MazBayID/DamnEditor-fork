@@ -31,7 +31,7 @@ A visual operation must not unexpectedly rewrite unrelated source regions.
 
 When a user edits HTML or CSS:
 
-1. Keep the complete edited text buffer intact.
+1. Keep the complete edited text buffer intact. Immediately activate canvas protection after the first HTML/CSS edit so visual changes cannot race pending source changes.
 2. Run parsing and validation.
 3. If parsing fails, retain the text and show diagnostics; do not replace it with stale generated source.
 4. If parsing succeeds, attempt to reconcile the changed regions with the structured model.

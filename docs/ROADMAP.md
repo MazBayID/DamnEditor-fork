@@ -38,6 +38,7 @@ Status is evidence-based. A successful APK build does not prove Android touch us
 - [x] Add per-project local recovery drafts for HTML/CSS/JavaScript source changes and restore them after restart.
 - [x] Drain in-flight native saves and prevent navigation from hiding failed writes.
 - [ ] Add cross-mode conflict detection and versioned recovery snapshots for visual/source revisions.
+- [x] Immediately lock canvas interaction after pending HTML/CSS source edits to prevent uncommitted source/visual conflicts.
 - [x] Route undo/redo to the focused canvas or CodeMirror source buffer, with independent history stacks and availability-aware toolbar controls. A unified cross-mode transaction history remains a future enhancement.
 - [ ] Add automated round-trip fixtures covering real-world HTML/CSS.
 

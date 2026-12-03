@@ -50,6 +50,7 @@ assert.match(js, /resolveProjectPath\(path,cssLink\.getAttribute\("href"\)\)/);
 assert.match(js, /resolveProjectPath\(path,scriptLink\.getAttribute\("src"\)\)/);
 assert.match(js, /nativeRequest\("read-file",\{path:cssPath\}\)/);
 assert.match(js, /pendingSourceChanges\.add\(kind\)/);
+assert.match(js, /pendingSourceChanges\.add\(kind\)[\s\S]*setVisualProtection\(true,"HTML\/CSS source has changed/);
 assert.match(js, /pendingSourceChanges\.size/);
 assert.match(js, /queueSave\(htmlPath,html\)/);
 assert.match(js, /queueSave\(cssPath,cssText\)/);
