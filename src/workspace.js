@@ -405,8 +405,9 @@ async function openFile(path) {
     await flushSaves();
     const result=await nativeRequest("read-file",{path});
     if(!result.exists)throw new Error("File does not exist.");
-    activeFile=path;$("#page-title").textContent=path;
     const ext=path.split(".").pop().toLowerCase();
+    if(!["html","htm","css","js","mjs"].includes(ext))throw new Error("This asset stays in the project, but the source panel currently opens HTML, CSS and JavaScript files.");
+    activeFile=path;$("#page-title").textContent=path;
     let kind=ext==="css"?"css":ext==="js"||ext==="mjs"?"js":"html";
     if(kind==="html"){htmlPath=path;setSource("html",result.content||"");}
     else if(kind==="css"){cssPath=path;setSource("css",result.content||"");}
