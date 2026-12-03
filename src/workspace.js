@@ -345,7 +345,7 @@ async function handleFileContextMenu(event,file,isFolder) {
       await nativeRequest(isFolder?"rename-folder":"rename-file",{path:file.path,newPath});
       const remap=value=>value===file.path?newPath:value.startsWith(file.path+"/")?newPath+value.slice(file.path.length):value;
       htmlPath=remap(htmlPath);cssPath=remap(cssPath);jsPath=remap(jsPath);activeFile=remap(activeFile);
-      if(htmlDocument) {
+      if(htmlDocument&&(htmlPath!==oldHtmlPath||cssPath!==oldCssPath||jsPath!==oldJsPath)) {
         const oldCssHref=relativeProjectPath(oldHtmlPath,oldCssPath);
         const newCssHref=relativeProjectPath(htmlPath,cssPath);
         for(const link of Array.from(htmlDocument.head.querySelectorAll("link[rel~=stylesheet]"))) {
