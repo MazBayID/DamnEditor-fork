@@ -484,7 +484,7 @@ async function openFile(path) {
     } else if(kind==="css") {
       const linkedInPage=htmlDocument&&Array.from(htmlDocument.querySelectorAll("link[rel~=stylesheet]"))
         .some(link=>resolveProjectPath(htmlPath,link.getAttribute("href"))===path);
-      const isDefaultStylesheet=!htmlDocument||!htmlDocument.querySelector("link[rel~=stylesheet]")&&path==="style.css";
+      const isDefaultStylesheet=(!htmlDocument||!htmlDocument.querySelector("link[rel~=stylesheet]"))&&path==="style.css";
       const linkedToActivePage=path===cssPath||linkedInPage||isDefaultStylesheet;
       cssPath=path;
       const recovery=restoreRecoveryDraft(path,result.content||"");
