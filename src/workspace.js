@@ -84,8 +84,8 @@ function setPanel(name) {
 }
 document.querySelectorAll(".nav-item").forEach(button => button.addEventListener("click",() => setPanel(button.dataset.panel)));
 $("#panel-close").addEventListener("click",() => {panel.hidden=true;document.querySelectorAll(".nav-item").forEach(b=>{b.classList.remove("active");b.setAttribute("aria-pressed","false")});});
-$("#project-menu").addEventListener("click",() => setPanel("files"));
-$("#more-menu").addEventListener("click",async()=>{const action=window.prompt("Project actions: new, open, rename, delete","new");if(!action)return;if(action==="new")await createProject();else if(action==="open")await switchProject();else if(action==="rename")await renameProject();else if(action==="delete")await deleteProject();});
+$("#project-menu").addEventListener("click",() => switchProject());
+$("#more-menu").addEventListener("click",async()=>{const action=window.prompt("Project actions: new, rename, delete","new");if(!action)return;if(action==="new")await createProject();else if(action==="rename")await renameProject();else if(action==="delete")await deleteProject();});
 function installBlocks() {
   const blocks = editor.BlockManager;
   const add = (id,label,category,content,media) => blocks.add(id,{label,category,media,content});
