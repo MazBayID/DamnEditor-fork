@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.2.0",
   "scripts": {
-    "build": "esbuild src/workspace.js --bundle --minify --format=iife --outfile=app/src/main/assets/workspace.bundle.js",
+    "build": "node scripts/clean-legacy-assets.mjs && esbuild src/workspace.js --bundle --minify --format=iife --outfile=app/src/main/assets/workspace.bundle.js",
     "test": "node scripts/workspace-test.mjs"
   },
   "devDependencies": {
