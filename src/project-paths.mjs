@@ -10,16 +10,20 @@ export function resolveProjectPath(fromFile, href) {
     return null;
   }
 
+  const normalized = decoded.replace(/\\/g, "/");
+  if (!normalized || normalized.startsWith("/") || /^[a-z][a-z0-9+.-]*:/i.test(normalized)) return null;
+
   const parts = fromFile.replace(/\\/g, "/").split("/").slice(0, -1);
-  for (const part of decoded.replace(/\\/g, "/").split("/")) {
+  for (const part of normalized.split("/")) {
     if (!part || part === ".") continue;
     if (part === "..") {
       if (!parts.length) return null;
       parts.pop();
     } else {
-      if (part.includes("\0")) return null;
+      if (!/^[A-Za-z0-9][A-Za-z0-9._ -]{0,79}$/.test(part)) return null;
       parts.push(part);
     }
+    if (parts.length > 8) return null;
   }
   return parts.join("/") || null;
 }
