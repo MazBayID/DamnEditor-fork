@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { resolveProjectPath, relativeProjectPath } from "../src/project-paths.mjs";
+import { rewriteCssAssetUrls, restoreCssAssetUrls } from "../src/css-project-assets.mjs";
 import { storeRecoveryDraft, restoreRecoveryDraft, clearRecoveryDraft } from "../src/recovery-drafts.mjs";
 
 const root = process.cwd();
@@ -47,6 +48,9 @@ assert.match(androidHost, /projectPreviewOrigin\(activeProject\)/);
 assert.match(androidHost, /resolveInProject\(activeProject, path\)/);
 assert.match(androidHost, /sharedProjectStorage != null \? sharedProjectStorage\.getProjectName\(\) : projectDirectory\.getName\(\)/);
 assert.match(js, /safeCssForCanvas/);
+assert.match(js, /rewriteCssAssetUrls\(cssText,cssPath,cssBaseUrl\)/);
+assert.match(js, /restoreCssAssetUrls\(editor\.getCss\(\),activeCssAssetMap\)/);
+assert.match(js, /getProjectBaseUrl\(cssPath\)/);
 assert.match(js, /async function findProjectReference\(targetPaths\)/);
 assert.match(js, /projectFiles\.length>=300/);
 assert.match(js, /relativeProjectPath\(base,target\)/);
@@ -96,6 +100,18 @@ assert.equal(resolveProjectPath("pages/about.html","%2e%2e/%2e%2e/out.css"),null
 assert.equal(resolveProjectPath("pages/about.html","../bad:name.css"),null);
 assert.equal(relativeProjectPath("pages/about.html","assets/site.css"),"../assets/site.css");
 assert.equal(relativeProjectPath("index.html","style.css"),"style.css");
+const cssOriginal = ' .hero { background-image: url("../images/hero%20one.png?v=2#top"); } ';
+const cssPrepared = rewriteCssAssetUrls(cssOriginal,"styles/main.css","https://appassets.androidplatform.net/project/Site/styles/");
+assert.equal(cssPrepared.ok,true);
+assert.match(cssPrepared.css,/https:\/\/appassets\.androidplatform\.net\/project\/Site\/images\/hero%20one\.png\?v=2#top/);
+assert.equal(restoreCssAssetUrls(cssPrepared.css,cssPrepared.reverseMap),cssOriginal);
+const cssMixed = 'a{background:url(https://cdn.example/a.png)}b{mask:url(data:image/png;base64,AAAA)}c{background:url(#local)}';
+const cssMixedResult = rewriteCssAssetUrls(cssMixed,"styles/main.css","https://appassets.androidplatform.net/project/Site/styles/");
+assert.equal(cssMixedResult.ok,true);
+assert.equal(cssMixedResult.css,cssMixed);
+assert.equal(rewriteCssAssetUrls('a{background:url(../../../../escape.png)}',"styles/main.css","https://appassets.androidplatform.net/project/Site/styles/").ok,false);
+assert.equal(rewriteCssAssetUrls('a{background:url("../images/a\\\\b.png")}',"styles/main.css","https://appassets.androidplatform.net/project/Site/styles/").ok,false);
+
 const recoveryData = new Map();
 const recoveryStorage = {
   getItem(key) { return recoveryData.has(key) ? recoveryData.get(key) : null; },
