@@ -238,6 +238,11 @@ async function getProjectBaseUrl(path) {
   const result=await nativeRequest("project-preview-base",{path});
   return result.baseUrl;
 }
+async function getCssProjectBaseUrl() {
+  const htmlBaseUrl=await getProjectBaseUrl(htmlPath);
+  const cssFileUrl=new URL(relativeProjectPath(htmlPath,cssPath),htmlBaseUrl);
+  return new URL(".",cssFileUrl).href;
+}
 async function setCanvasProjectBase(path) {
   const baseUrl=await getProjectBaseUrl(path);
   const document=editor.Canvas.getDocument();
@@ -351,7 +356,7 @@ $("#apply-source").addEventListener("click",async()=>{
     const cssSafety=safeCssForCanvas(sourceValue("css"));
     if(!cssSafety.ok)throw new Error(cssSafety.reason);
     await setCanvasProjectBase(htmlPath);
-    const cssBaseUrl=await getProjectBaseUrl(cssPath);
+    const cssBaseUrl=await getCssProjectBaseUrl();
     const preparedCss=rewriteCssAssetUrls(sourceValue("css"),cssPath,cssBaseUrl);
     if(!preparedCss.ok)throw new Error(preparedCss.reason);
     activeCssAssetMap=preparedCss.reverseMap;
@@ -416,7 +421,7 @@ async function loadProjectFiles() {
       const cssSafety=safeCssForCanvas(cssText);
       if(!cssSafety.ok)throw new Error(cssSafety.reason);
       await setCanvasProjectBase(htmlPath);
-      const cssBaseUrl=await getProjectBaseUrl(cssPath);
+      const cssBaseUrl=await getCssProjectBaseUrl();
       const preparedCss=rewriteCssAssetUrls(cssText,cssPath,cssBaseUrl);
       if(!preparedCss.ok)throw new Error(preparedCss.reason);
       activeCssAssetMap=preparedCss.reverseMap;
