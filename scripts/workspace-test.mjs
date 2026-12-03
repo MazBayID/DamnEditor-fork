@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { resolveProjectPath, relativeProjectPath } from "../src/project-paths.mjs";
+import { storeRecoveryDraft, restoreRecoveryDraft, clearRecoveryDraft } from "../src/recovery-drafts.mjs";
 
 const root = process.cwd();
 const html = fs.readFileSync(root + "/app/src/main/assets/index.html", "utf8");
@@ -56,4 +57,23 @@ assert.equal(resolveProjectPath("pages/about.html","%2e%2e/%2e%2e/out.css"),null
 assert.equal(resolveProjectPath("pages/about.html","../bad:name.css"),null);
 assert.equal(relativeProjectPath("pages/about.html","assets/site.css"),"../assets/site.css");
 assert.equal(relativeProjectPath("index.html","style.css"),"style.css");
+const recoveryData = new Map();
+const recoveryStorage = {
+  getItem(key) { return recoveryData.has(key) ? recoveryData.get(key) : null; },
+  setItem(key,value) { recoveryData.set(key,String(value)); },
+  removeItem(key) { recoveryData.delete(key); }
+};
+assert.equal(storeRecoveryDraft(recoveryStorage,"Site","index.html","<h1>Unsaved</h1>"),true);
+assert.deepEqual(restoreRecoveryDraft(recoveryStorage,"Site","index.html","<h1>Saved</h1>"),{
+  content:"<h1>Unsaved</h1>",recovered:true
+});
+assert.deepEqual(restoreRecoveryDraft(recoveryStorage,"Other Site","index.html","<h1>Saved</h1>"),{
+  content:"<h1>Saved</h1>",recovered:false
+});
+assert.equal(clearRecoveryDraft(recoveryStorage,"Site","index.html","<h1>Different</h1>"),false);
+assert.equal(clearRecoveryDraft(recoveryStorage,"Site","index.html","<h1>Unsaved</h1>"),true);
+assert.deepEqual(restoreRecoveryDraft(recoveryStorage,"Site","index.html","<h1>Saved</h1>"),{
+  content:"<h1>Saved</h1>",recovered:false
+});
+assert.equal(storeRecoveryDraft({setItem(){throw new Error("quota");}},"Site","large.html","x"),false);
 console.log("DamnEditor visual-first workspace checks passed.");
