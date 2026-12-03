@@ -152,12 +152,13 @@ function selectSource(kind) {
 }
 document.querySelectorAll("[data-source]").forEach(button=>button.addEventListener("click",()=>selectSource(button.dataset.source)));
 function safeHtmlForCanvas(value) {
-  if(/<!--|<\s*(?:script|iframe|object|embed|portal|template)\b|\son[a-z0-9_-]+\s*=|javascript\s*:/i.test(value)) return {ok:false,reason:"HTML contains comments, scripts, embedded content, event handlers, or executable URLs that the visual canvas cannot safely round-trip."};
+  if(/<!--|<\s*(?:script|iframe|object|embed|portal|template|style)\b|\son[a-z0-9_-]+\s*=|javascript\s*:/i.test(value)) return {ok:false,reason:"HTML contains comments, scripts, embedded content, inline styles, event handlers, or executable URLs that the visual canvas cannot safely round-trip."};
   if(/<\s*[a-z][a-z0-9]*-[a-z0-9-]+\b/i.test(value)) return {ok:false,reason:"Custom HTML elements are preserved in source but are not yet visually editable."};
+  if(/<(?:img|source|video|audio)\b[^>]*(?:src|poster)\s*=\s*["'](?!https?:|data:|blob:|\/\/)[^"']+["']/i.test(value)) return {ok:false,reason:"Relative media assets are preserved in source; local asset resolution is not yet connected to the visual canvas."};
   return {ok:true};
 }
 function safeCssForCanvas(value) {
-  if(/\/\*|@import\b|expression\s*\(|javascript\s*:/i.test(value)) return {ok:false,reason:"CSS comments, imports, or executable expressions are kept in source; visual conversion is paused to avoid losing them."};
+  if(/\/\*|@import\b|expression\s*\(|javascript\s*:|url\s*\(/i.test(value)) return {ok:false,reason:"CSS comments, imports, asset URLs, or executable expressions are kept in source; visual conversion is paused to avoid losing them."};
   return {ok:true};
 }
 function parseHtmlSource(value) {
@@ -165,6 +166,8 @@ function parseHtmlSource(value) {
   const parsed=new DOMParser().parseFromString(value,"text/html");
   if(parsed.querySelector("parsererror"))throw new Error("HTML cannot be parsed.");
   const isDocument=/<\s*!doctype|<\s*html\b/i.test(value);
+  const stylesheets=Array.from(parsed.querySelectorAll("link[rel~=stylesheet]"));
+  for(const link of stylesheets){const href=link.getAttribute("href")||"";if(href!==cssPath&&href!=="./"+cssPath)throw new Error("This page links to a stylesheet outside the active CSS file. Source is preserved; visual conversion is paused.");}
   const body=isDocument?parsed.body.innerHTML:value;
   return {body,document:isDocument?parsed:null};
 }
