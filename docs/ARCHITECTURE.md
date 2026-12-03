@@ -75,7 +75,7 @@ No mandatory proprietary project format is required. Editor-specific metadata ma
 
 - Multi-file CSS/image/font resources are not yet resolved inside the GrapesJS canvas.
 - Source synchronization is conservative and currently blocks unsupported constructs rather than preserving arbitrary opaque regions through visual edits.
-- Crash recovery, revision conflict resolution and physical Android gesture validation remain incomplete.
+- Basic per-project local recovery drafts restore unsaved HTML/CSS/JavaScript buffers after a restart. Cross-mode revision conflict resolution and physical Android gesture validation remain incomplete.
 - Engine dependency and asset license inventory needs a final distribution audit.
 
 ## References
