@@ -32,6 +32,7 @@ let saveTimers = new Map();
 let sourceVersions = new Map();
 let editor;
 let loadingProject = false;
+let visualConversionBlocked = false;
 let projectFiles = [];
 let toastTimer;
 const labels = {add:"Elements",layers:"Layers",style:"Design",code:"Code",files:"Files"};
@@ -83,7 +84,7 @@ function setPanel(name) {
 document.querySelectorAll(".nav-item").forEach(button => button.addEventListener("click",() => setPanel(button.dataset.panel)));
 $("#panel-close").addEventListener("click",() => {panel.hidden=true;document.querySelectorAll(".nav-item").forEach(b=>{b.classList.remove("active");b.setAttribute("aria-pressed","false")});});
 $("#project-menu").addEventListener("click",() => setPanel("files"));
-$("#more-menu").addEventListener("click",async()=>{const action=window.prompt("Project actions: type new, rename, delete, or cancel","new");if(!action)return;if(action==="new")await createProject();else if(action==="rename")await renameProject();else if(action==="delete")await deleteProject();});
+$("#more-menu").addEventListener("click",async()=>{const action=window.prompt("Project actions: new, open, rename, delete","new");if(!action)return;if(action==="new")await createProject();else if(action==="open")await switchProject();else if(action==="rename")await renameProject();else if(action==="delete")await deleteProject();});
 function installBlocks() {
   const blocks = editor.BlockManager;
   const add = (id,label,category,content,media) => blocks.add(id,{label,category,media,content});
@@ -114,7 +115,7 @@ editor = grapesjs.init({
 });
 installBlocks();
 $("#canvas-loading").hidden = true;
-editor.on("update",() => { if (!loadingProject) syncCanvasToSource(); });
+editor.on("update",() => { if (!loadingProject && !visualConversionBlocked) syncCanvasToSource(); });
 editor.on("component:selected",() => { if (!panel.hidden && panel.dataset.active !== "style") setPanel("style"); });
 
 function languageFor(kind){return kind==="css"?css():kind==="js"?javascript():html();}
@@ -195,21 +196,34 @@ async function flushSaves() {
   for(const [path] of entries){const kind=path===htmlPath?"html":path===cssPath?"css":path===jsPath?"js":null;if(!kind)continue;const view=sourceViews[kind];if(!view)continue;const version=(sourceVersions.get(path)||0)+1;sourceVersions.set(path,version);await nativeRequest("save-file",{path,content:view.state.doc.toString(),revision:version});}
   setSaveState("saved","Saved");
 }
+function setVisualProtection(blocked,message="") {
+  visualConversionBlocked=blocked;
+  const overlay=$("#source-protection");
+  overlay.hidden=!blocked;
+  if(blocked&&message)overlay.querySelector("span").textContent=message;
+}
 $("#apply-source").addEventListener("click",()=>{
   if(currentSource==="js")return;
-  try{
-    if(currentSource==="html"){
-      const parsed=parseHtmlSource(sourceValue("html"));
-      htmlDocument=parsed.document||htmlDocument;
-      originalBodyScripts=parsed.document?Array.from(parsed.document.body.querySelectorAll("script")).map(node=>node.outerHTML):originalBodyScripts;
-      editor.setComponents(parsed.body);
-    }else{
-      const safety=safeCssForCanvas(sourceValue("css"));if(!safety.ok)throw new Error(safety.reason);
-      editor.setStyle(sourceValue("css"));
-    }
+  try {
+    const parsed=parseHtmlSource(sourceValue("html"));
+    const cssSafety=safeCssForCanvas(sourceValue("css"));
+    if(!cssSafety.ok)throw new Error(cssSafety.reason);
+    loadingProject=true;
+    htmlDocument=parsed.document||htmlDocument;
+    originalBodyScripts=[];
+    editor.setComponents(parsed.body);
+    editor.setStyle(sourceValue("css"));
+    loadingProject=false;
+    setVisualProtection(false);
+    syncCanvasToSource();
     $("#source-status").textContent="Applied to visual canvas";
     toast("Source applied to canvas");
-  }catch(error){$("#source-status").textContent="Visual sync paused";toast(error.message,5000);}
+  } catch(error) {
+    loadingProject=false;
+    setVisualProtection(true,error.message);
+    $("#source-status").textContent="Visual sync paused";
+    toast(error.message,5000);
+  }
 });
 function setDevice(name) {
   const device=name==="mobile"?"Mobile":name==="tablet"?"Tablet":"Desktop";
@@ -227,35 +241,43 @@ async function ensureFile(path,content) {
   return result.content||"";
 }
 async function loadProjectFiles() {
-  const html=await ensureFile("index.html",starterHtml);
-  const cssText=await ensureFile("style.css",starterCss);
-  const jsText=await ensureFile("script.js",starterJs);
-  htmlPath="index.html";cssPath="style.css";jsPath="script.js";activeFile=htmlPath;
   try {
-    const parsed=parseHtmlSource(html);
-    htmlDocument=parsed.document||new DOMParser().parseFromString(starterHtml,"text/html");
-    originalBodyScripts=parsed.document?Array.from(parsed.document.body.querySelectorAll("script")).map(n=>n.outerHTML):[];
-    loadingProject=true;
-    editor.setComponents(parsed.body);
-    const cssSafety=safeCssForCanvas(cssText);
-    if(cssSafety.ok)editor.setStyle(cssText);
-    else toast(cssSafety.reason,5000);
-    loadingProject=false;
+    const html=await ensureFile("index.html",starterHtml);
+    const cssText=await ensureFile("style.css",starterCss);
+    const jsText=await ensureFile("script.js",starterJs);
+    htmlPath="index.html";cssPath="style.css";jsPath="script.js";activeFile=htmlPath;
+    let parsed;
+    try {
+      parsed=parseHtmlSource(html);
+      const cssSafety=safeCssForCanvas(cssText);
+      if(!cssSafety.ok)throw new Error(cssSafety.reason);
+      loadingProject=true;
+      htmlDocument=parsed.document||new DOMParser().parseFromString(starterHtml,"text/html");
+      originalBodyScripts=[];
+      editor.setComponents(parsed.body);
+      editor.setStyle(cssText);
+      loadingProject=false;
+      setVisualProtection(false);
+    } catch(error) {
+      htmlDocument=new DOMParser().parseFromString(html,"text/html");
+      originalBodyScripts=Array.from(htmlDocument.body.querySelectorAll("script")).map(n=>n.outerHTML);
+      loadingProject=true;
+      editor.setComponents('<main style="padding:24px"><h2>Visual editing paused</h2><p>Your original source remains safe.</p></main>');
+      loadingProject=false;
+      setVisualProtection(true,error.message);
+      toast(error.message,5000);
+    }
+    if(!sourceViews.html)ensureSourceView("html");
+    if(!sourceViews.css)ensureSourceView("css");
+    if(!sourceViews.js)ensureSourceView("js");
+    setSource("html",html);setSource("css",cssText);setSource("js",jsText);
+    setSaveState("saved","Saved");
+    $("#page-title").textContent=activeFile;
+    await refreshFiles();
   } catch(error) {
-    htmlDocument=new DOMParser().parseFromString(html,"text/html");
-    originalBodyScripts=Array.from(htmlDocument.body.querySelectorAll("script")).map(n=>n.outerHTML);
-    loadingProject=true;
-    editor.setComponents('<main style="padding:24px"><h2>Visual editing paused</h2><p>This page contains source constructs that are not yet safe to convert.</p></main>');
-    loadingProject=false;
-    toast(error.message,5000);
+    setSaveState("error","Load failed");
+    throw error;
   }
-  if(!sourceViews.html)ensureSourceView("html");
-  if(!sourceViews.css)ensureSourceView("css");
-  if(!sourceViews.js)ensureSourceView("js");
-  setSource("html",html);setSource("css",cssText);setSource("js",jsText);
-  setSaveState("saved","Saved");
-  $("#page-title").textContent=activeFile;
-  await refreshFiles();
 }
 function flattenFiles(files){return [...files].sort((a,b)=>a.path.localeCompare(b.path,undefined,{sensitivity:"base"}));}
 async function refreshFiles() {
@@ -310,8 +332,9 @@ async function createFolder() {
 async function importProject(){try{await flushSaves();await nativeRequest("import-project");await loadProjectFiles();toast("Project imported");}catch(error){toast(error.message,4000);}}
 async function exportProject(){try{await flushSaves();await nativeRequest("export-project");}catch(error){toast(error.message,4000);}}
 async function chooseFolder(){try{await nativeRequest("choose-project-folder");await loadProjectFiles();toast("Project folder connected");}catch(error){toast(error.message,4000);}}
+$("#open-protected-source").addEventListener("click",()=>{setPanel("code");selectSource("html");});
 $("#new-file").addEventListener("click",createFile);$("#new-folder").addEventListener("click",createFolder);
-$("#import-project").addEventListener("click",importProject);$("#export-project").addEventListener("click",exportProject);$("#choose-folder").addEventListener("click",chooseFolder);
+$("#import-project").addEventListener("click",importProject);$("#import-html").addEventListener("click",async()=>{try{await flushSaves();await nativeRequest("import-html");await loadProjectFiles();toast("HTML imported");}catch(error){toast(error.message,4000);}});$("#export-project").addEventListener("click",exportProject);$("#choose-folder").addEventListener("click",chooseFolder);
 
 async function refreshProjectName(){try{const result=await nativeRequest("list-projects");projectName=result.projectName||projectName;$("#project-name").textContent=projectName;}catch(error){toast(error.message,4000);}}
 async function createProject() {
@@ -321,6 +344,18 @@ async function createProject() {
 async function renameProject() {
   const name=window.prompt("Rename project:",projectName);if(!name||name===projectName)return;
   try{await flushSaves();const result=await nativeRequest("rename-project",{name});projectName=result.projectName||name;$("#project-name").textContent=projectName;await refreshFiles();}catch(error){toast(error.message,4000);}
+}
+async function switchProject() {
+  try {
+    const result=await nativeRequest("list-projects");
+    const names=(result.projects||[]).map(item=>item.name);
+    const name=window.prompt("Open project:\n"+names.join("\n"),projectName);
+    if(!name||name===projectName||!names.includes(name))return;
+    await flushSaves();
+    await nativeRequest("open-project",{name});
+    projectName=name;$("#project-name").textContent=projectName;
+    await loadProjectFiles();toast("Project opened");
+  } catch(error) { toast(error.message,4000); }
 }
 async function deleteProject() {
   if(!window.confirm("Delete another project? The active project cannot be deleted."))return;
@@ -336,5 +371,7 @@ async function boot() {
     setPanel("add");
   } catch(error){$("#canvas-loading").hidden=true;toast("Workspace could not load: "+error.message,6000);setSaveState("error","Load failed");}
 }
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")void flushSaves().catch(()=>{});});
+window.addEventListener("pagehide",()=>{void flushSaves().catch(()=>{});});
 window.addEventListener("beforeunload",()=>{for(const timer of saveTimers.values())clearTimeout(timer);});
 boot();
