@@ -321,7 +321,7 @@ async function openFile(path) {
     if(kind==="html"){htmlPath=path;setSource("html",result.content||"");}
     else if(kind==="css"){cssPath=path;setSource("css",result.content||"");}
     else {jsPath=path;setSource("js",result.content||"");}
-    selectSource(kind);setPanel("code");await refreshFiles();
+    selectSource(kind);setPanel("code");if(kind!=="js")$("#apply-source").click();await refreshFiles();
   } catch(error){toast(error.message,4000);}
 }
 function validRelativePath(path) {
