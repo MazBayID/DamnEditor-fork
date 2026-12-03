@@ -66,6 +66,7 @@ No mandatory proprietary project format is required. Editor-specific metadata ma
 
 - Use WebViewAssetLoader for local app content; avoid file:// and universal file access.
 - Keep the native bridge scoped to the trusted editor origin and main frame.
+- Restrict top-level navigation in the privileged editor WebView to the exact HTTPS editor origin; block imported/remote pages from replacing the host document. Permit project-preview origins only as isolated subframe/resource content, never as the privileged top-level document.
 - Do not execute imported project scripts inside the privileged editor WebView.
 - Project preview, when implemented, must use a separate origin without native bridge access.
 - Validate archive paths, document paths and imported content.
