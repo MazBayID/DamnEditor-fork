@@ -134,6 +134,40 @@ const sourceTheme=EditorView.theme({
   ".cm-tooltip":{backgroundColor:"#202b3a",border:"1px solid #3a4a60",color:"#e8edf5"}
 },{dark:true});
 function currentFileFor(kind){return kind==="css"?cssPath:kind==="js"?jsPath:htmlPath;}
+function recoveryDraftKey(path) {
+  return "damn-editor:recovery:"+encodeURIComponent(projectName)+":"+encodeURIComponent(path);
+}
+function storeRecoveryDraft(path,content) {
+  try {
+    localStorage.setItem(recoveryDraftKey(path),JSON.stringify({projectName,path,content,updatedAt:Date.now()}));
+  } catch (_) {}
+}
+function restoreRecoveryDraft(path,diskContent) {
+  try {
+    const key=recoveryDraftKey(path),raw=localStorage.getItem(key);
+    if(!raw)return {content:diskContent,recovered:false};
+    const draft=JSON.parse(raw);
+    if(draft.projectName!==projectName||draft.path!==path||typeof draft.content!=="string") {
+      localStorage.removeItem(key);
+      return {content:diskContent,recovered:false};
+    }
+    if(draft.content===diskContent) {
+      localStorage.removeItem(key);
+      return {content:diskContent,recovered:false};
+    }
+    return {content:draft.content,recovered:true};
+  } catch (_) {
+    return {content:diskContent,recovered:false};
+  }
+}
+function clearRecoveryDraft(path,content) {
+  try {
+    const key=recoveryDraftKey(path),raw=localStorage.getItem(key);
+    if(!raw)return;
+    const draft=JSON.parse(raw);
+    if(draft.projectName===projectName&&draft.path===path&&draft.content===content)localStorage.removeItem(key);
+  } catch (_) {}
+}
 function ensureSourceView(kind) {
   if (sourceViews[kind]) { Object.entries(sourceViews).forEach(([key,view])=>{view.dom.style.display=key===kind?"block":"none"}); return sourceViews[kind]; }
   const doc = kind==="html"?readDocumentSource():kind==="css"?editor.getCss():starterJs;
@@ -218,6 +252,7 @@ function syncCanvasToSource() {
 }
 function queueSave(path,content) {
   if(!path)return;
+  storeRecoveryDraft(path,content);
   clearTimeout(saveTimers.get(path));
   setSaveState("saving","Saving");
   saveTimers.set(path,setTimeout(async()=>{
@@ -227,6 +262,7 @@ function queueSave(path,content) {
       try {
         await nativeRequest("save-file",{path,content,revision:version});
         failedSaves.delete(path);
+        clearRecoveryDraft(path,content);
       } catch(error) {
         failedSaves.set(path,error);
         if(sourceVersions.get(path)===version){setSaveState("error","Save failed");toast(error.message,4000);}
@@ -251,9 +287,10 @@ async function flushSaves() {
     const view=sourceViews[kind];
     if(!view)continue;
     const version=(sourceVersions.get(path)||0)+1;sourceVersions.set(path,version);
-    const task=nativeRequest("save-file",{path,content:view.state.doc.toString(),revision:version});
+    const content=view.state.doc.toString();
+    const task=nativeRequest("save-file",{path,content,revision:version});
     inFlightSaves.add(task);
-    try {await task;failedSaves.delete(path);}
+    try {await task;failedSaves.delete(path);clearRecoveryDraft(path,content);}
     catch(error){failedSaves.set(path,error);setSaveState("error","Save failed");throw error;}
     finally {inFlightSaves.delete(task);}
   }
@@ -308,7 +345,9 @@ async function ensureFile(path,content) {
 async function loadProjectFiles() {
   pendingSourceChanges.clear();
   try {
-    const html=await ensureFile("index.html",starterHtml);
+    let html=await ensureFile("index.html",starterHtml);
+    const htmlRecovery=restoreRecoveryDraft("index.html",html);
+    html=htmlRecovery.content;
     const parsedDocument=new DOMParser().parseFromString(html,"text/html");
     const cssLink=parsedDocument.querySelector("link[rel~=stylesheet]");
     const scriptLink=parsedDocument.head.querySelector("script[src]");
@@ -319,9 +358,13 @@ async function loadProjectFiles() {
     jsPath=linkedJs||"script.js";
     activeFile=htmlPath;
     const cssResult=await nativeRequest("read-file",{path:cssPath});
-    const cssText=cssResult.exists?(cssResult.content||""):"";
+    const cssDiskText=cssResult.exists?(cssResult.content||""):"";
+    const cssRecovery=restoreRecoveryDraft(cssPath,cssDiskText);
+    const cssText=cssRecovery.content;
     const jsResult=await nativeRequest("read-file",{path:jsPath});
-    const jsText=jsResult.exists?(jsResult.content||""):"";
+    const jsDiskText=jsResult.exists?(jsResult.content||""):"";
+    const jsRecovery=restoreRecoveryDraft(jsPath,jsDiskText);
+    const jsText=jsRecovery.content;
     try {
       const parsed=parseHtmlSource(html);
       const cssSafety=safeCssForCanvas(cssText);
@@ -346,7 +389,12 @@ async function loadProjectFiles() {
     if(!sourceViews.css)ensureSourceView("css");
     if(!sourceViews.js)ensureSourceView("js");
     setSource("html",html);setSource("css",cssText);setSource("js",jsText);
-    setSaveState("saved","Saved");
+    const recoveredPaths=[];
+    if(htmlRecovery.recovered){queueSave(htmlPath,html);recoveredPaths.push(htmlPath);}
+    if(cssRecovery.recovered){queueSave(cssPath,cssText);recoveredPaths.push(cssPath);}
+    if(jsRecovery.recovered){queueSave(jsPath,jsText);recoveredPaths.push(jsPath);}
+    if(recoveredPaths.length)toast("Recovered unsaved changes: "+recoveredPaths.join(", "),5000);
+    else setSaveState("saved","Saved");
     $("#page-title").textContent=activeFile;
     await refreshFiles();
   } catch(error) {
