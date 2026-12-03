@@ -1,0 +1,30 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+
+const root = process.cwd();
+const html = fs.readFileSync(root + "/app/src/main/assets/index.html", "utf8");
+const js = fs.readFileSync(root + "/src/workspace.js", "utf8");
+const pkg = JSON.parse(fs.readFileSync(root + "/package.json", "utf8"));
+const css = fs.readFileSync(root + "/app/src/main/assets/styles.css", "utf8");
+
+assert.match(html, /id="gjs"/);
+assert.match(html, /data-panel="add"/);
+assert.match(html, /data-panel="layers"/);
+assert.match(html, /data-panel="style"/);
+assert.match(html, /data-panel="code"/);
+assert.match(html, /data-panel="files"/);
+assert.match(html, /workspace\.bundle\.js/);
+assert.doesNotMatch(html, /editor\.bundle\.js|visual-prototype|grapesjs-spike|vvvebjs|Visual Lab/);
+assert.equal(pkg.dependencies.grapesjs, "0.23.9");
+assert.match(pkg.scripts.build, /src\/workspace\.js/);
+assert.match(js, /grapesjs\.init/);
+assert.match(js, /storageManager:false/);
+assert.match(js, /safeHtmlForCanvas/);
+assert.match(js, /safeCssForCanvas/);
+assert.match(js, /queueSave\(htmlPath,html\)/);
+assert.match(js, /queueSave\(cssPath,cssText\)/);
+assert.match(js, /JavaScript is preserved, not executed/);
+assert.match(js, /DamnEditorNative\.postMessage/);
+assert.match(css, /\.canvas-stage/);
+assert.match(css, /\.bottom-nav/);
+console.log("DamnEditor visual-first workspace checks passed.");
