@@ -1,135 +1,82 @@
 # DamnEditor — Rebuild Roadmap
 
-## Status key
+Status is evidence-based. A successful APK build does not prove Android touch usability or source fidelity.
 
-- `Planned`: documented, not implemented.
-- `In progress`: implementation has started and is not yet accepted.
-- `Verified`: acceptance criteria passed with recorded evidence.
+## Phase 0 — Product reset
 
-Do not mark a milestone verified based only on a design document or a successful build.
+**Status: Complete**
 
-## Phase 0 — Product and architecture reset
+- [x] Confirm DamnEditor as a visual-first web-page editor.
+- [x] Make canvas the default workspace and source panels companion tools.
+- [x] Preserve package ID `com.damn.editor`, launcher icon and native storage foundation.
+- [x] Define unsupported-source protection as a release requirement.
+- [x] Decide APK size is not a rejection criterion; performance remains measured.
 
-**Status: Verified (documentation baseline only)**
-
-- [x] Define DamnEditor as a visual-first web-page editor.
-- [x] Keep manual HTML/CSS/JavaScript editing in scope.
-- [x] Define two-way synchronization as a core requirement.
-- [x] Document Android host and existing implementation baseline.
-- [x] Document security, storage, and source-preservation constraints.
-- [x] Record Acode and visual-engine references with licensing caveats.
-
-This phase does not mean the app has already been rebuilt.
-
-## Phase 1 — Technical engine evaluation
+## Phase 1 — Unified visual workspace
 
 **Status: In progress**
 
-Tasks:
+- [x] Replace legacy code-editor home screen with a unified visual-first shell.
+- [x] Integrate GrapesJS canvas, element blocks, layers and design inspector.
+- [x] Integrate CodeMirror HTML/CSS/JavaScript source panels.
+- [x] Integrate existing native project/file storage bridge.
+- [x] Add source-protection state for markup/CSS that cannot safely round-trip.
+- [x] Remove standalone Visual Lab and engine-spike entry points from the build flow.
+- [ ] Validate bundle build and full Android APK CI.
+- [ ] Validate project open/create/switch/import/export on device.
+- [ ] Validate mobile touch selection, block insertion, drag/reorder, keyboard and viewport controls.
+- [ ] Validate tablet/landscape panel behavior.
 
-- [x] Compare candidate visual editor engines and a custom-model approach (initial desk research recorded in `ENGINE_EVALUATION.md`).
-- [x] Define an open-source reuse and integration strategy in `OPEN_SOURCE_INTEGRATION_STRATEGY.md`.
-- [x] Build a separate GrapesJS 0.23.9 WebView spike with local bundling, storage disabled, and a dedicated license notice.
-- [ ] Add an isolated VvvebJs Android WebView spike and compare it with the existing GrapesJS spike.
-- [x] Implement an isolated minimal canvas prototype as an Android WebView asset; physical-device validation remains pending.
-- [ ] Test touch selection, nested components, drag/drop, resize, and text editing.
-- [ ] Test HTML/CSS import and export fidelity.
-- [ ] Test manually edited source round trips.
-- [ ] Test JavaScript preservation and runtime isolation.
-- [ ] Measure bundle size, startup time, memory, and interaction latency on Android.
-- [ ] Review license of each candidate, preset, plugin, and transitive dependency.
-- [ ] Write an evidence-based engine decision record.
-
-**Acceptance:** a small Android prototype and comparison report demonstrate a feasible engine and document its limitations. Initial prototype, desk comparison, and isolated GrapesJS spike are in place; Android device tests and the VvvebJs comparison spike remain open. No full app migration before this gate.
-
-## Phase 2 — Visual canvas foundation
+## Phase 2 — Reliable source/model synchronization
 
 **Status: Planned**
 
-Tasks:
+- [ ] Define stable document IDs and source/model revisions.
+- [ ] Preserve complete HTML document shell, comments, custom attributes and unsupported elements.
+- [ ] Preserve CSS at-rules, selectors, variables, comments and external stylesheet relationships.
+- [ ] Ensure canvas changes update only intended source regions.
+- [ ] Add conflict detection and recovery snapshots.
+- [ ] Add undo/redo integration across canvas and source edits.
+- [ ] Add automated round-trip fixtures covering real-world HTML/CSS.
 
-- [ ] Replace the preview-first workspace with a visual-first workspace shell.
-- [ ] Render a page from a structured model.
-- [ ] Implement stable element IDs and selection.
-- [ ] Implement layer/hierarchy navigation.
-- [ ] Implement insertion of a small semantic element set.
-- [ ] Implement basic text editing.
-- [ ] Implement basic move, reorder, and resize interactions.
-- [ ] Implement contextual property inspector.
-- [ ] Add responsive viewport presets.
-
-**Acceptance:** a user can create and manipulate a simple static page on an Android phone and tablet without editing source.
-
-## Phase 3 — HTML/CSS source synchronization
+## Phase 3 — Real multi-file visual editing
 
 **Status: Planned**
 
-Tasks:
+- [ ] Resolve relative images, fonts and CSS resources from the active project.
+- [ ] Support multiple pages without flattening the project.
+- [ ] Add asset library and safe asset replacement.
+- [ ] Ensure JS remains preserved and isolated from editor privileges.
+- [ ] Make source panels switch to the correct project file and maintain independent buffers.
 
-- [ ] Define source/model revision tracking.
-- [ ] Implement model-to-HTML/CSS serialization.
-- [ ] Implement HTML/CSS parse and reconciliation.
-- [ ] Add syntax and validation diagnostics.
-- [ ] Preserve unsupported elements, attributes, selectors, and comments.
-- [ ] Implement conflict handling and recovery checkpoints.
-- [ ] Implement undo/redo across canvas and source operations.
-- [ ] Pass the synchronization tests in CODE_SYNCHRONIZATION.md.
-
-**Acceptance:** supported visual and source edits round-trip correctly, and unsupported source is protected from destructive rewriting.
-
-## Phase 4 — Real project workflow
+## Phase 4 — Complete Android product experience
 
 **Status: Planned**
 
-Tasks:
+- [ ] Polish project manager and file explorer actions.
+- [ ] Add file rename/delete and folder navigation/context menus.
+- [ ] Improve source tabs, search and diagnostics.
+- [ ] Add accessible labels, keyboard navigation and focus management.
+- [ ] Validate small phones, tablets, landscape and software keyboard layouts.
+- [ ] Review localization and settings only where they improve the core workflow.
 
-- [ ] Integrate canvas documents with existing project/file storage.
-- [ ] Support multi-file HTML/CSS/JS projects and relative assets.
-- [ ] Add asset management for images and fonts.
-- [ ] Preserve multi-page project structure.
-- [ ] Verify safe save, reopen, recovery, and export.
-- [ ] Verify Android Storage Access Framework behavior on physical devices.
-
-**Acceptance:** projects can be opened, edited, saved, reopened, and exported without missing files or asset paths.
-
-## Phase 5 — Acode-inspired application experience
+## Phase 5 — Quality and release
 
 **Status: Planned**
 
-Tasks:
-
-- [ ] Audit current project manager, explorer, tabs, search, settings, and themes.
-- [ ] Retain and adapt useful existing functionality.
-- [ ] Build an intuitive visual-first navigation structure.
-- [ ] Polish phone/tablet layouts and hardware keyboard behavior.
-- [ ] Add accessible controls and localization.
-- [ ] Review plugin/extensibility boundaries if a plugin system is justified.
-
-**Acceptance:** the application feels like a complete Android development tool while keeping visual editing as the primary workflow.
-
-## Phase 6 — Quality, security, and release
-
-**Status: Planned**
-
-Tasks:
-
-- [ ] Automated tests for document model, parser, serializer, synchronization, and storage.
-- [ ] UI tests for touch selection and common visual editing workflows.
-- [ ] Test large and complex pages on physical Android devices.
-- [ ] Review WebView origins, bridge access, imported content, and archive handling.
-- [ ] Audit dependency and asset licenses.
-- [ ] Verify accessibility, performance, crash behavior, and data recovery.
-- [ ] Build and validate release APKs.
-- [ ] Update screenshots, user guide, changelog, and open-source notices.
-
-**Acceptance:** release checklist passes with reproducible build and device-test evidence.
+- [ ] Automated tests for parser, serializer, source guard, storage and synchronization.
+- [ ] Physical-device performance and memory measurements.
+- [ ] WebView origin, bridge, archive and imported-content security audit.
+- [ ] Full dependency and bundled-asset license audit.
+- [ ] Regression tests for existing project data.
+- [ ] Release APK build and installation test.
+- [ ] User guide and changelog.
 
 ## Working rules
 
-- Work in small, reviewable milestones.
-- Do not combine a major architecture change with unrelated feature work.
-- Keep the existing working app buildable during the transition where practical.
-- Prefer a reversible prototype before deleting legacy editor code.
-- Do not claim Acode feature parity without a documented feature-by-feature audit.
-- Do not call a visual engine “selected” until Phase 1 is accepted.
-- Update this roadmap when implementation status changes and link evidence to completed items.
+- Do not restore the former code-editor-first home screen.
+- Do not reintroduce separate engine demos as app destinations.
+- Reuse legacy code only when it supports the new product architecture.
+- Do not delete or overwrite user project contents during migration.
+- Never claim unsupported source is visually editable until round-trip tests pass.
+- Do not mark device behavior verified from CI alone.
