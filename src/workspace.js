@@ -179,6 +179,7 @@ function readDocumentSource() {
   return "<!doctype html>\n"+clone.documentElement.outerHTML;
 }
 function syncCanvasToSource() {
+  if(visualConversionBlocked)return;
   const html=readDocumentSource(),cssText=editor.getCss();
   setSource("html",html);setSource("css",cssText);
   queueSave(htmlPath,html);queueSave(cssPath,cssText);
@@ -188,6 +189,7 @@ function queueSave(path,content) {
   clearTimeout(saveTimers.get(path));
   setSaveState("saving","Saving");
   saveTimers.set(path,setTimeout(async()=>{
+    saveTimers.delete(path);
     const version=(sourceVersions.get(path)||0)+1;sourceVersions.set(path,version);
     try {await nativeRequest("save-file",{path,content,revision:version});if(sourceVersions.get(path)===version)setSaveState("saved","Saved");}
     catch(error){if(sourceVersions.get(path)===version){setSaveState("error","Save failed");toast(error.message,4000);}}
