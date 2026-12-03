@@ -1,5 +1,6 @@
 import grapesjs from "grapesjs";
 import "grapesjs/dist/css/grapes.min.css";
+import "../app/src/main/assets/styles.css";
 import { basicSetup } from "codemirror";
 import { EditorState, Compartment } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
@@ -30,6 +31,7 @@ let suppressSourceEvents = false;
 let saveTimers = new Map();
 let sourceVersions = new Map();
 let editor;
+let loadingProject = false;
 let projectFiles = [];
 let toastTimer;
 const labels = {add:"Elements",layers:"Layers",style:"Design",code:"Code",files:"Files"};
@@ -112,7 +114,7 @@ editor = grapesjs.init({
 });
 installBlocks();
 $("#canvas-loading").hidden = true;
-editor.on("update",() => { syncCanvasToSource(); });
+editor.on("update",() => { if (!loadingProject) syncCanvasToSource(); });
 editor.on("component:selected",() => { if (!panel.hidden && panel.dataset.active !== "style") setPanel("style"); });
 
 function languageFor(kind){return kind==="css"?css():kind==="js"?javascript():html();}
@@ -233,14 +235,18 @@ async function loadProjectFiles() {
     const parsed=parseHtmlSource(html);
     htmlDocument=parsed.document||new DOMParser().parseFromString(starterHtml,"text/html");
     originalBodyScripts=parsed.document?Array.from(parsed.document.body.querySelectorAll("script")).map(n=>n.outerHTML):[];
+    loadingProject=true;
     editor.setComponents(parsed.body);
     const cssSafety=safeCssForCanvas(cssText);
     if(cssSafety.ok)editor.setStyle(cssText);
     else toast(cssSafety.reason,5000);
+    loadingProject=false;
   } catch(error) {
     htmlDocument=new DOMParser().parseFromString(html,"text/html");
-    originalBodyScripts=[];
+    originalBodyScripts=Array.from(htmlDocument.body.querySelectorAll("script")).map(n=>n.outerHTML);
+    loadingProject=true;
     editor.setComponents('<main style="padding:24px"><h2>Visual editing paused</h2><p>This page contains source constructs that are not yet safe to convert.</p></main>');
+    loadingProject=false;
     toast(error.message,5000);
   }
   if(!sourceViews.html)ensureSourceView("html");
