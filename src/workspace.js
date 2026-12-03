@@ -7,6 +7,7 @@ import { EditorView } from "@codemirror/view";
 import { html } from "@codemirror/lang-html";
 import { css } from "@codemirror/lang-css";
 import { javascript } from "@codemirror/lang-javascript";
+import { resolveProjectPath, relativeProjectPath } from "./project-paths.mjs";
 
 const $ = selector => document.querySelector(selector);
 const panel = $("#workspace-panel");
@@ -174,22 +175,6 @@ function safeHtmlForCanvas(value) {
 function safeCssForCanvas(value) {
   if(/\/\*|@import\b|expression\s*\(|javascript\s*:|url\s*\(/i.test(value)) return {ok:false,reason:"CSS comments, imports, asset URLs, or executable expressions are kept in source; visual conversion is paused to avoid losing them."};
   return {ok:true};
-}
-function resolveProjectPath(fromFile,href) {
-  const clean=(href||"").split(/[?#]/)[0];
-  if(!clean||/^(?:[a-z]+:|\/\/|\/|#)/i.test(clean))return null;
-  const parts=fromFile.split("/").slice(0,-1);
-  for(const part of clean.split("/")){
-    if(!part||part===".")continue;
-    if(part===".."){if(!parts.length)return null;parts.pop();}
-    else parts.push(part);
-  }
-  return parts.join("/")||null;
-}
-function relativeProjectPath(fromFile,toFile) {
-  const from=fromFile.split("/").slice(0,-1),to=toFile.split("/");
-  while(from.length&&to.length&&from[0]===to[0]){from.shift();to.shift();}
-  return [...from.map(()=>".."),...to].join("/")||"./";
 }
 function parseHtmlSource(value) {
   const safety=safeHtmlForCanvas(value); if(!safety.ok)throw new Error(safety.reason);
