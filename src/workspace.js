@@ -447,11 +447,32 @@ async function openFile(path) {
     const ext=path.split(".").pop().toLowerCase();
     if(!["html","htm","css","js","mjs"].includes(ext))throw new Error("This asset stays in the project, but the source panel currently opens HTML, CSS and JavaScript files.");
     activeFile=path;$("#page-title").textContent=path;
-    let kind=ext==="css"?"css":ext==="js"||ext==="mjs"?"js":"html";
-    if(kind==="html"){htmlPath=path;setSource("html",result.content||"");}
-    else if(kind==="css"){cssPath=path;setSource("css",result.content||"");}
-    else {jsPath=path;setSource("js",result.content||"");}
-    selectSource(kind);setPanel("code");if(kind!=="js")$("#apply-source").click();await refreshFiles();
+    const kind=ext==="css"?"css":ext==="js"||ext==="mjs"?"js":"html";
+    if(kind==="html") {
+      const htmlText=result.content||"";
+      const parsedDocument=new DOMParser().parseFromString(htmlText,"text/html");
+      const cssLink=parsedDocument.querySelector("link[rel~=stylesheet]");
+      const scriptLink=parsedDocument.head.querySelector("script[src]");
+      htmlPath=path;
+      cssPath=(cssLink&&resolveProjectPath(path,cssLink.getAttribute("href")))||"style.css";
+      jsPath=(scriptLink&&resolveProjectPath(path,scriptLink.getAttribute("src")))||"script.js";
+      const [cssResult,jsResult]=await Promise.all([
+        nativeRequest("read-file",{path:cssPath}),
+        nativeRequest("read-file",{path:jsPath})
+      ]);
+      setSource("html",htmlText);
+      setSource("css",cssResult.exists?(cssResult.content||""):"");
+      setSource("js",jsResult.exists?(jsResult.content||""):"");
+    } else if(kind==="css") {
+      cssPath=path;
+      setSource("css",result.content||"");
+    } else {
+      jsPath=path;
+      setSource("js",result.content||"");
+    }
+    selectSource(kind);setPanel("code");
+    if(kind!=="js")$("#apply-source").click();
+    await refreshFiles();
   } catch(error){toast(error.message,4000);}
 }
 function validRelativePath(path) {
