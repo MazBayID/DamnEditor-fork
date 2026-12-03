@@ -136,13 +136,14 @@ const sourceTheme=EditorView.theme({
 },{dark:true});
 function currentFileFor(kind){return kind==="css"?cssPath:kind==="js"?jsPath:htmlPath;}
 function storeRecoveryDraft(path,content) {
-  persistDraft(localStorage,projectName,path,content);
+  try {persistDraft(window.localStorage,projectName,path,content);} catch (_) {}
 }
 function restoreRecoveryDraft(path,diskContent) {
-  return recoverDraft(localStorage,projectName,path,diskContent);
+  try {return recoverDraft(window.localStorage,projectName,path,diskContent);}
+  catch (_) {return {content:diskContent,recovered:false};}
 }
 function clearRecoveryDraft(path,content) {
-  discardDraft(localStorage,projectName,path,content);
+  try {discardDraft(window.localStorage,projectName,path,content);} catch (_) {}
 }
 function ensureSourceView(kind) {
   if (sourceViews[kind]) { Object.entries(sourceViews).forEach(([key,view])=>{view.dom.style.display=key===kind?"block":"none"}); return sourceViews[kind]; }
