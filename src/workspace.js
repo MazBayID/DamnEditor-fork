@@ -33,6 +33,7 @@ let sourceVersions = new Map();
 let editor;
 let loadingProject = false;
 let visualConversionBlocked = false;
+const pendingSourceChanges = new Set();
 let projectFiles = [];
 const expandedFolders = new Set();
 let toastTimer;
@@ -128,6 +129,7 @@ function ensureSourceView(kind) {
   const view = new EditorView({state:EditorState.create({doc,extensions:[basicSetup,EditorView.lineWrapping,compartment.of(languageFor(kind)),EditorView.updateListener.of(update=>{
     if(!update.docChanged||suppressSourceEvents)return;
     const value=update.state.doc.toString();
+    if(kind==="html"||kind==="css")pendingSourceChanges.add(kind);
     queueSave(currentFileFor(kind),value);
     $("#source-status").textContent="Source modified · saved automatically";
   })]}),parent:sourceHost});
@@ -213,6 +215,7 @@ function readDocumentSource() {
 }
 function syncCanvasToSource() {
   if(visualConversionBlocked)return;
+  if(pendingSourceChanges.size){setVisualProtection(true,"You have source edits that are not yet applied. Apply the HTML/CSS source before continuing visual editing.");return;}
   const html=readDocumentSource(),cssText=editor.getCss();
   setSource("html",html);setSource("css",cssText);
   queueSave(htmlPath,html);queueSave(cssPath,cssText);
@@ -252,6 +255,7 @@ $("#apply-source").addEventListener("click",()=>{
     editor.setComponents(parsed.body);
     editor.setStyle(sourceValue("css"));
     loadingProject=false;
+    pendingSourceChanges.clear();
     setVisualProtection(false);
     $("#source-status").textContent="Applied to visual canvas";
     toast("Source applied to canvas");
@@ -278,6 +282,7 @@ async function ensureFile(path,content) {
   return result.content||"";
 }
 async function loadProjectFiles() {
+  pendingSourceChanges.clear();
   try {
     const html=await ensureFile("index.html",starterHtml);
     const parsedDocument=new DOMParser().parseFromString(html,"text/html");
