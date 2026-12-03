@@ -251,7 +251,7 @@ function queueSave(path,content) {
     try {await task;}
     finally {
       inFlightSaves.delete(task);
-      if(!saveTimers.size&&!inFlightSaves.size)setSaveState("saved","Saved");
+      if(!saveTimers.size&&!inFlightSaves.size&&!failedSaves.size)setSaveState("saved","Saved");
     }
   },550));
 }
