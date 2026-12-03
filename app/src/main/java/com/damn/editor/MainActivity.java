@@ -554,7 +554,22 @@ public final class MainActivity extends Activity {
             JSONObject data = new JSONObject();
             String error = null;
             try {
-                if ("storage-info".equals(action) && sharedProjectStorage == null) {
+                if ("project-preview-base".equals(action)) {
+                    String path = request.optString("path", "");
+                    String activeProject = projectDirectory.getName();
+                    if (sharedProjectStorage != null) {
+                        DocumentFile page = sharedProjectStorage.resolveInProject(activeProject, path);
+                        if (page == null || !page.isFile()) throw new IllegalArgumentException("Active HTML page is not available in the project");
+                    } else {
+                        File page = resolveSafeFile(path);
+                        if (!page.isFile()) throw new IllegalArgumentException("Active HTML page is not available in the project");
+                    }
+                    String baseDirectory = path.contains("/") ? path.substring(0, path.lastIndexOf('/') + 1) : "";
+                    String baseUrl = projectPreviewOrigin(activeProject) + "/project/"
+                            + encodeProjectPath(activeProject) + "/" + encodeProjectPath(baseDirectory);
+                    data.put("baseUrl", baseUrl);
+                    ok = true;
+                } else if ("storage-info".equals(action) && sharedProjectStorage == null) {
                     data.put("location", "Internal app storage · private fallback");
                     data.put("projectName", projectDirectory.getName());
                     data.put("previewScope", previewStorageScope());
