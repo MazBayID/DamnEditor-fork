@@ -162,13 +162,18 @@ function safeCssForCanvas(value) {
   if(/\/\*|@import\b|expression\s*\(|javascript\s*:|url\s*\(/i.test(value)) return {ok:false,reason:"CSS comments, imports, asset URLs, or executable expressions are kept in source; visual conversion is paused to avoid losing them."};
   return {ok:true};
 }
+function relativeProjectPath(fromFile,toFile) {
+  const from=fromFile.split("/").slice(0,-1),to=toFile.split("/");
+  while(from.length&&to.length&&from[0]===to[0]){from.shift();to.shift();}
+  return [...from.map(()=>".."),...to].join("/")||"./";
+}
 function parseHtmlSource(value) {
   const safety=safeHtmlForCanvas(value); if(!safety.ok)throw new Error(safety.reason);
   const parsed=new DOMParser().parseFromString(value,"text/html");
   if(parsed.querySelector("parsererror"))throw new Error("HTML cannot be parsed.");
   const isDocument=/<\s*!doctype|<\s*html\b/i.test(value);
   const stylesheets=Array.from(parsed.querySelectorAll("link[rel~=stylesheet]"));
-  for(const link of stylesheets){const href=link.getAttribute("href")||"";if(href!==cssPath&&href!=="./"+cssPath)throw new Error("This page links to a stylesheet outside the active CSS file. Source is preserved; visual conversion is paused.");}
+  const expectedCss=relativeProjectPath(htmlPath,cssPath);\n  for(const link of stylesheets){const href=link.getAttribute("href")||"";if(href!==expectedCss&&href!==cssPath&&href!=="./"+expectedCss)throw new Error("This page links to a stylesheet outside the active CSS file. Source is preserved; visual conversion is paused.");}
   const scripts=Array.from(parsed.querySelectorAll("script"));
   for(const script of scripts){if(!parsed.head.contains(script)||!script.getAttribute("src")||script.textContent.trim())throw new Error("Only external script references in the document head are currently supported. Inline/body scripts remain safely preserved in source.");}
   return {body:parsed.body.innerHTML,document:isDocument?parsed:null,bodyScripts:[]};
