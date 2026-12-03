@@ -173,7 +173,8 @@ function parseHtmlSource(value) {
   if(parsed.querySelector("parsererror"))throw new Error("HTML cannot be parsed.");
   const isDocument=/<\s*!doctype|<\s*html\b/i.test(value);
   const stylesheets=Array.from(parsed.querySelectorAll("link[rel~=stylesheet]"));
-  const expectedCss=relativeProjectPath(htmlPath,cssPath);\n  for(const link of stylesheets){const href=link.getAttribute("href")||"";if(href!==expectedCss&&href!==cssPath&&href!=="./"+expectedCss)throw new Error("This page links to a stylesheet outside the active CSS file. Source is preserved; visual conversion is paused.");}
+  const expectedCss=relativeProjectPath(htmlPath,cssPath);
+  for(const link of stylesheets){const href=link.getAttribute("href")||"";if(href!==expectedCss&&href!==cssPath&&href!=="./"+expectedCss)throw new Error("This page links to a stylesheet outside the active CSS file. Source is preserved; visual conversion is paused.");}
   const scripts=Array.from(parsed.querySelectorAll("script"));
   for(const script of scripts){if(!parsed.head.contains(script)||!script.getAttribute("src")||script.textContent.trim())throw new Error("Only external script references in the document head are currently supported. Inline/body scripts remain safely preserved in source.");}
   return {body:parsed.body.innerHTML,document:isDocument?parsed:null,bodyScripts:[]};
@@ -182,7 +183,21 @@ function readDocumentSource() {
   if(!htmlDocument)return starterHtml;
   const clone=htmlDocument.cloneNode(true);
   clone.body.innerHTML=editor.getHtml();
-  for(const scriptMarkup of originalBodyScripts){const fragment=clone.createRange().createContextualFragment(scriptMarkup);clone.body.append(fragment);}
+  const expectedCss=relativeProjectPath(htmlPath,cssPath);
+  const hasProjectCss=Array.from(clone.head.querySelectorAll("link[rel~=stylesheet]")).some(link=>{
+    const href=link.getAttribute("href")||"";
+    return href===expectedCss||href===cssPath||href==="."+expectedCss;
+  });
+  if(!hasProjectCss){
+    const link=clone.createElement("link");
+    link.rel="stylesheet";
+    link.href=expectedCss;
+    clone.head.append(link);
+  }
+  for(const scriptMarkup of originalBodyScripts){
+    const fragment=clone.createRange().createContextualFragment(scriptMarkup);
+    clone.body.append(fragment);
+  }
   return "<!doctype html>\n"+clone.documentElement.outerHTML;
 }
 function syncCanvasToSource() {
