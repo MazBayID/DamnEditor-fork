@@ -386,8 +386,8 @@ async function findProjectReference(targetPaths) {
   projectFiles=flattenFiles(files);
   if(projectFiles.length>=300)return {source:"project file list",target:targetPaths[0],unverified:true};
   const targets=new Set(targetPaths);
-  const htmlFiles=projectFiles.filter(item=>!item.type&&/\.(?:html?|htm)$/i.test(item.path));
-  const sourceFiles=projectFiles.filter(item=>!item.type&&/\.(?:html?|htm|css|js|mjs)$/i.test(item.path)&&!targets.has(item.path));
+  const htmlFiles=projectFiles.filter(item=>item.type!=="folder"&&/\.(?:html?|htm)$/i.test(item.path));
+  const sourceFiles=projectFiles.filter(item=>item.type!=="folder"&&/\.(?:html?|htm|css|js|mjs)$/i.test(item.path)&&!targets.has(item.path));
   for(const source of sourceFiles) {
     let sourceText;
     try {
