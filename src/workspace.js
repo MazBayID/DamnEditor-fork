@@ -253,7 +253,6 @@ $("#apply-source").addEventListener("click",()=>{
     editor.setStyle(sourceValue("css"));
     loadingProject=false;
     setVisualProtection(false);
-    syncCanvasToSource();
     $("#source-status").textContent="Applied to visual canvas";
     toast("Source applied to canvas");
   } catch(error) {
