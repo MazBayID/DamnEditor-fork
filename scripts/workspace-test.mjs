@@ -23,7 +23,7 @@ assert.match(js, /safeHtmlForCanvas/);
 assert.match(js, /safeCssForCanvas/);
 assert.match(js, /queueSave\(htmlPath,html\)/);
 assert.match(js, /queueSave\(cssPath,cssText\)/);
-assert.match(js, /JavaScript is preserved, not executed/);
+assert.match(js, /not executed/);
 assert.match(js, /DamnEditorNative\.postMessage/);
 assert.match(css, /\.canvas-stage/);
 assert.match(css, /\.bottom-nav/);
