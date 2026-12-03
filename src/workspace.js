@@ -8,6 +8,7 @@ import { html } from "@codemirror/lang-html";
 import { css } from "@codemirror/lang-css";
 import { javascript } from "@codemirror/lang-javascript";
 import { resolveProjectPath, relativeProjectPath } from "./project-paths.mjs";
+import { storeRecoveryDraft as persistDraft, restoreRecoveryDraft as recoverDraft, clearRecoveryDraft as discardDraft } from "./recovery-drafts.mjs";
 
 const $ = selector => document.querySelector(selector);
 const panel = $("#workspace-panel");
@@ -134,39 +135,14 @@ const sourceTheme=EditorView.theme({
   ".cm-tooltip":{backgroundColor:"#202b3a",border:"1px solid #3a4a60",color:"#e8edf5"}
 },{dark:true});
 function currentFileFor(kind){return kind==="css"?cssPath:kind==="js"?jsPath:htmlPath;}
-function recoveryDraftKey(path) {
-  return "damn-editor:recovery:"+encodeURIComponent(projectName)+":"+encodeURIComponent(path);
-}
 function storeRecoveryDraft(path,content) {
-  try {
-    localStorage.setItem(recoveryDraftKey(path),JSON.stringify({projectName,path,content,updatedAt:Date.now()}));
-  } catch (_) {}
+  persistDraft(localStorage,projectName,path,content);
 }
 function restoreRecoveryDraft(path,diskContent) {
-  try {
-    const key=recoveryDraftKey(path),raw=localStorage.getItem(key);
-    if(!raw)return {content:diskContent,recovered:false};
-    const draft=JSON.parse(raw);
-    if(draft.projectName!==projectName||draft.path!==path||typeof draft.content!=="string") {
-      localStorage.removeItem(key);
-      return {content:diskContent,recovered:false};
-    }
-    if(draft.content===diskContent) {
-      localStorage.removeItem(key);
-      return {content:diskContent,recovered:false};
-    }
-    return {content:draft.content,recovered:true};
-  } catch (_) {
-    return {content:diskContent,recovered:false};
-  }
+  return recoverDraft(localStorage,projectName,path,diskContent);
 }
 function clearRecoveryDraft(path,content) {
-  try {
-    const key=recoveryDraftKey(path),raw=localStorage.getItem(key);
-    if(!raw)return;
-    const draft=JSON.parse(raw);
-    if(draft.projectName===projectName&&draft.path===path&&draft.content===content)localStorage.removeItem(key);
-  } catch (_) {}
+  discardDraft(localStorage,projectName,path,content);
 }
 function ensureSourceView(kind) {
   if (sourceViews[kind]) { Object.entries(sourceViews).forEach(([key,view])=>{view.dom.style.display=key===kind?"block":"none"}); return sourceViews[kind]; }
