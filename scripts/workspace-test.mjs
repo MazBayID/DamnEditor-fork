@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import { resolveProjectPath, relativeProjectPath } from "../src/project-paths.mjs";
 
 const root = process.cwd();
 const html = fs.readFileSync(root + "/app/src/main/assets/index.html", "utf8");
@@ -44,4 +45,16 @@ assert.match(css, /\.canvas-stage/);
 assert.match(css, /\.bottom-nav/);
 assert.match(cleanScript, /assets\/vvvebjs/);
 assert.match(cleanScript, /assets\/editor\.bundle\.js/);
+assert.equal(resolveProjectPath("index.html","style.css"),"style.css");
+assert.equal(resolveProjectPath("pages/about.html","../assets/site.css"),"assets/site.css");
+assert.equal(resolveProjectPath("pages/about.html","./theme%20dark.css?v=1#top"),"pages/theme dark.css");
+assert.equal(resolveProjectPath("pages\\\\about.html","..\\\\assets\\\\site.css"),"assets/site.css");
+assert.equal(resolveProjectPath("pages/about.html","../../outside.css"),null);
+assert.equal(resolveProjectPath("pages/about.html","/root.css"),null);
+assert.equal(resolveProjectPath("pages/about.html","https://cdn.example/site.css"),null);
+assert.equal(resolveProjectPath("pages/about.html","%2Froot.css"),null);
+assert.equal(resolveProjectPath("pages/about.html","%2e%2e/%2e%2e/out.css"),null);
+assert.equal(resolveProjectPath("pages/about.html","../bad:name.css"),null);
+assert.equal(relativeProjectPath("pages/about.html","assets/site.css"),"../assets/site.css");
+assert.equal(relativeProjectPath("index.html","style.css"),"style.css");
 console.log("DamnEditor visual-first workspace checks passed.");
