@@ -10,7 +10,7 @@
 - Declared core license: Apache-2.0
 - npm package: `vvvebjs@2.0.9`
 - The package is copied into Android assets during `npm run build`; runtime does not require a CDN or network connection.
-- The build script replaces the upstream demo page list with one DamnEditor-owned local starter page and hides the server-save controls. This is an evaluation adaptation; upstream vendor files remain identifiable in the copied asset directory.
+- The build script replaces the upstream demo page list with one DamnEditor-owned local starter page, adds a return link, and hides server-save controls. This is an evaluation adaptation; upstream vendor files remain identifiable in the copied asset directory.
 
 ## Why this candidate
 
@@ -31,7 +31,7 @@ References:
 4. Build/install the debug APK.
 5. Open **DamnEditor → VvvebJs spike**.
 
-The spike is local and isolated. Its server-backed save controls are hidden. The sample page is a bundled local fixture. Download/export behavior may be explored, but the spike is not connected to DamnEditor's project storage or source editor.
+The spike is local and isolated. Its server-backed save controls are hidden. The sample page is a bundled local fixture. The top-panel return link navigates back to DamnEditor's main editor. Download/export behavior may be explored, but the spike is not connected to DamnEditor's project storage or source editor.
 
 ## Android validation checklist
 
@@ -47,7 +47,7 @@ Record device model, Android version, System WebView version, screen dimensions,
 - [ ] Navigator/tree remains usable on narrow portrait screens.
 - [ ] Responsive viewport presets work.
 - [ ] Undo/redo works after visual edits.
-- [ ] Back navigation and reopening do not leave stale overlays or state.
+- [ ] Return link navigates to the main editor and reopening the spike is clean.
 - [ ] Landscape and tablet layouts remain usable.
 
 ## Source and project fidelity
