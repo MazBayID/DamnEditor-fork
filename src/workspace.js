@@ -29,6 +29,7 @@ let currentSource = "html";
 let sourceViews = {};
 let suppressSourceEvents = false;
 let saveTimers = new Map();
+const inFlightSaves = new Set();
 let sourceVersions = new Map();
 let editor;
 let loadingProject = false;
@@ -236,14 +237,34 @@ function queueSave(path,content) {
   saveTimers.set(path,setTimeout(async()=>{
     saveTimers.delete(path);
     const version=(sourceVersions.get(path)||0)+1;sourceVersions.set(path,version);
-    try {await nativeRequest("save-file",{path,content,revision:version});if(sourceVersions.get(path)===version)setSaveState("saved","Saved");}
-    catch(error){if(sourceVersions.get(path)===version){setSaveState("error","Save failed");toast(error.message,4000);}}
+    const task=(async()=>{
+      try {await nativeRequest("save-file",{path,content,revision:version});}
+      catch(error){if(sourceVersions.get(path)===version){setSaveState("error","Save failed");toast(error.message,4000);}}
+    })();
+    inFlightSaves.add(task);
+    try {await task;}
+    finally {
+      inFlightSaves.delete(task);
+      if(!saveTimers.size&&!inFlightSaves.size)setSaveState("saved","Saved");
+    }
   },550));
 }
 async function flushSaves() {
   const entries=[...saveTimers.entries()];
   for(const [path,timer] of entries){clearTimeout(timer);saveTimers.delete(path);}
-  for(const [path] of entries){const kind=path===htmlPath?"html":path===cssPath?"css":path===jsPath?"js":null;if(!kind)continue;const view=sourceViews[kind];if(!view)continue;const version=(sourceVersions.get(path)||0)+1;sourceVersions.set(path,version);await nativeRequest("save-file",{path,content:view.state.doc.toString(),revision:version});}
+  await Promise.all([...inFlightSaves]);
+  for(const [path] of entries){
+    const kind=path===htmlPath?"html":path===cssPath?"css":path===jsPath?"js":null;
+    if(!kind)continue;
+    const view=sourceViews[kind];
+    if(!view)continue;
+    const version=(sourceVersions.get(path)||0)+1;sourceVersions.set(path,version);
+    const task=nativeRequest("save-file",{path,content:view.state.doc.toString(),revision:version});
+    inFlightSaves.add(task);
+    try {await task;}
+    finally {inFlightSaves.delete(task);}
+  }
+  await Promise.all([...inFlightSaves]);
   setSaveState("saved","Saved");
 }
 function setVisualProtection(blocked,message="") {
