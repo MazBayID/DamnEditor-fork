@@ -1,3 +1,5 @@
+import { resolveProjectPath } from "./project-paths.mjs";
+
 export function rewriteCssAssetUrls(cssText, cssPath, baseUrl) {
   const reverseMap = new Map();
   let output = "";
