@@ -153,7 +153,7 @@ function selectSource(kind) {
 }
 document.querySelectorAll("[data-source]").forEach(button=>button.addEventListener("click",()=>selectSource(button.dataset.source)));
 function safeHtmlForCanvas(value) {
-  if(/<!--|<\s*(?:script|iframe|object|embed|portal|template|style)\b|\son[a-z0-9_-]+\s*=|javascript\s*:/i.test(value)) return {ok:false,reason:"HTML contains comments, scripts, embedded content, inline styles, event handlers, or executable URLs that the visual canvas cannot safely round-trip."};
+  if(/<!--|<\s*(?:iframe|object|embed|portal|template|style|svg|math)\b|\son[a-z0-9_-]+\s*=|javascript\s*:/i.test(value)) return {ok:false,reason:"HTML contains comments, embedded content, inline styles, SVG/MathML, event handlers, or executable URLs that the visual canvas cannot safely round-trip."};
   if(/<\s*[a-z][a-z0-9]*-[a-z0-9-]+\b/i.test(value)) return {ok:false,reason:"Custom HTML elements are preserved in source but are not yet visually editable."};
   if(/<(?:img|source|video|audio)\b[^>]*(?:src|poster)\s*=\s*["'](?!https?:|data:|blob:|\/\/)[^"']+["']/i.test(value)) return {ok:false,reason:"Relative media assets are preserved in source; local asset resolution is not yet connected to the visual canvas."};
   return {ok:true};
@@ -169,8 +169,9 @@ function parseHtmlSource(value) {
   const isDocument=/<\s*!doctype|<\s*html\b/i.test(value);
   const stylesheets=Array.from(parsed.querySelectorAll("link[rel~=stylesheet]"));
   for(const link of stylesheets){const href=link.getAttribute("href")||"";if(href!==cssPath&&href!=="./"+cssPath)throw new Error("This page links to a stylesheet outside the active CSS file. Source is preserved; visual conversion is paused.");}
-  const body=isDocument?parsed.body.innerHTML:value;
-  return {body,document:isDocument?parsed:null};
+  const scripts=Array.from(parsed.querySelectorAll("script"));
+  for(const script of scripts){if(!parsed.head.contains(script)||!script.getAttribute("src")||script.textContent.trim())throw new Error("Only external script references in the document head are currently supported. Inline/body scripts remain safely preserved in source.");}
+  return {body:parsed.body.innerHTML,document:isDocument?parsed:null,bodyScripts:[]};
 }
 function readDocumentSource() {
   if(!htmlDocument)return starterHtml;
