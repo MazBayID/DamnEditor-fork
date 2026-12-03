@@ -95,7 +95,7 @@ function installBlocks() {
   add("de-heading","Heading","Text",'<h2>New heading</h2>',"H");
   add("de-paragraph","Paragraph","Text",'<p>Write your paragraph here. Select this text to edit it.</p>',"¶");
   add("de-button","Button","Elements",'<a href="#" style="display:inline-block;padding:12px 18px;border-radius:8px;background:#245da8;color:#fff;text-decoration:none">Button label</a>',"↗");
-  add("de-image","Image","Elements",'<img src="https://placehold.co/800x480/e6efff/477bd0?text=Your+Image" alt="Description" style="max-width:100%;height:auto">',"▧");
+  add("de-image","Image","Elements",'<img src="data:image/svg+xml,%3Csvg xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22 viewBox%3D%220 0 800 480%22%3E%3Crect width%3D%22800%22 height%3D%22480%22 fill%3D%22%23e6efff%22%2F%3E%3Ctext x%3D%22400%22 y%3D%22250%22 text-anchor%3D%22middle%22 font-size%3D%2242%22 fill%3D%22%23477bd0%22%3EYour image%3C%2Ftext%3E%3C%2Fsvg%3E" alt="Image placeholder" style="max-width:100%;height:auto">',"▧");
   add("de-card","Card","Elements",'<article style="padding:22px;border:1px solid #dce3ed;border-radius:14px;background:white"><h3>Card title</h3><p>Describe your feature or content.</p></article>',"▢");
   add("de-navbar","Navigation","Sections",'<nav style="display:flex;align-items:center;justify-content:space-between;gap:16px;padding:18px 24px"><strong>Brand</strong><div style="display:flex;gap:16px"><a href="#">Home</a><a href="#">About</a><a href="#">Contact</a></div></nav>',"☰");
   add("de-footer","Footer","Sections",'<footer style="padding:30px;text-align:center;color:#687487"><p>© Your brand. All rights reserved.</p></footer>',"⌄");
