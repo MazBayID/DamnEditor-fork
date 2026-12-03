@@ -45,6 +45,7 @@ assert.match(js, /Responsive srcset media is preserved in source/);
 assert.match(androidHost, /"project-preview-base"\.equals\(action\)/);
 assert.match(androidHost, /projectPreviewOrigin\(activeProject\)/);
 assert.match(androidHost, /resolveInProject\(activeProject, path\)/);
+assert.match(androidHost, /sharedProjectStorage != null \? sharedProjectStorage\.getProjectName\(\) : projectDirectory\.getName\(\)/);
 assert.match(js, /safeCssForCanvas/);
 assert.match(js, /async function findProjectReference\(targetPaths\)/);
 assert.match(js, /projectFiles\.length>=300/);
