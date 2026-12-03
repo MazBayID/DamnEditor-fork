@@ -46,8 +46,8 @@ Status is evidence-based. A successful APK build does not prove Android touch us
 
 **Status: Planned**
 
-- [ ] Resolve relative images, fonts and CSS resources from the active project.
-- [x] Resolve simple relative HTML `src` and `poster` media paths in the visual canvas through a project-scoped WebViewAssetLoader origin; keep `srcset` and CSS `url()` protected.
+- [x] Resolve simple relative HTML `src` and `poster` media paths in the visual canvas through a project-scoped WebViewAssetLoader origin; keep responsive `srcset` protected.
+- [x] Resolve simple relative CSS `url()` assets against the CSS file directory with a reversible canvas-only URL transform; keep complex/escaped URL syntax source-only.
 - [x] Load page-specific linked CSS and JavaScript when opening another HTML page.
 - [ ] Support multiple pages without flattening the project.
 - [ ] Add asset library and safe asset replacement.
