@@ -21,6 +21,8 @@ assert.match(js, /grapesjs\.init/);
 assert.match(js, /storageManager:false/);
 assert.match(js, /safeHtmlForCanvas/);
 assert.match(js, /safeCssForCanvas/);
+assert.match(js, /pendingSourceChanges\.add\(kind\)/);
+assert.match(js, /pendingSourceChanges\.size/);
 assert.match(js, /queueSave\(htmlPath,html\)/);
 assert.match(js, /queueSave\(cssPath,cssText\)/);
 assert.match(js, /not executed/);
