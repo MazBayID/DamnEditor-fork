@@ -307,6 +307,31 @@ async function loadProjectFiles() {
   }
 }
 function flattenFiles(files){return [...files].sort((a,b)=>a.path.localeCompare(b.path,undefined,{sensitivity:"base"}));}
+async function handleFileContextMenu(event,file,isFolder) {
+  event.preventDefault();
+  const action=window.prompt((isFolder?"Folder":"File")+" actions: rename or delete","rename");
+  if(!action)return;
+  try {
+    await flushSaves();
+    if(action==="rename") {
+      const newPath=window.prompt("New relative path:",file.path);
+      if(!newPath||!validRelativePath(newPath)||newPath===file.path)return;
+      await nativeRequest(isFolder?"rename-folder":"rename-file",{path:file.path,newPath});
+      const remap=value=>value===file.path?newPath:value.startsWith(file.path+"/")?newPath+value.slice(file.path.length):value;
+      htmlPath=remap(htmlPath);cssPath=remap(cssPath);jsPath=remap(jsPath);activeFile=remap(activeFile);
+      $("#page-title").textContent=activeFile;
+      toast("Renamed");
+    } else if(action==="delete"&&window.confirm("Delete "+file.path+"?")) {
+      await nativeRequest(isFolder?"delete-folder":"delete-file",{path:file.path});
+      if(activeFile===file.path||activeFile.startsWith(file.path+"/")) {
+        activeFile="index.html";htmlPath="index.html";cssPath="style.css";jsPath="script.js";
+        await loadProjectFiles();
+      }
+      toast("Deleted");
+    }
+    await refreshFiles();
+  } catch(error){toast(error.message,4000);}
+}
 async function refreshFiles() {
   try {
     const result=await nativeRequest("list-files");
