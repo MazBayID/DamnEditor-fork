@@ -189,7 +189,10 @@ function ensureSourceView(kind) {
   const view = new EditorView({state:EditorState.create({doc,extensions:[basicSetup,EditorView.lineWrapping,sourceTheme,compartment.of(languageFor(kind)),EditorView.updateListener.of(update=>{
     if(!update.docChanged||suppressSourceEvents){refreshHistoryControls();return;}
     const value=update.state.doc.toString();
-    if(kind==="html"||kind==="css")pendingSourceChanges.add(kind);
+    if(kind==="html"||kind==="css") {
+      pendingSourceChanges.add(kind);
+      setVisualProtection(true,"HTML/CSS source has changed. Apply the source before returning to visual editing; the canvas is temporarily locked to prevent conflicting edits.");
+    }
     queueSave(currentFileFor(kind),value);
     $("#source-status").textContent="Source modified · saved automatically";
     refreshHistoryControls();
