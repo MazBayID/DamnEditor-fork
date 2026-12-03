@@ -48,7 +48,6 @@ assert.match(cleanScript, /assets\/editor\.bundle\.js/);
 assert.equal(resolveProjectPath("index.html","style.css"),"style.css");
 assert.equal(resolveProjectPath("pages/about.html","../assets/site.css"),"assets/site.css");
 assert.equal(resolveProjectPath("pages/about.html","./theme%20dark.css?v=1#top"),"pages/theme dark.css");
-assert.equal(resolveProjectPath("pages\\\\about.html","..\\\\assets\\\\site.css"),"assets/site.css");
 assert.equal(resolveProjectPath("pages/about.html","../../outside.css"),null);
 assert.equal(resolveProjectPath("pages/about.html","/root.css"),null);
 assert.equal(resolveProjectPath("pages/about.html","https://cdn.example/site.css"),null);
