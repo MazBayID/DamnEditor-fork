@@ -162,6 +162,17 @@ function safeCssForCanvas(value) {
   if(/\/\*|@import\b|expression\s*\(|javascript\s*:|url\s*\(/i.test(value)) return {ok:false,reason:"CSS comments, imports, asset URLs, or executable expressions are kept in source; visual conversion is paused to avoid losing them."};
   return {ok:true};
 }
+function resolveProjectPath(fromFile,href) {
+  const clean=(href||"").split(/[?#]/)[0];
+  if(!clean||/^(?:[a-z]+:|\/\/|\/|#)/i.test(clean))return null;
+  const parts=fromFile.split("/").slice(0,-1);
+  for(const part of clean.split("/")){
+    if(!part||part===".")continue;
+    if(part===".."){if(!parts.length)return null;parts.pop();}
+    else parts.push(part);
+  }
+  return parts.join("/")||null;
+}
 function relativeProjectPath(fromFile,toFile) {
   const from=fromFile.split("/").slice(0,-1),to=toFile.split("/");
   while(from.length&&to.length&&from[0]===to[0]){from.shift();to.shift();}
@@ -270,17 +281,27 @@ async function ensureFile(path,content) {
 async function loadProjectFiles() {
   try {
     const html=await ensureFile("index.html",starterHtml);
-    const cssText=await ensureFile("style.css",starterCss);
-    const jsText=await ensureFile("script.js",starterJs);
-    htmlPath="index.html";cssPath="style.css";jsPath="script.js";activeFile=htmlPath;
-    let parsed;
+    const parsedDocument=new DOMParser().parseFromString(html,"text/html");
+    const cssLink=parsedDocument.querySelector("link[rel~=stylesheet]");
+    const scriptLink=parsedDocument.head.querySelector("script[src]");
+    const linkedCss=cssLink?resolveProjectPath("index.html",cssLink.getAttribute("href")):null;
+    const linkedJs=scriptLink?resolveProjectPath("index.html",scriptLink.getAttribute("src")):null;
+    htmlPath="index.html";
+    cssPath=linkedCss||"style.css";
+    jsPath=linkedJs||"script.js";
+    activeFile=htmlPath;
+    const cssResult=await nativeRequest("read-file",{path:cssPath});
+    const cssText=cssResult.exists?(cssResult.content||""):(cssPath==="style.css"?starterCss:"");
+    if(!cssResult.exists&&cssPath==="style.css"&&cssLink)await nativeRequest("create-file",{path:cssPath,content:cssText});
+    const jsResult=await nativeRequest("read-file",{path:jsPath});
+    const jsText=jsResult.exists?(jsResult.content||""):"";
     try {
-      parsed=parseHtmlSource(html);
+      const parsed=parseHtmlSource(html);
       const cssSafety=safeCssForCanvas(cssText);
       if(!cssSafety.ok)throw new Error(cssSafety.reason);
       loadingProject=true;
       htmlDocument=parsed.document||new DOMParser().parseFromString(starterHtml,"text/html");
-      originalBodyScripts=[];
+      originalBodyScripts=parsed.bodyScripts||[];
       editor.setComponents(parsed.body);
       editor.setStyle(cssText);
       loadingProject=false;
