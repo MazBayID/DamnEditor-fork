@@ -222,8 +222,23 @@ document.querySelectorAll("[data-source]").forEach(button=>button.addEventListen
 function safeHtmlForCanvas(value) {
   if(/<!--|<\s*(?:iframe|object|embed|portal|template|style|svg|math)\b|\son[a-z0-9_-]+\s*=|javascript\s*:/i.test(value)) return {ok:false,reason:"HTML contains comments, embedded content, inline styles, SVG/MathML, event handlers, or executable URLs that the visual canvas cannot safely round-trip."};
   if(/<\s*[a-z][a-z0-9]*-[a-z0-9-]+\b/i.test(value)) return {ok:false,reason:"Custom HTML elements are preserved in source but are not yet visually editable."};
-  if(/<(?:img|source|video|audio)\b[^>]*(?:src|poster)\s*=\s*["'](?!https?:|data:|blob:|\/\/)[^"']+["']/i.test(value)) return {ok:false,reason:"Relative media assets are preserved in source; local asset resolution is not yet connected to the visual canvas."};
+  if(/\bsrcset\s*=/i.test(value)) return {ok:false,reason:"Responsive srcset media is preserved in source; only single relative src/poster assets are currently supported in the visual canvas."};
+  const parsed=new DOMParser().parseFromString(value,"text/html");
+  for(const element of parsed.querySelectorAll("[src], [poster]")) {
+    const attribute=element.hasAttribute("src")?"src":"poster";
+    const resource=(element.getAttribute(attribute)||"").trim();
+    if(!resource||/^(?:https?:|data:|blob:|\/\/)/i.test(resource))continue;
+    if(!resolveProjectPath(htmlPath,resource))return {ok:false,reason:"A relative media path is invalid or escapes the project. The original source is preserved."};
+  }
   return {ok:true};
+}
+async function setCanvasProjectBase(path) {
+  const result=await nativeRequest("project-preview-base",{path});
+  const document=editor.Canvas.getDocument();
+  if(!document||!document.head)throw new Error("Canvas frame is not ready to load project assets.");
+  let base=document.head.querySelector("base[data-damn-editor-project-base]");
+  if(!base){base=document.createElement("base");base.dataset.damnEditorProjectBase="true";document.head.prepend(base);}
+  base.href=result.baseUrl;
 }
 function safeCssForCanvas(value) {
   if(/\/\*|@import\b|expression\s*\(|javascript\s*:|url\s*\(/i.test(value)) return {ok:false,reason:"CSS comments, imports, asset URLs, or executable expressions are kept in source; visual conversion is paused to avoid losing them."};
@@ -323,12 +338,13 @@ function setVisualProtection(blocked,message="") {
   overlay.hidden=!blocked;
   if(blocked&&message)overlay.querySelector("span").textContent=message;
 }
-$("#apply-source").addEventListener("click",()=>{
+$("#apply-source").addEventListener("click",async()=>{
   if(currentSource==="js")return;
   try {
     const parsed=parseHtmlSource(sourceValue("html"));
     const cssSafety=safeCssForCanvas(sourceValue("css"));
     if(!cssSafety.ok)throw new Error(cssSafety.reason);
+    await setCanvasProjectBase(htmlPath);
     loadingProject=true;
     htmlDocument=parsed.document||htmlDocument;
     originalBodyScripts=[];
@@ -389,6 +405,7 @@ async function loadProjectFiles() {
       const parsed=parseHtmlSource(html);
       const cssSafety=safeCssForCanvas(cssText);
       if(!cssSafety.ok)throw new Error(cssSafety.reason);
+      await setCanvasProjectBase(htmlPath);
       loadingProject=true;
       htmlDocument=parsed.document||new DOMParser().parseFromString(starterHtml,"text/html");
       originalBodyScripts=parsed.bodyScripts||[];
