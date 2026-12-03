@@ -3,12 +3,13 @@
   "private": true,
   "version": "0.1.0",
   "scripts": {
-    "build": "esbuild src/editor.js --bundle --minify --format=iife --outfile=app/src/main/assets/editor.bundle.js && esbuild src/grapesjs-spike.js --bundle --minify --format=iife --outfile=app/src/main/assets/grapesjs-spike.bundle.js",
-    "test": "node scripts/smoke-check.mjs && node scripts/save-controller-test.mjs && node scripts/dictionary-test.mjs && node scripts/project-tree-test.mjs && node scripts/request-guard-test.mjs && node scripts/visual-prototype-test.mjs && node scripts/grapesjs-spike-test.mjs"
+    "build": "esbuild src/editor.js --bundle --minify --format=iife --outfile=app/src/main/assets/editor.bundle.js && esbuild src/grapesjs-spike.js --bundle --minify --format=iife --outfile=app/src/main/assets/grapesjs-spike.bundle.js && node scripts/copy-vvvebjs.mjs",
+    "test": "node scripts/smoke-check.mjs && node scripts/save-controller-test.mjs && node scripts/dictionary-test.mjs && node scripts/project-tree-test.mjs && node scripts/request-guard-test.mjs && node scripts/visual-prototype-test.mjs && node scripts/grapesjs-spike-test.mjs && node scripts/vvvebjs-spike-test.mjs"
   },
   "devDependencies": {
     "esbuild": "0.27.0",
-    "grapesjs": "0.23.9"
+    "grapesjs": "0.23.9",
+    "vvvebjs": "2.0.9"
   },
   "dependencies": {
     "@codemirror/autocomplete": "6.20.4",
