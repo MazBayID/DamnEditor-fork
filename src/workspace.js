@@ -186,7 +186,7 @@ function readDocumentSource() {
   const expectedCss=relativeProjectPath(htmlPath,cssPath);
   const hasProjectCss=Array.from(clone.head.querySelectorAll("link[rel~=stylesheet]")).some(link=>{
     const href=link.getAttribute("href")||"";
-    return href===expectedCss||href==="."+expectedCss;
+    return href===expectedCss||href==="./"+expectedCss;
   });
   if(!hasProjectCss){
     const link=clone.createElement("link");
