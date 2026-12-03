@@ -291,8 +291,7 @@ async function loadProjectFiles() {
     jsPath=linkedJs||"script.js";
     activeFile=htmlPath;
     const cssResult=await nativeRequest("read-file",{path:cssPath});
-    const cssText=cssResult.exists?(cssResult.content||""):(cssPath==="style.css"?starterCss:"");
-    if(!cssResult.exists&&cssPath==="style.css"&&cssLink)await nativeRequest("create-file",{path:cssPath,content:cssText});
+    const cssText=cssResult.exists?(cssResult.content||""):"";
     const jsResult=await nativeRequest("read-file",{path:jsPath});
     const jsText=jsResult.exists?(jsResult.content||""):"";
     try {
@@ -420,7 +419,7 @@ $("#import-project").addEventListener("click",importProject);$("#import-html").a
 async function refreshProjectName(){try{const result=await nativeRequest("list-projects");projectName=result.projectName||projectName;$("#project-name").textContent=projectName;}catch(error){toast(error.message,4000);}}
 async function createProject() {
   const name=window.prompt("New project name:","My Website");if(!name)return;
-  try{await flushSaves();const result=await nativeRequest("create-project",{name});projectName=result.projectName||name;$("#project-name").textContent=projectName;await loadProjectFiles();toast("Project created");}catch(error){toast(error.message,4000);}
+  try{await flushSaves();const result=await nativeRequest("create-project",{name});projectName=result.projectName||name;$("#project-name").textContent=projectName;await nativeRequest("save-file",{path:"index.html",content:starterHtml,revision:1});await nativeRequest("create-file",{path:"style.css",content:starterCss});await loadProjectFiles();toast("Project created");}catch(error){toast(error.message,4000);}
 }
 async function renameProject() {
   const name=window.prompt("Rename project:",projectName);if(!name||name===projectName)return;
