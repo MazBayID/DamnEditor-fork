@@ -1,45 +1,33 @@
 # DamnEditor
 
-**DamnEditor is an Android visual web-page editor with direct source-code access.**
+**DamnEditor is an Android-first visual web-page editor.** The website canvas is the primary workspace. Users add, select, arrange and style page elements visually, while HTML, CSS and JavaScript remain available in companion source panels.
 
-The page itself is the primary workspace. Users build and modify a website on a visual canvas—selecting elements, moving and resizing them, editing text, adjusting layout and styling—while HTML, CSS, and JavaScript remain available in companion source panels.
+This is a product rebuild, not a reskin of the former code-editor/live-preview application.
 
-DamnEditor takes inspiration from Acode's Android development workflow and breadth of project tools, but it is a different product: **the visual canvas is the main editor; source code is both editable and an exportable project artifact.**
+## Product rules
 
-## Product direction
+- Visual canvas is the home screen and primary editing surface.
+- Element library, layer navigator and contextual inspector belong to one workspace.
+- Source editing is available inside the same workspace, not as the app's main screen.
+- Projects remain ordinary HTML/CSS/JS files.
+- JavaScript is preserved as source and is not executed in the privileged editor WebView.
+- Unsupported source is never silently normalized or discarded. When visual conversion is unsafe, the canvas is locked and the original source remains editable.
+- Android project storage continues to use the native, restricted bridge and Storage Access Framework.
+- APK size is not a product constraint; usability is. Startup, memory, interaction latency and reliability still matter.
 
-- Visual-first editing: select, insert, move, resize, arrange, and style page elements directly on the canvas.
-- Two-way source workflow: HTML, CSS, and JavaScript can also be edited manually.
-- Safe synchronization: visual changes update source; source changes are parsed and reflected on the canvas without silently discarding unsupported or unrecognized code.
-- Real web output: projects remain ordinary web files and can be exported for use outside DamnEditor.
-- Android-first experience: touch-friendly controls, project/file management, tabs, search, themes, and a responsive workspace.
-- Independent identity: Acode is a workflow reference, not the product identity or a promise of source-level equivalence.
+## Current rebuild
 
-## Documentation
+The `rebuild/visual-first-workspace` branch replaces the old entry screen with one unified workspace built around GrapesJS 0.23.9 and CodeMirror 6. The visual canvas, element library, layers, design inspector, source panel and file operations are integrated in one shell.
 
-The rebuild's product and engineering decisions are maintained in `docs/`:
+This is an initial implementation slice, not a claim that every visual/source round-trip or mobile gesture is production-ready. Imported pages containing unsupported constructs are kept in source-only mode until a lossless visual conversion is possible.
 
-| Document | Purpose |
-| --- | --- |
-| [Product vision](docs/PRODUCT_VISION.md) | Product definition, users, principles, and non-goals |
-| [Architecture](docs/ARCHITECTURE.md) | Target system design and source-of-truth rules |
-| [Visual editor specification](docs/VISUAL_EDITOR_SPEC.md) | Canvas behavior, panels, interactions, and responsive UX |
-| [Code synchronization](docs/CODE_SYNCHRONIZATION.md) | HTML/CSS/JS editing, parsing, conflict handling, and round-trip safety |
-| [Rebuild roadmap](docs/ROADMAP.md) | Ordered milestones, acceptance criteria, and current status |
-| [Engine evaluation](docs/ENGINE_EVALUATION.md) | Candidate comparison and Android WebView prototype findings |
-| [Open-source integration strategy](docs/OPEN_SOURCE_INTEGRATION_STRATEGY.md) | Reuse strategy, candidate roles, integration gates, and source-safety rules |
-| [Project notes](docs/README.md) | Repository-specific notes and build validation |
-| [Source and license record](KNOW.md) | Upstream attribution, third-party licensing, and compliance checks |
+## Android host
 
-## Current implementation baseline
+The Java host, package ID `com.damn.editor`, launcher icon, project storage, SAF integration, ZIP import/export, and restricted `DamnEditorNative` message bridge remain the native foundation. Local app content is loaded through AndroidX `WebViewAssetLoader`.
 
-The repository currently contains an Android Java host using WebView and AndroidX WebKit, plus a bundled JavaScript editor workspace. The existing workspace is based on CodeMirror and a conventional code-editor/live-preview flow. Existing project storage, Android document-picker integration, project import/export, and preview resource serving are useful foundations to audit and selectively retain.
+## Build
 
-That implementation is **the legacy baseline**, not the target product architecture. The rebuild roadmap explicitly separates documentation and architecture decisions from implementation work. Do not treat a planned feature as already implemented.
-
-## Build the current baseline
-
-Requirements: JDK 17, Android SDK 36, Node.js 22, and npm.
+Requirements: JDK 17, Android SDK 36, Node.js 22, npm.
 
 ```sh
 npm install
@@ -48,16 +36,19 @@ npm test
 gradle --no-daemon :app:assembleDebug
 ```
 
-Debug APK output: `app/build/outputs/apk/debug/app-debug.apk`.
+Debug APK: `app/build/outputs/apk/debug/app-debug.apk`.
 
-These commands validate/build the current baseline. They do not imply that the visual editor rebuild is complete.
+## References
 
-## Reference projects
+- [Product vision](docs/PRODUCT_VISION.md)
+- [Target architecture](docs/ARCHITECTURE.md)
+- [Visual editor specification](docs/VISUAL_EDITOR_SPEC.md)
+- [Code synchronization and preservation](docs/CODE_SYNCHRONIZATION.md)
+- [Rebuild roadmap](docs/ROADMAP.md)
+- [Engine evaluation](docs/ENGINE_EVALUATION.md)
+- [Open-source integration strategy](docs/OPEN_SOURCE_INTEGRATION_STRATEGY.md)
+- [Android local WebView content guidance](https://developer.android.com/develop/ui/views/layout/webapps/load-local-content)
+- [GrapesJS API and component model](https://grapesjs.com/docs/api/)
+- [CodeMirror 6](https://codemirror.net/)
 
-- [Acode](https://github.com/Acode-Foundation/Acode) — Android editor workflow, project management, extensibility, and source-editing reference. Acode is MIT-licensed; see [KNOW.md](KNOW.md).
-- [GrapesJS](https://github.com/GrapesJS/grapesjs) — a candidate visual-editor framework whose component model, canvas, and code-generation concepts are relevant to evaluation. It is **not yet selected**. Its repository declares BSD 3-Clause; review the exact license and dependency tree before adoption.
-- [VvvebJs](https://github.com/givanz/VvvebJs) — Apache-2.0 visual page-builder candidate for a separate Android WebView spike.
-- [Amagon HTML Editor](https://github.com/Shin-Aska/amagon-html-editor) — GPL-3.0 desktop editor used as a workflow/synchronization reference; source reuse requires a separate license decision.
-- [GrapesJS documentation](https://grapesjs.com/docs/) — technical reference for component models, canvas, and editor customization.
-
-See [the open-source integration strategy](docs/OPEN_SOURCE_INTEGRATION_STRATEGY.md), architecture, and roadmap before changing the editor engine.
+Legacy Visual Lab, standalone GrapesJS/VvvebJs demo pages, and the former code-editor home screen are not part of the new product flow.
