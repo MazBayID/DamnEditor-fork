@@ -459,6 +459,7 @@ async function openFile(path) {
     activeFile=path;$("#page-title").textContent=path;
     const kind=ext==="css"?"css":ext==="js"||ext==="mjs"?"js":"html";
     const recoveredPaths=[];
+    let shouldApplySource=kind!=="js";
     if(kind==="html") {
       const htmlRecovery=restoreRecoveryDraft(path,result.content||"");
       const htmlText=htmlRecovery.content;
@@ -481,10 +482,19 @@ async function openFile(path) {
       if(cssRecovery.recovered){queueSave(cssPath,cssRecovery.content);recoveredPaths.push(cssPath);}
       if(jsRecovery.recovered){queueSave(jsPath,jsRecovery.content);recoveredPaths.push(jsPath);}
     } else if(kind==="css") {
+      const linkedInPage=htmlDocument&&Array.from(htmlDocument.querySelectorAll("link[rel~=stylesheet]"))
+        .some(link=>resolveProjectPath(htmlPath,link.getAttribute("href"))===path);
+      const isDefaultStylesheet=(!htmlDocument||!htmlDocument.querySelector("link[rel~=stylesheet]"))&&path==="style.css";
+      const linkedToActivePage=path===cssPath||linkedInPage||isDefaultStylesheet;
       cssPath=path;
       const recovery=restoreRecoveryDraft(path,result.content||"");
       setSource("css",recovery.content);
       if(recovery.recovered){queueSave(path,recovery.content);recoveredPaths.push(path);}
+      if(!linkedToActivePage) {
+        shouldApplySource=false;
+        setVisualProtection(true,"This stylesheet is not linked to the active HTML page. You can edit and save its source, but visual editing is paused until the page links to this stylesheet.");
+        $("#source-status").textContent="Source-only stylesheet · not linked to active page";
+      }
     } else {
       jsPath=path;
       const recovery=restoreRecoveryDraft(path,result.content||"");
@@ -492,7 +502,7 @@ async function openFile(path) {
       if(recovery.recovered){queueSave(path,recovery.content);recoveredPaths.push(path);}
     }
     selectSource(kind);setPanel("code");
-    if(kind!=="js")$("#apply-source").click();
+    if(shouldApplySource)$("#apply-source").click();
     if(recoveredPaths.length)toast("Recovered unsaved changes: "+recoveredPaths.join(", "),5000);
     await refreshFiles();
   } catch(error){toast(error.message,4000);}
