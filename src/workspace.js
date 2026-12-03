@@ -458,8 +458,10 @@ async function openFile(path) {
     if(!["html","htm","css","js","mjs"].includes(ext))throw new Error("This asset stays in the project, but the source panel currently opens HTML, CSS and JavaScript files.");
     activeFile=path;$("#page-title").textContent=path;
     const kind=ext==="css"?"css":ext==="js"||ext==="mjs"?"js":"html";
+    const recoveredPaths=[];
     if(kind==="html") {
-      const htmlText=result.content||"";
+      const htmlRecovery=restoreRecoveryDraft(path,result.content||"");
+      const htmlText=htmlRecovery.content;
       const parsedDocument=new DOMParser().parseFromString(htmlText,"text/html");
       const cssLink=parsedDocument.querySelector("link[rel~=stylesheet]");
       const scriptLink=parsedDocument.head.querySelector("script[src]");
@@ -470,18 +472,28 @@ async function openFile(path) {
         nativeRequest("read-file",{path:cssPath}),
         nativeRequest("read-file",{path:jsPath})
       ]);
+      const cssRecovery=restoreRecoveryDraft(cssPath,cssResult.exists?(cssResult.content||""):"");
+      const jsRecovery=restoreRecoveryDraft(jsPath,jsResult.exists?(jsResult.content||""):"");
       setSource("html",htmlText);
-      setSource("css",cssResult.exists?(cssResult.content||""):"");
-      setSource("js",jsResult.exists?(jsResult.content||""):"");
+      setSource("css",cssRecovery.content);
+      setSource("js",jsRecovery.content);
+      if(htmlRecovery.recovered){queueSave(htmlPath,htmlText);recoveredPaths.push(htmlPath);}
+      if(cssRecovery.recovered){queueSave(cssPath,cssRecovery.content);recoveredPaths.push(cssPath);}
+      if(jsRecovery.recovered){queueSave(jsPath,jsRecovery.content);recoveredPaths.push(jsPath);}
     } else if(kind==="css") {
       cssPath=path;
-      setSource("css",result.content||"");
+      const recovery=restoreRecoveryDraft(path,result.content||"");
+      setSource("css",recovery.content);
+      if(recovery.recovered){queueSave(path,recovery.content);recoveredPaths.push(path);}
     } else {
       jsPath=path;
-      setSource("js",result.content||"");
+      const recovery=restoreRecoveryDraft(path,result.content||"");
+      setSource("js",recovery.content);
+      if(recovery.recovered){queueSave(path,recovery.content);recoveredPaths.push(path);}
     }
     selectSource(kind);setPanel("code");
     if(kind!=="js")$("#apply-source").click();
+    if(recoveredPaths.length)toast("Recovered unsaved changes: "+recoveredPaths.join(", "),5000);
     await refreshFiles();
   } catch(error){toast(error.message,4000);}
 }
